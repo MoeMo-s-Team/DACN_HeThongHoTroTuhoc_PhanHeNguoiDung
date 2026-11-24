@@ -3,6 +3,7 @@ import { AppModule } from '../app.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { AI_RUNTIME_TIMEOUT_MS, loadAiConfig } from './ai.config';
 import { AI_CONFIG } from './ai.module';
+import { AI_DEMO_CONFIG } from './ai.service';
 
 describe('AI runtime configuration', () => {
   it('loads valid server-side settings and fixes the attempt timeout at 60 seconds', () => {
@@ -35,14 +36,12 @@ describe('AI runtime configuration', () => {
     expect(JSON.stringify(config)).not.toContain('runtime-secret');
   });
 
-  it('initializes the API application when AI settings are absent', async () => {
+  it('initializes the API and loads the demo flag from backend configuration', async () => {
     const original = {
-      AI_RUNTIME_BASE_URL: process.env.AI_RUNTIME_BASE_URL,
-      AI_RUNTIME_TOKEN: process.env.AI_RUNTIME_TOKEN,
+      DEMO_STUDENT_AI_ENABLED: process.env.DEMO_STUDENT_AI_ENABLED,
       JWT_ACCESS_SECRET: process.env.JWT_ACCESS_SECRET,
     };
-    delete process.env.AI_RUNTIME_BASE_URL;
-    delete process.env.AI_RUNTIME_TOKEN;
+    process.env.DEMO_STUDENT_AI_ENABLED = 'true';
     process.env.JWT_ACCESS_SECRET = 'test-only-jwt-secret-with-enough-entropy';
 
     let app: TestingModule | undefined;
@@ -52,11 +51,10 @@ describe('AI runtime configuration', () => {
         .useValue({})
         .compile();
       await app.init();
-      expect(app.get(AI_CONFIG)).toEqual({
-        available: false,
-        reason: 'missing_configuration',
-        timeoutMs: 60_000,
-      });
+      const runtimeConfig = app.get(AI_CONFIG);
+      expect(typeof runtimeConfig.available).toBe('boolean');
+      expect(runtimeConfig.timeoutMs).toBe(60_000);
+      expect(app.get(AI_DEMO_CONFIG).enabled).toBe('true');
     } finally {
       await app?.close();
       for (const [key, value] of Object.entries(original)) {

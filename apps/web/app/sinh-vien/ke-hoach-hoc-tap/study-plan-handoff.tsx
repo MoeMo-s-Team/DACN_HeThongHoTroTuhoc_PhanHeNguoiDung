@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { ApiError, apiRequest } from '../../auth/api';
 import { StudentNavigation } from '../student-navigation';
+import { priorityLabel, taskStatusLabel } from '../student-labels';
 import { clearStudyContextDraft, getStudyContextDraft, StudyContextDraft } from '../muc-tieu-hoc-tap/study-context-draft';
 
 type PreviewTask = {
@@ -92,11 +93,11 @@ export function StudyPlanHandoff() {
         <p className="mt-1 text-sm">{current.data.plan.availableMinutesPerWeek} phút / tuần · Hạn {new Date(current.data.plan.endDate).toLocaleDateString('vi-VN')}</p>
         <ul className="mt-4 space-y-3">
           {current.data.tasks.map((task) => <li key={task.id} className="border-t border-ink/30 pt-3">
-            <h3 className="font-semibold">{task.title}</h3><p className="text-sm">{task.topic.name} · {task.expectedMinutes} phút · {task.status === 'COMPLETED' ? 'Hoàn thành' : 'Cần làm'}</p>
+            <h3 className="font-semibold">{task.title}</h3><p className="text-sm">{task.topic.name} · {task.expectedMinutes} phút · {taskStatusLabel[task.status]}</p>
           </li>)}
         </ul>
         <Link href="/sinh-vien/ke-hoach-hoc-tap/dieu-chinh" className="mt-5 inline-flex min-h-11 items-center border border-ink bg-accent px-4 py-2 font-semibold hover:bg-teal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2">
-          Điều chỉnh bằng AI
+          Điều chỉnh kế hoạch bằng AI
         </Link>
       </section>}
 
@@ -130,7 +131,7 @@ export function StudyPlanHandoff() {
               <label className="mt-2 block text-sm" htmlFor={`task-title-${task.previewTaskId}`}>Nhiệm vụ</label>
               <input id={`task-title-${task.previewTaskId}`} className="min-h-11 w-full border border-ink px-3" value={edit.title ?? task.title} onChange={(event) => setEdit({ title: event.target.value })} />
               <p className="mt-1 text-sm">{task.goal}{task.reason ? ` · ${task.reason}` : ''}</p>
-              <p className="mt-2 text-sm">{task.expectedMinutes} phút · {new Date(task.dueDate).toLocaleDateString('vi-VN')} · Ưu tiên {task.priority}</p>
+              <p className="mt-2 text-sm">{task.expectedMinutes} phút · {new Date(task.dueDate).toLocaleDateString('vi-VN')} · Ưu tiên {priorityLabel[task.priority]}</p>
             </li>;
           })}
         </ul>

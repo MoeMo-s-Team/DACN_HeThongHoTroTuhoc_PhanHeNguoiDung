@@ -36,6 +36,10 @@ describe('StudyPlanHandoff', () => {
     });
     renderHandoff();
 
+    const studyPlanLink = screen.getByRole('link', { name: 'Kế hoạch học tập' });
+    expect(studyPlanLink).toHaveAttribute('href', '/sinh-vien/ke-hoach-hoc-tap');
+    expect(studyPlanLink).toHaveAttribute('aria-current', 'page');
+
     fireEvent.click(await screen.findByRole('button', { name: 'Tạo kế hoạch bằng AI' }));
     expect(await screen.findByText(/Cần củng cố/)).toBeInTheDocument();
     expect(apiRequest).toHaveBeenCalledWith('/student/study-plans/generate', expect.objectContaining({ method: 'POST' }));
@@ -60,5 +64,18 @@ describe('StudyPlanHandoff', () => {
     expect(await screen.findByText(/Kế hoạch hiện tại đã quá hạn/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tạo kế hoạch mới bằng AI' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Nhập mục tiêu học tập' })).toHaveAttribute('href', '/sinh-vien/muc-tieu-hoc-tap');
+  });
+
+  it('links an existing study plan to AI adjustment', async () => {
+    vi.mocked(apiRequest).mockImplementation(async (path) => {
+      if (path === '/student/study-plans/current') return { plan: {
+        id: 'plan-1', title: 'Kế hoạch hiện tại', goal: 'Ôn cây', availableMinutesPerWeek: 120,
+        startDate: '2098-01-01T00:00:00.000Z', endDate: '2098-12-01T00:00:00.000Z', status: 'ACTIVE',
+      }, tasks: [] } as never;
+      throw new Error(`Unexpected API path ${path}`);
+    });
+    renderHandoff();
+
+    expect(await screen.findByRole('link', { name: 'Điều chỉnh kế hoạch bằng AI' })).toHaveAttribute('href', '/sinh-vien/ke-hoach-hoc-tap/dieu-chinh');
   });
 });

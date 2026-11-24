@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError, apiRequest } from '../../auth/api';
 import { StudentNavigation } from '../student-navigation';
+import { assessmentClassificationLabel } from '../student-labels';
 import { getStudyContextDraft, StudyContextDraft } from '../muc-tieu-hoc-tap/study-context-draft';
 
 type AssessmentResults = { items: Array<{ topic: { id: string; name: string }; score: number; classification: string; evaluatedAt: string }> };
@@ -11,6 +12,13 @@ type Analysis = { strengths: string[]; areasToImprove: string[]; priorityTopics:
 
 function errorText(error: unknown) {
   return error instanceof ApiError ? error.message : 'Không thể xử lý yêu cầu. Kiểm tra kết nối rồi thử lại.';
+}
+
+function formatScore(score: number, classification: string) {
+  const rounded = score.toFixed(1);
+  if (classification === 'PRIORITY' && Number(rounded) >= 60) return '< 60';
+  if (classification === 'NEEDS_REINFORCEMENT' && Number(rounded) >= 80) return '< 80';
+  return rounded;
 }
 
 export function LearningAnalysis() {
@@ -37,7 +45,7 @@ export function LearningAnalysis() {
         <h2 className="text-lg font-bold">Dữ liệu dùng để phân tích</h2>
         {draft?.goal && <p className="mt-2">Mục tiêu: {draft.goal}</p>}
         <ul className="mt-3 space-y-1 text-sm">
-          {assessments.data.items.map((item) => <li key={item.topic.id}>{item.topic.name} · {item.score.toFixed(1)} · {item.classification}</li>)}
+          {assessments.data.items.map((item) => <li key={item.topic.id}>{item.topic.name} · {formatScore(item.score, item.classification)} · {assessmentClassificationLabel[item.classification]}</li>)}
         </ul>
         {!assessments.data.items.length ? <p className="mt-4" role="status">Chưa có kết quả đánh giá. Hãy hoàn thành bài đánh giá trước.</p> : <button
           type="button" disabled={analysis.isPending} className="mt-5 min-h-11 border border-ink bg-accent px-4 py-2 font-semibold disabled:opacity-60"

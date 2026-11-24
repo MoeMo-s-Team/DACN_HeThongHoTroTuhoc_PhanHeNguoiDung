@@ -39,11 +39,30 @@ const definitions: Record<AiTaskKey, AiTaskDefinition> = {
     schemaPackVersion: 'release1',
     promptVersion: 'stu-learning-analysis-v1',
     validateSemantics: (input, output) => {
-      const topicIds = objects(input.assessments).map((item) => item.topicId);
+      const assessments = objects(input.assessments);
+      const topicIds = assessments.map((item) => item.topicId);
       const topics = objects(output.priorityTopics);
       if (topics.some((item) => !inSet(item.topicId, topicIds)) || !unique(topics.map((item) => item.topicId))) return invalid('AI output contains an invalid or duplicate topicId');
       if ([...(output.strengths as unknown[]), ...(output.areasToImprove as unknown[]), ...(output.reasons as unknown[])].some((item) => !hasNonBlank(item))) return incomplete('AI output contains blank required text');
       if (topics.some((item) => !hasNonBlank(item.reason))) return incomplete('AI output contains blank required text');
+      const mentions = (text: unknown, topic: Record<string, unknown>) => {
+        if (typeof text !== 'string' || typeof topic.topicName !== 'string') return false;
+        const value = text.toLowerCase();
+        const topicName = topic.topicName.trim().toLowerCase();
+        let start = value.indexOf(topicName);
+        while (start >= 0) {
+          const before = value.slice(start - 1, start);
+          const after = value.slice(start + topicName.length, start + topicName.length + 1);
+          if (!/[\p{L}\p{N}]/u.test(before) && !/[\p{L}\p{N}]/u.test(after)) return true;
+          start = value.indexOf(topicName, start + 1);
+        }
+        return false;
+      };
+      if ((output.strengths as string[]).some((text) => assessments.some((item) => mentions(text, item) && item.classification !== 'GOOD'))
+        || (output.areasToImprove as string[]).some((text) => assessments.some((item) => mentions(text, item) && item.classification === 'GOOD'))
+        || topics.some((topic) => assessments.some((item) => item.topicId === topic.topicId && item.classification !== 'PRIORITY'))) {
+        return invalid('AI output conflicts with backend assessment classifications');
+      }
       return undefined;
     },
   },

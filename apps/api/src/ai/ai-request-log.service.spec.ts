@@ -130,7 +130,7 @@ describe('AiRequestLogService', () => {
   it('creates no row when preflight rejects before runAttempt is entered', () => {
     const dispatch = jest.fn();
     expect(() => {
-      assertAiCapacityProfileAvailable();
+      assertAiCapacityProfileAvailable('STUDENT_STUDY_PLAN_GENERATION', 'production', 'true', true);
       void service.runAttempt({
         userId, feature: 'STUDENT_STUDY_PLAN_GENERATION', requestId, input: fixture('STUDENT_STUDY_PLAN_GENERATION', 'input'), dispatch,
       });

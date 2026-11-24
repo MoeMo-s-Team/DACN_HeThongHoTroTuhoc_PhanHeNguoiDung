@@ -1,13 +1,16 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import type { components } from '@dacn/contracts';
 import { apiRequest } from '../../auth/api';
 import { setStudyContextDraft } from './study-context-draft';
 
 type FormValues = { goal: string; availableHoursPerWeek: string; targetDeadline: string };
+type CurrentPlan = { plan: { title: string; goal: string; availableMinutesPerWeek: number; endDate: string } | null };
 
 function deadlineAtLocalDayEnd(date: string) {
   const [year, month, day] = date.split('-').map(Number);
@@ -17,6 +20,10 @@ function deadlineAtLocalDayEnd(date: string) {
 export function StudyContextForm() {
   const router = useRouter();
   const [serverError, setServerError] = useState('');
+  const current = useQuery({
+    queryKey: ['student', 'study-plan-current'],
+    queryFn: () => apiRequest<CurrentPlan>('/student/study-plans/current'),
+  });
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormValues>({
     defaultValues: { goal: '', availableHoursPerWeek: '8', targetDeadline: '' },
   });
@@ -45,7 +52,21 @@ export function StudyContextForm() {
   const today = new Date();
   const minDeadline = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
-  return <form className="mt-6 max-w-2xl space-y-5" onSubmit={submit} noValidate>
+  return <>
+    {current.isPending && <p role="status" className="mt-6 border border-ink bg-white p-4">Đang tải mục tiêu hiện tại…</p>}
+    {current.isError && <p role="alert" className="mt-6 border border-ink bg-white p-4">Không thể tải mục tiêu hiện tại. Bạn vẫn có thể tạo mục tiêu mới.</p>}
+    {current.data?.plan && <section aria-label="Mục tiêu hiện tại" className="mt-6 max-w-2xl border border-ink bg-white p-5">
+      <h2 className="text-xl font-bold">Mục tiêu hiện tại</h2>
+      <p className="mt-3 font-semibold">{current.data.plan.title}</p>
+      <p className="mt-2">{current.data.plan.goal}</p>
+      <p className="mt-2 text-sm">{(current.data.plan.availableMinutesPerWeek / 60).toLocaleString('vi-VN')} giờ / tuần · Hạn {new Date(current.data.plan.endDate).toLocaleDateString('vi-VN')}</p>
+      <p className="mt-3 text-sm">Chưa có chức năng chỉnh sửa mục tiêu. Tạo mục tiêu mới để chuẩn bị kế hoạch mới; kế hoạch hiện tại vẫn giữ nguyên cho đến khi bạn áp dụng kế hoạch khác.</p>
+      <Link href="/sinh-vien/ke-hoach-hoc-tap" className="mt-4 inline-flex min-h-11 items-center border border-ink bg-accent px-4 py-2 font-semibold hover:bg-teal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2">
+        Đi tới kế hoạch học tập
+      </Link>
+    </section>}
+    <form className="mt-6 max-w-2xl space-y-5" onSubmit={submit} noValidate>
+    <h2 className="text-xl font-bold">Tạo mục tiêu mới</h2>
     <div>
       <label className="mb-2 block text-sm font-semibold" htmlFor="goal">Mục tiêu học tập *</label>
       <textarea id="goal" rows={4} aria-invalid={!!errors.goal} aria-describedby={errors.goal ? 'goal-error' : undefined}
@@ -80,5 +101,6 @@ export function StudyContextForm() {
       className="min-h-11 border border-ink bg-accent px-5 py-3 font-semibold shadow-[2px_2px_0_#000] hover:bg-teal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
       {isSubmitting ? 'Đang xác nhận…' : 'Xác nhận & tiếp tục'}
     </button>
-  </form>;
+    </form>
+  </>;
 }

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiRequest } from '../../../auth/api';
 import { StudentNavigation } from '../../student-navigation';
+import { priorityLabel, taskStatusLabel } from '../../student-labels';
 
 type Task = { id: string; title: string; topic: { id: string; name: string }; expectedMinutes: number; dueDate: string; priority: string; status: string; completedAt: string | null };
 type CurrentPlan = { plan: { id: string; title: string; goal: string; endDate: string } | null; tasks: Task[] };
@@ -44,6 +45,9 @@ export function StudyPlanAdjustment() {
       <header className="border-b border-ink pb-6">
         <p className="text-sm font-bold uppercase tracking-widest text-teal">Student · AI hỗ trợ học tập</p>
         <h1 id="adjustment-title" className="mt-2 text-3xl font-bold sm:text-4xl">Điều chỉnh kế hoạch bằng AI</h1>
+        <Link href="/sinh-vien/ke-hoach-hoc-tap" className="mt-4 inline-flex min-h-11 items-center border border-ink bg-white px-4 py-2 font-semibold hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2">
+          Quay lại Kế hoạch học tập
+        </Link>
       </header>
       {current.isPending && <p role="status" className="mt-6 border border-ink bg-white p-5">Đang tải kế hoạch…</p>}
       {current.isError && <p role="alert" className="mt-6 border border-ink bg-white p-5">{errorText(current.error)}</p>}
@@ -54,7 +58,7 @@ export function StudyPlanAdjustment() {
         <h2 className="text-xl font-bold">{current.data.plan.title}</h2>
         <p className="mt-2">{current.data.plan.goal}</p>
         <ul className="mt-4 space-y-3">
-          {current.data.tasks.map((task) => <li key={task.id} className="border-t border-ink/30 pt-3"><strong>{task.title}</strong><p className="text-sm">{task.topic.name} · {task.expectedMinutes} phút · {task.status}</p></li>)}
+          {current.data.tasks.map((task) => <li key={task.id} className="border-t border-ink/30 pt-3"><strong>{task.title}</strong><p className="text-sm">{task.topic.name} · {task.expectedMinutes} phút · {taskStatusLabel[task.status]}</p></li>)}
         </ul>
         {!adjustment && <button type="button" disabled={generate.isPending} className="mt-5 min-h-11 border border-ink bg-accent px-4 py-2 font-semibold disabled:opacity-60" onClick={() => generate.mutate()}>
           {generate.isPending ? 'Đang phân tích tiến độ…' : 'Yêu cầu AI đề xuất điều chỉnh'}
@@ -71,7 +75,7 @@ export function StudyPlanAdjustment() {
               <h3 className="font-semibold">{change.title} · {oldTask?.topic.name}</h3>
               <p className="mt-1">Thời lượng: {oldTask?.expectedMinutes} → {change.expectedMinutes} phút</p>
               <p>Hạn: {oldTask && new Date(oldTask.dueDate).toLocaleDateString('vi-VN')} → {new Date(change.dueDate).toLocaleDateString('vi-VN')}</p>
-              <p>Ưu tiên: {oldTask?.priority} → {change.priority}</p>
+              <p>Ưu tiên: {oldTask ? priorityLabel[oldTask.priority] : ''} → {priorityLabel[change.priority]}</p>
               {change.reason && <p className="mt-1 text-sm">Lý do: {change.reason}</p>}
             </li>;
           })}

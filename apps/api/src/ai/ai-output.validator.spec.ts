@@ -91,6 +91,53 @@ describe('AiOutputValidator', () => {
     })).toMatchObject({ valid: false, code: 'AI_INVALID_STRUCTURE' });
   });
 
+  it('rejects learning analysis that contradicts backend assessment classifications', () => {
+    const input = fixture('valid', 'student-learning-analysis.input');
+    input.assessments.push(
+      { topicId: 'topic_2', topicName: 'Testing', score: 60, classification: 'NEEDS_REINFORCEMENT' },
+      { topicId: 'topic_3', topicName: 'Database/API', score: 80, classification: 'GOOD' },
+    );
+    const validator = new AiOutputValidator();
+
+    expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
+      strengths: ['Data structures is a strength'],
+      areasToImprove: [],
+      priorityTopics: [],
+      reasons: ['Based on the latest assessments.'],
+    })).toMatchObject({ valid: false, code: 'AI_INVALID_STRUCTURE' });
+
+    expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
+      strengths: [],
+      areasToImprove: ['Database/API needs improvement'],
+      priorityTopics: [],
+      reasons: ['Based on the latest assessments.'],
+    })).toMatchObject({ valid: false, code: 'AI_INVALID_STRUCTURE' });
+
+    expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
+      strengths: [],
+      areasToImprove: [],
+      priorityTopics: [{ topicId: 'topic_2', reason: 'This topic needs priority.' }],
+      reasons: ['Based on the latest assessments.'],
+    })).toMatchObject({ valid: false, code: 'AI_INVALID_STRUCTURE' });
+  });
+
+  it('accepts learning analysis aligned with backend assessment classifications', () => {
+    const input = fixture('valid', 'student-learning-analysis.input');
+    input.assessments.push(
+      { topicId: 'topic_2', topicName: 'Testing', score: 60, classification: 'NEEDS_REINFORCEMENT' },
+      { topicId: 'topic_3', topicName: 'Database/API', score: 80, classification: 'GOOD' },
+      { topicId: 'topic_4', topicName: 'Java', score: 55, classification: 'PRIORITY' },
+      { topicId: 'topic_5', topicName: 'JavaScript', score: 90, classification: 'GOOD' },
+    );
+
+    expect(new AiOutputValidator().validate('STUDENT_LEARNING_ANALYSIS', input, {
+      strengths: ['Database/API is a strength', 'JavaScript is a strength'],
+      areasToImprove: ['Testing needs reinforcement'],
+      priorityTopics: [{ topicId: 'topic_1', reason: 'Its score is below 60.' }],
+      reasons: ['Based on the latest assessments.'],
+    })).toEqual({ valid: true });
+  });
+
   it('classifies empty plan content and blank nested required text as incomplete', () => {
     const validator = new AiOutputValidator();
     const input = fixture('valid', 'student-study-plan-generation.input');

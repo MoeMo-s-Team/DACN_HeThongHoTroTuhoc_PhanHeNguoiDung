@@ -104,6 +104,8 @@ describe('StudentDashboard', () => {
     renderDashboard();
     expect(await screen.findByText('Chưa có kết quả học tập.')).toBeInTheDocument();
     expect(screen.getByText('Chưa có kế hoạch hiện tại.')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Hôm nay nên học gì?' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Tạo mục tiêu học tập' })).toHaveAttribute('href', '/sinh-vien/muc-tieu-hoc-tap');
     expect(screen.getAllByText('N/A').length).toBeGreaterThan(0);
     expect(screen.queryByText('0%')).not.toBeInTheDocument();
   });
@@ -140,6 +142,63 @@ describe('StudentDashboard', () => {
     });
     renderDashboard();
     expect(await screen.findByText('Cần ưu tiên')).toBeInTheDocument();
+  });
+
+  it('prioritizes an overdue task with its actual title', async () => {
+    vi.mocked(apiRequest).mockResolvedValue(response);
+    renderDashboard();
+    const recommendation = await screen.findByRole('region', { name: 'Hôm nay nên học gì?' });
+    expect(recommendation).toHaveTextContent('Review sorting');
+    expect(screen.getByRole('link', { name: 'Xử lý nhiệm vụ quá hạn' })).toHaveAttribute('href', '/sinh-vien/nhiem-vu');
+  });
+
+  it('recommends the nearest upcoming task when none is overdue', async () => {
+    vi.mocked(apiRequest).mockResolvedValue({ ...response, overdueTaskItems: [] });
+    renderDashboard();
+    const recommendation = await screen.findByRole('region', { name: 'Hôm nay nên học gì?' });
+    expect(recommendation).toHaveTextContent('Practice trees');
+    expect(screen.getByRole('link', { name: 'Xem nhiệm vụ ưu tiên' })).toHaveAttribute('href', '/sinh-vien/nhiem-vu');
+  });
+
+  it('celebrates a completed plan and points to weak topics when available', async () => {
+    vi.mocked(apiRequest).mockResolvedValue({
+      ...response,
+      currentPlan: { ...response.currentPlan!, status: 'COMPLETED' },
+      progress: { ...response.progress!, completedTasks: 2, totalTasks: 2, overdueTasks: 0 },
+      overdueTaskItems: [], nearDueTasks: [],
+      assessmentResults: [
+        { ...response.assessmentResults[0], topic: { id: 'topic-1', name: 'Algorithms' }, score: 72, classification: 'NEEDS_REINFORCEMENT' },
+        { ...response.assessmentResults[0], topic: { id: 'topic-2', name: 'Databases' }, score: 45, classification: 'PRIORITY' },
+      ],
+    });
+    renderDashboard();
+    const recommendation = await screen.findByRole('region', { name: 'Hôm nay nên học gì?' });
+    expect(recommendation).toHaveTextContent('Chúc mừng');
+    expect(recommendation).toHaveTextContent('Databases');
+    expect(recommendation).toHaveTextContent('45');
+    expect(recommendation).toHaveTextContent('Cần ưu tiên');
+    expect(screen.getByRole('link', { name: 'Xem chủ đề cần củng cố' })).toHaveAttribute('href', '/sinh-vien/ket-qua-hoc-tap');
+  });
+
+  it('suggests a new plan after all tasks are complete and no weak topic is recorded', async () => {
+    vi.mocked(apiRequest).mockResolvedValue({
+      ...response,
+      progress: { ...response.progress!, completedTasks: 2, totalTasks: 2, overdueTasks: 0 },
+      overdueTaskItems: [], nearDueTasks: [],
+    });
+    renderDashboard();
+    expect(await screen.findByRole('link', { name: 'Tạo kế hoạch mới' })).toHaveAttribute('href', '/sinh-vien/muc-tieu-hoc-tap');
+  });
+
+  it('places the recommendation before metrics on mobile and preserves desktop order', async () => {
+    vi.mocked(apiRequest).mockResolvedValue(response);
+    renderDashboard();
+    await screen.findByRole('region', { name: 'Hôm nay nên học gì?' });
+    const metrics = screen.getByRole('region', { name: 'Chỉ số học tập' });
+    const recommendation = screen.getByRole('region', { name: 'Hôm nay nên học gì?' });
+    expect(recommendation.compareDocumentPosition(metrics) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(recommendation).toHaveClass('order-first', 'lg:order-2');
+    expect(metrics).toHaveClass('order-none', 'lg:order-1');
   });
 
   it('retains logout when AuthenticatedHome renders Student children', async () => {

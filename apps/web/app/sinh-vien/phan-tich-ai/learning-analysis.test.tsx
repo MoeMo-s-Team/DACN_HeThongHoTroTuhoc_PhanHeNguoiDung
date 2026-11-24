@@ -31,4 +31,18 @@ describe('LearningAnalysis', () => {
     expect(await screen.findByText('Nắm traversal')).toBeInTheDocument();
     expect(apiRequest).toHaveBeenCalledWith('/student/ai/learning-analysis', expect.objectContaining({ method: 'POST' }));
   });
+
+  it('does not round a score across its backend classification threshold', async () => {
+    vi.mocked(apiRequest).mockResolvedValue({ items: [
+      { topic: { id: 'topic-priority', name: 'JavaScript' }, score: 59.99999999999999, classification: 'PRIORITY', evaluatedAt: '2098-01-01T00:00:00.000Z' },
+      { topic: { id: 'topic-needs', name: 'Testing' }, score: 79.99999999999999, classification: 'NEEDS_REINFORCEMENT', evaluatedAt: '2098-01-01T00:00:00.000Z' },
+      { topic: { id: 'topic-good', name: 'Database/API' }, score: 80, classification: 'GOOD', evaluatedAt: '2098-01-01T00:00:00.000Z' },
+    ] } as never);
+
+    renderPage();
+
+    expect(await screen.findByText('JavaScript · < 60 · Cần ưu tiên')).toBeInTheDocument();
+    expect(screen.getByText('Testing · < 80 · Cần củng cố')).toBeInTheDocument();
+    expect(screen.getByText('Database/API · 80.0 · Tốt')).toBeInTheDocument();
+  });
 });

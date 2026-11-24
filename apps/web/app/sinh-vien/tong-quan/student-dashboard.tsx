@@ -5,20 +5,38 @@ import { useQuery } from '@tanstack/react-query';
 import type { components } from '@dacn/contracts';
 import { apiRequest } from '../../auth/api';
 import { StudentNavigation } from '../student-navigation';
+import { assessmentClassificationLabel, planStatusLabel, priorityLabel } from '../student-labels';
 
 type Dashboard = components['schemas']['StudentDashboardResponseDto'];
 type Task = components['schemas']['StudyTaskViewDto'];
 
-const classificationLabel = {
-  GOOD: 'Tốt',
-  NEEDS_REINFORCEMENT: 'Cần củng cố',
-  PRIORITY: 'Cần ưu tiên',
-};
-
-const priorityLabel = { LOW: 'Thấp', MEDIUM: 'Trung bình', HIGH: 'Cao' };
-
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString('vi-VN');
+}
+
+function getTodayRecommendation(data: Dashboard) {
+  if (!data.currentPlan) return {
+    title: 'Bắt đầu bằng một mục tiêu học tập.', action: 'Tạo mục tiêu học tập', href: '/sinh-vien/muc-tieu-hoc-tap',
+  };
+  if (data.overdueTaskItems.length) return {
+    title: `Ưu tiên xử lý nhiệm vụ quá hạn: ${data.overdueTaskItems[0].title}.`, action: 'Xử lý nhiệm vụ quá hạn', href: '/sinh-vien/nhiem-vu',
+  };
+  if (data.nearDueTasks.length) return {
+    title: `Nên hoàn thành sớm: ${data.nearDueTasks[0].title}.`, action: 'Xem nhiệm vụ ưu tiên', href: '/sinh-vien/nhiem-vu',
+  };
+  if (data.progress && data.progress.totalTasks > 0 && data.progress.completedTasks === data.progress.totalTasks) {
+    const weakTopic = data.assessmentResults.find((result) => result.classification === 'PRIORITY')
+      ?? data.assessmentResults.find((result) => result.classification === 'NEEDS_REINFORCEMENT');
+    return weakTopic ? {
+      title: 'Chúc mừng, bạn đã hoàn thành mọi nhiệm vụ trong kế hoạch.',
+      topic: weakTopic,
+      reason: `Kết quả mới nhất được xếp loại ${assessmentClassificationLabel[weakTopic.classification]}.`,
+      action: 'Xem chủ đề cần củng cố', href: '/sinh-vien/ket-qua-hoc-tap',
+    } : {
+      title: 'Chúc mừng, bạn đã hoàn thành mọi nhiệm vụ trong kế hoạch.', action: 'Tạo kế hoạch mới', href: '/sinh-vien/muc-tieu-hoc-tap',
+    };
+  }
+  return { title: 'Xem các nhiệm vụ và mục tiêu trong kế hoạch hiện tại.', action: 'Mở nhiệm vụ', href: '/sinh-vien/nhiem-vu' };
 }
 
 function TaskList({ title, headingId, tasks, emptyMessage }: Readonly<{ title: string; headingId: string; tasks: Task[]; emptyMessage: string }>) {
@@ -49,11 +67,12 @@ export function StudentDashboard() {
 
   const data = query.data;
   const progress = data?.progress;
+  const recommendation = data ? getTodayRecommendation(data) : null;
   const metrics = [
     { label: 'Tiến độ', value: metricValue(progress?.actualProgress) },
     { label: 'Hoàn thành', value: progress ? `${progress.completedTasks} / ${progress.totalTasks}` : 'N/A' },
     { label: 'Quá hạn', value: progress ? String(progress.overdueTasks) : 'N/A' },
-    { label: 'Kế hoạch', value: data?.currentPlan?.status ?? 'N/A' },
+    { label: 'Kế hoạch', value: data?.currentPlan ? planStatusLabel[data.currentPlan.status] : 'N/A' },
   ];
 
   return <div className="grid w-full gap-8 px-5 py-8 sm:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:px-6">
@@ -79,12 +98,25 @@ export function StudentDashboard() {
       </div>}
 
       {data && <div className="mt-6 space-y-8">
-        <section aria-label="Chỉ số học tập" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {metrics.map((metric) => <article key={metric.label} className="border border-ink bg-white p-4">
-            <h2 className="text-sm font-semibold">{metric.label}</h2>
-            <p className="mt-3 text-2xl font-bold">{metric.value}</p>
-          </article>)}
-        </section>
+        <div className="grid gap-8">
+          {recommendation && <section role="region" aria-label="Hôm nay nên học gì?" className="order-first border border-ink bg-accent p-5 lg:order-2">
+            <p className="text-sm font-bold uppercase tracking-widest">Hôm nay nên học gì?</p>
+            <h2 className="mt-2 text-xl font-bold">{recommendation.title}</h2>
+            {recommendation.topic && <p className="mt-2">
+              {recommendation.topic.topic.name} · {recommendation.topic.score} điểm. {recommendation.reason}
+            </p>}
+            <Link href={recommendation.href} className="mt-4 inline-flex min-h-11 items-center border border-ink bg-white px-4 py-2 font-semibold hover:bg-teal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2">
+              {recommendation.action}
+            </Link>
+          </section>}
+
+          <section aria-label="Chỉ số học tập" className="order-none grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 lg:order-1">
+            {metrics.map((metric) => <article key={metric.label} className="border border-ink bg-white p-4">
+              <h2 className="text-sm font-semibold">{metric.label}</h2>
+              <p className="mt-3 text-2xl font-bold">{metric.value}</p>
+            </article>)}
+          </section>
+        </div>
 
         {progress?.slowProgress && <section role="region" aria-label="Cảnh báo chậm tiến độ" className="border border-ink bg-accent p-5">
           <p className="text-sm font-bold uppercase tracking-widest">Cảnh báo chậm tiến độ</p>
@@ -100,7 +132,7 @@ export function StudentDashboard() {
           {data.currentPlan ? <div className="mt-4 border border-ink bg-white p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <h3 className="text-lg font-bold">{data.currentPlan.title}</h3>
-              <span className="border border-ink bg-teal px-3 py-1 text-sm font-semibold text-white">{data.currentPlan.status}</span>
+              <span className="border border-ink bg-teal px-3 py-1 text-sm font-semibold text-white">{planStatusLabel[data.currentPlan.status]}</span>
             </div>
             <p className="mt-3">{data.currentPlan.goal}</p>
             <p className="mt-3 text-sm">{formatDate(data.currentPlan.startDate)} – {formatDate(data.currentPlan.endDate)}</p>
@@ -120,7 +152,7 @@ export function StudentDashboard() {
               <tbody>{data.assessmentResults.map((result) => <tr key={result.topic.id} className="border-b border-ink/30">
                 <td className="py-3 pr-4 font-semibold">{result.topic.name}</td>
                 <td className="py-3 pr-4">{result.score}</td>
-                <td className="py-3 pr-4">{classificationLabel[result.classification]}</td>
+                <td className="py-3 pr-4">{assessmentClassificationLabel[result.classification]}</td>
                 <td className="py-3">{formatDate(result.evaluatedAt)}</td>
               </tr>)}</tbody>
             </table>

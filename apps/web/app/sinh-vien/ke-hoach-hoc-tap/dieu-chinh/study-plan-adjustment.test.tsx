@@ -28,6 +28,11 @@ describe('StudyPlanAdjustment', () => {
     });
     renderPage();
 
+    const studyPlanMenuLink = screen.getByRole('link', { name: 'Kế hoạch học tập' });
+    expect(studyPlanMenuLink).toHaveAttribute('href', '/sinh-vien/ke-hoach-hoc-tap');
+    expect(studyPlanMenuLink).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Quay lại Kế hoạch học tập' })).toHaveAttribute('href', '/sinh-vien/ke-hoach-hoc-tap');
+
     fireEvent.click(await screen.findByRole('button', { name: 'Yêu cầu AI đề xuất điều chỉnh' }));
     expect(await screen.findByText(/Điều chỉnh theo tiến độ/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Chấp nhận điều chỉnh' }));

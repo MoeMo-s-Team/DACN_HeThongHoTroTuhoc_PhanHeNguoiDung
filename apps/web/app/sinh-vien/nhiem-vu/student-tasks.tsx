@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { components } from '@dacn/contracts';
 import { apiRequest } from '../../auth/api';
 import { StudentNavigation } from '../student-navigation';
+import { planStatusLabel, priorityLabel } from '../student-labels';
 
 type TasksResponse = components['schemas']['StudentStudyTasksResponseDto'];
 type Task = components['schemas']['StudyTaskViewDto'];
@@ -13,9 +14,6 @@ type TaskStatus = Task['status'];
 
 const taskQueryKey = ['student', 'study-tasks'];
 const taskRequestTimeoutMs = 15_000;
-const priorityLabel = { LOW: 'Thấp', MEDIUM: 'Trung bình', HIGH: 'Cao' };
-const planStatusLabel = { ACTIVE: 'Kế hoạch đang thực hiện', COMPLETED: 'Kế hoạch đã hoàn thành' };
-
 export async function requestTask<T>(path: string, options: RequestInit = {}) {
   const controller = new AbortController();
   let rejectCanceled!: (reason?: unknown) => void;
@@ -100,7 +98,7 @@ export function StudentTasks() {
       {query.data && <>
         {query.data.planId ? <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border border-ink bg-white p-4">
           <h2 className="text-lg font-bold">Kế hoạch hiện tại</h2>
-          <span className="border border-ink bg-teal px-3 py-1 text-sm font-semibold text-white">{query.data.planStatus && planStatusLabel[query.data.planStatus]}</span>
+                  <span className="border border-ink bg-teal px-3 py-1 text-sm font-semibold text-white">{query.data.planStatus && planStatusLabel[query.data.planStatus]}</span>
         </div> : null}
 
         {query.data.items.length ? <ul className="mt-5 grid gap-3">
