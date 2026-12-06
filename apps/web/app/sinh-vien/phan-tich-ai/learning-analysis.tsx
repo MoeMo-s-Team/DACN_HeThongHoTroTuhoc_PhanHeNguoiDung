@@ -8,7 +8,7 @@ import { assessmentClassificationLabel } from '../student-labels';
 import { getStudyContextDraft, StudyContextDraft } from '../muc-tieu-hoc-tap/study-context-draft';
 
 type AssessmentResults = { items: Array<{ topic: { id: string; name: string }; score: number; classification: string; evaluatedAt: string }> };
-type Analysis = { strengths: string[]; areasToImprove: string[]; priorityTopics: Array<{ topicId: string; topicName: string; reason: string }>; reasons: string[] };
+type Analysis = { summary: string; suggestions: string[]; strengths: string[]; areasToImprove: string[]; priorityTopics: Array<{ topicId: string; topicName: string; reason: string }>; reasons: string[] };
 
 function errorText(error: unknown) {
   return error instanceof ApiError ? error.message : 'Không thể xử lý yêu cầu. Kiểm tra kết nối rồi thử lại.';
@@ -56,12 +56,13 @@ export function LearningAnalysis() {
 
       {analysis.isError && <p role="alert" className="mt-4 max-w-3xl border border-ink border-l-4 border-l-teal bg-white p-4">{errorText(analysis.error)}</p>}
       {analysis.data && <section aria-labelledby="analysis-result-title" className="mt-6 max-w-3xl space-y-4">
-        <h2 id="analysis-result-title" className="text-xl font-bold">Nhận định AI</h2>
+        <h2 id="analysis-result-title" className="text-xl font-bold">Nhận định học tập</h2>
         <p className="text-sm">Đây là nhận định từ dữ liệu học tập hiện có; điểm số và tiến độ được hệ thống tính riêng.</p>
+        <article className="border border-ink bg-white p-5"><h3 className="font-bold">Nhận xét tổng quan từ AI</h3><p className="mt-2">{analysis.data.summary}</p></article>
+        <article className="border border-ink bg-white p-5"><h3 className="font-bold">Gợi ý cải thiện</h3><ul className="mt-2 list-disc pl-5">{analysis.data.suggestions.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul></article>
         <article className="border border-ink bg-white p-5"><h3 className="font-bold">Điểm mạnh</h3><ul className="mt-2 list-disc pl-5">{analysis.data.strengths.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul></article>
         <article className="border border-ink bg-white p-5"><h3 className="font-bold">Nội dung cần củng cố</h3><ul className="mt-2 list-disc pl-5">{analysis.data.areasToImprove.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul></article>
         <article className="border border-ink bg-white p-5"><h3 className="font-bold">Chủ đề ưu tiên</h3><ul className="mt-2 list-disc pl-5">{analysis.data.priorityTopics.map((item) => <li key={item.topicId}><strong>{item.topicName}</strong> — {item.reason}</li>)}</ul></article>
-        <article className="border border-ink bg-white p-5"><h3 className="font-bold">Cơ sở phân tích</h3><ul className="mt-2 list-disc pl-5">{analysis.data.reasons.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul></article>
       </section>}
     </section>
   </div>;

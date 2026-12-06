@@ -4,7 +4,11 @@ TASKS = {
         "output_schema": "student-learning-analysis.output.schema.json",
         "prompt_version": "stu-learning-analysis-v1",
         "instruction": (
-            "Summarize strengths, improvement areas, and priority topics using only supplied assessments and progress."
+            "Do not classify topics, select topic IDs, or generate strengths, weaknesses, or priority topics; the backend owns those results. "
+            "Return one short overall comment and 1 to 3 practical suggestions in Vietnamese in the reasons array. "
+            "Reference at least one supplied topic name in the suggestions. Use only the supplied assessment context. "
+            "Do not invent scores, classifications, progress, or facts. "
+            "Set strengths, areasToImprove, and priorityTopics to empty arrays. Keep each comment under 240 characters and avoid digits."
         ),
     },
     "STUDENT_STUDY_PLAN_GENERATION": {

@@ -21,6 +21,10 @@ const stems: Record<AiTaskKey, string> = {
 const fixture = (task: AiTaskKey, kind: 'input' | 'output') => JSON.parse(readFileSync(join(
   __dirname, '__fixtures__', 'release1', 'valid', `${stems[task]}.${kind}.json`,
 ), 'utf8')) as Record<string, unknown>;
+const learningAnalysisMvpOutput = {
+  strengths: [], areasToImprove: [], priorityTopics: [],
+  reasons: ['Dựa trên kết quả học tập gần đây.', 'Ôn lại Data structures bằng ví dụ nhỏ.'],
+};
 const validEnvelope = (feature: AiTaskKey, output: Record<string, unknown>, id = requestId) => ({
   contractVersion: '1.0', requestId: id, task: feature, output,
   runtime: { modelId: 'test-model', promptVersion: 'test-prompt' },
@@ -33,19 +37,115 @@ describe('AiRequestLogService', () => {
   const validator = new AiOutputValidator();
   let service: AiRequestLogService;
   let logger: jest.SpyInstance;
+  let diagnosticLogger: jest.SpyInstance;
 
   beforeEach(() => {
     jest.resetAllMocks();
     create.mockResolvedValue({});
     service = new AiRequestLogService(prisma as unknown as PrismaService, validator);
     logger = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    diagnosticLogger = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
   });
 
-  afterEach(() => logger.mockRestore());
+  afterEach(() => {
+    logger.mockRestore();
+    diagnosticLogger.mockRestore();
+  });
+
+  it('logs only request correlation and output schema location when Learning Analysis is rejected', async () => {
+    const feature = 'STUDENT_LEARNING_ANALYSIS';
+    const output = { ...fixture(feature, 'output'), extraField: 'private student text' };
+
+    await expect(service.runAttempt({
+      userId, feature, requestId, input: fixture(feature, 'input'),
+      dispatch: async () => validEnvelope(feature, output),
+    })).rejects.toMatchObject({ response: { code: 'AI_INVALID_STRUCTURE' } });
+
+    const diagnostic = JSON.parse(String(diagnosticLogger.mock.calls[0][0]));
+    expect(diagnostic).toEqual({
+      code: 'AI_INFERENCE_DIAGNOSTIC',
+      requestId,
+      taskKey: feature,
+      errorCode: 'AI_INVALID_STRUCTURE',
+      errorCategory: 'output_schema',
+      validatorRule: 'additionalProperties',
+      validatorPath: '',
+    });
+    expect(JSON.stringify(diagnostic)).not.toContain('private student text');
+    expect(JSON.stringify(diagnostic)).not.toContain('extraField');
+  });
+
+  it('logs when AI attempts to classify a priority topic', async () => {
+    const feature = 'STUDENT_LEARNING_ANALYSIS';
+    const output = {
+      ...learningAnalysisMvpOutput,
+      priorityTopics: [{ topicId: 'private-topic-id', reason: 'Not a supplied topic' }],
+    };
+
+    await expect(service.runAttempt({
+      userId, feature, requestId, input: fixture(feature, 'input'),
+      dispatch: async () => validEnvelope(feature, output),
+    })).rejects.toMatchObject({ response: { code: 'AI_INVALID_STRUCTURE' } });
+
+    const diagnostic = JSON.parse(String(diagnosticLogger.mock.calls[0][0]));
+    expect(diagnostic).toMatchObject({
+      code: 'AI_INFERENCE_DIAGNOSTIC', requestId, taskKey: feature,
+      errorCategory: 'semantic', validatorRule: 'backend_owned_classification',
+      validatorPath: '/priorityTopics',
+    });
+    expect(JSON.stringify(diagnostic)).not.toContain('private-topic-id');
+  });
+
+  it('logs when AI attempts to classify strengths without logging model text', async () => {
+    const feature = 'STUDENT_LEARNING_ANALYSIS';
+    const output = {
+      ...learningAnalysisMvpOutput,
+      strengths: ['The student is strong in Data structures.'],
+    };
+
+    await expect(service.runAttempt({
+      userId, feature, requestId, input: fixture(feature, 'input'),
+      dispatch: async () => validEnvelope(feature, output),
+    })).rejects.toMatchObject({ response: { code: 'AI_INVALID_STRUCTURE' } });
+
+    const diagnostic = JSON.parse(String(diagnosticLogger.mock.calls[0][0]));
+    expect(diagnostic).toEqual({
+      code: 'AI_INFERENCE_DIAGNOSTIC',
+      requestId,
+      taskKey: feature,
+      errorCode: 'AI_INVALID_STRUCTURE',
+      errorCategory: 'semantic',
+      validatorRule: 'backend_owned_classification',
+      validatorPath: '/strengths',
+    });
+    expect(JSON.stringify(diagnostic)).not.toContain('Data structures');
+    expect(JSON.stringify(diagnostic)).not.toContain('strong');
+  });
+
+  it('logs AI-owned weaknesses as a backend classification violation', async () => {
+    const feature = 'STUDENT_LEARNING_ANALYSIS';
+    const input = fixture(feature, 'input');
+    const output = { ...learningAnalysisMvpOutput, areasToImprove: ['Invented category'] };
+
+    await expect(service.runAttempt({
+      userId, feature, requestId, input,
+      dispatch: async () => validEnvelope(feature, output),
+    })).rejects.toMatchObject({ response: { code: 'AI_INVALID_STRUCTURE' } });
+
+    expect(JSON.parse(String(diagnosticLogger.mock.calls[0][0]))).toEqual({
+      code: 'AI_INFERENCE_DIAGNOSTIC',
+      requestId,
+      taskKey: feature,
+      errorCode: 'AI_INVALID_STRUCTURE',
+      errorCategory: 'semantic',
+      validatorRule: 'backend_owned_classification',
+      validatorPath: '/areasToImprove',
+    });
+  });
 
   it.each(AI_TASK_KEYS)('writes terminal SUCCESS only after validating the released envelope and output for %s', async (feature) => {
     const input = fixture(feature, 'input');
-    const output = fixture(feature, 'output');
+    const output = feature === 'STUDENT_LEARNING_ANALYSIS' ? learningAnalysisMvpOutput : fixture(feature, 'output');
     const dispatch = jest.fn().mockResolvedValue(validEnvelope(feature, output));
     await expect(service.runAttempt({ userId, feature, requestId, input, dispatch })).resolves.toEqual(output);
     expect(dispatch).toHaveBeenCalledTimes(1);
@@ -68,15 +168,19 @@ describe('AiRequestLogService', () => {
   });
 
   it.each([
-    ['wrong requestId', (feature: AiTaskKey, output: Record<string, unknown>) => validEnvelope(feature, output, 'other-request')],
-    ['wrong task key', (feature: AiTaskKey, output: Record<string, unknown>) => ({ ...validEnvelope(feature, output), task: 'TEACHER_CLASS_ANALYSIS' })],
-  ])('logs FAILED on response correlation mismatch: %s', async (_reason, makeEnvelope) => {
+    ['wrong requestId', (feature: AiTaskKey, output: Record<string, unknown>) => validEnvelope(feature, output, 'other-request'), '/requestId'],
+    ['wrong task key', (feature: AiTaskKey, output: Record<string, unknown>) => ({ ...validEnvelope(feature, output), task: 'TEACHER_CLASS_ANALYSIS' }), '/task'],
+  ])('logs FAILED on response correlation mismatch: %s', async (_reason, makeEnvelope, validatorPath) => {
     const feature = 'STUDENT_STUDY_PLAN_GENERATION';
     await expect(service.runAttempt({
       userId, feature, requestId, input: fixture(feature, 'input'),
       dispatch: async () => makeEnvelope(feature, fixture(feature, 'output')),
     })).rejects.toMatchObject({ response: { code: 'AI_INVALID_STRUCTURE' } });
     expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ status: 'FAILED', errorCode: 'AI_INVALID_STRUCTURE' }) });
+    expect(JSON.parse(String(diagnosticLogger.mock.calls[0][0]))).toMatchObject({
+      code: 'AI_INFERENCE_DIAGNOSTIC', requestId, taskKey: feature,
+      errorCategory: 'success_envelope', validatorRule: 'const', validatorPath,
+    });
   });
 
   const validPlanOutput = fixture('STUDENT_STUDY_PLAN_GENERATION', 'output');
@@ -234,7 +338,7 @@ describe('AiRequestLogService', () => {
     const feature = 'STUDENT_LEARNING_ANALYSIS';
     await expect(service.runAttempt({
       userId, feature, requestId, input: fixture(feature, 'input'),
-      dispatch: async () => validEnvelope(feature, fixture(feature, 'output')),
+      dispatch: async () => validEnvelope(feature, learningAnalysisMvpOutput),
     })).rejects.toMatchObject({ response: { code: 'AI_RUNTIME_FAILURE' } });
     const diagnostic = JSON.parse(String(logger.mock.calls[0][0]));
     expect(diagnostic.persistenceErrorCode).toBe('UNKNOWN');

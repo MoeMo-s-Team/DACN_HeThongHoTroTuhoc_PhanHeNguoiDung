@@ -42,7 +42,9 @@ export class AiGateway {
     try {
       parsed = JSON.parse(body);
     } catch {
-      throw aiAttemptError('AI_INVALID_STRUCTURE');
+      throw aiAttemptError('AI_INVALID_STRUCTURE', undefined, {
+        errorCategory: 'runtime_json_parse', validatorRule: 'json_parse', validatorPath: '',
+      });
     }
 
     if (response.ok) return parsed;

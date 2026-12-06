@@ -18,23 +18,24 @@ export class StudentLearningAnalysisService {
     if (user.role !== 'STUDENT') throw forbidden();
     const assessmentResults = await this.dashboard.getAssessmentResults(user);
     if (!assessmentResults.items.length) throw insufficientData();
-    const progressResponse = await this.dashboard.getProgress(user);
     const input = {
       goal: goal?.trim() || null,
       assessments: assessmentResults.items.map((item) => ({
         topicId: item.topic.id, topicName: item.topic.name, score: item.score, classification: item.classification,
       })),
-      progress: progressResponse.metrics,
     };
     const output = await this.ai.infer(user, 'STUDENT_LEARNING_ANALYSIS', input);
-    const topicNames = new Map(assessmentResults.items.map((item) => [item.topic.id, item.topic.name]));
+    const reasons = output.reasons as string[];
+    const priorityTopics = assessmentResults.items.filter((item) => item.classification === 'PRIORITY');
     return {
-      strengths: output.strengths as string[],
-      areasToImprove: output.areasToImprove as string[],
-      priorityTopics: (output.priorityTopics as Array<{ topicId: string; reason: string }>).map((topic) => ({
-        topicId: topic.topicId, topicName: topicNames.get(topic.topicId)!, reason: topic.reason,
+      summary: reasons[0],
+      suggestions: reasons.slice(1),
+      strengths: assessmentResults.items.filter((item) => item.classification === 'GOOD').map((item) => item.topic.name),
+      areasToImprove: assessmentResults.items.filter((item) => item.classification !== 'GOOD').map((item) => item.topic.name),
+      priorityTopics: priorityTopics.map((item) => ({
+        topicId: item.topic.id, topicName: item.topic.name, reason: 'Kết quả đánh giá thuộc nhóm cần ưu tiên.',
       })),
-      reasons: output.reasons as string[],
+      reasons,
     };
   }
 }

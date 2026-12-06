@@ -18,15 +18,20 @@ export type AiTaskDefinition = {
   validateSemantics: (input: Record<string, unknown>, output: Record<string, unknown>) => AiSemanticFailure | undefined;
 };
 
-export type AiSemanticFailure = { code: 'AI_INCOMPLETE_DATA' | 'AI_INVALID_STRUCTURE'; reason: string };
+export type AiSemanticFailure = {
+  code: 'AI_INCOMPLETE_DATA' | 'AI_INVALID_STRUCTURE';
+  reason: string;
+  path: string;
+  rule: string;
+};
 
 const hasNonBlank = (value: unknown) => typeof value === 'string' && value.trim().length > 0;
 const objects = (value: unknown) => value as Record<string, unknown>[];
 const object = (value: unknown) => value as Record<string, unknown>;
 const unique = (values: unknown[]) => new Set(values).size === values.length;
 const inSet = (value: unknown, values: unknown[]) => values.includes(value);
-const incomplete = (reason: string): AiSemanticFailure => ({ code: 'AI_INCOMPLETE_DATA', reason });
-const invalid = (reason: string): AiSemanticFailure => ({ code: 'AI_INVALID_STRUCTURE', reason });
+const incomplete = (reason: string, path = '', rule = 'semantic'): AiSemanticFailure => ({ code: 'AI_INCOMPLETE_DATA', reason, path, rule });
+const invalid = (reason: string, path = '', rule = 'semantic'): AiSemanticFailure => ({ code: 'AI_INVALID_STRUCTURE', reason, path, rule });
 const datesWithin = (value: unknown, start: unknown, end: unknown) =>
   typeof value === 'string' && typeof start === 'string' && typeof end === 'string'
   && Date.parse(value) >= Date.parse(start) && Date.parse(value) <= Date.parse(end);
@@ -39,29 +44,19 @@ const definitions: Record<AiTaskKey, AiTaskDefinition> = {
     schemaPackVersion: 'release1',
     promptVersion: 'stu-learning-analysis-v1',
     validateSemantics: (input, output) => {
-      const assessments = objects(input.assessments);
-      const topicIds = assessments.map((item) => item.topicId);
-      const topics = objects(output.priorityTopics);
-      if (topics.some((item) => !inSet(item.topicId, topicIds)) || !unique(topics.map((item) => item.topicId))) return invalid('AI output contains an invalid or duplicate topicId');
-      if ([...(output.strengths as unknown[]), ...(output.areasToImprove as unknown[]), ...(output.reasons as unknown[])].some((item) => !hasNonBlank(item))) return incomplete('AI output contains blank required text');
-      if (topics.some((item) => !hasNonBlank(item.reason))) return incomplete('AI output contains blank required text');
-      const mentions = (text: unknown, topic: Record<string, unknown>) => {
-        if (typeof text !== 'string' || typeof topic.topicName !== 'string') return false;
-        const value = text.toLowerCase();
-        const topicName = topic.topicName.trim().toLowerCase();
-        let start = value.indexOf(topicName);
-        while (start >= 0) {
-          const before = value.slice(start - 1, start);
-          const after = value.slice(start + topicName.length, start + topicName.length + 1);
-          if (!/[\p{L}\p{N}]/u.test(before) && !/[\p{L}\p{N}]/u.test(after)) return true;
-          start = value.indexOf(topicName, start + 1);
-        }
-        return false;
-      };
-      if ((output.strengths as string[]).some((text) => assessments.some((item) => mentions(text, item) && item.classification !== 'GOOD'))
-        || (output.areasToImprove as string[]).some((text) => assessments.some((item) => mentions(text, item) && item.classification === 'GOOD'))
-        || topics.some((topic) => assessments.some((item) => item.topicId === topic.topicId && item.classification !== 'PRIORITY'))) {
-        return invalid('AI output conflicts with backend assessment classifications');
+      for (const field of ['strengths', 'areasToImprove', 'priorityTopics'] as const) {
+        if ((output[field] as unknown[]).length) return invalid('AI must not classify assessment topics', `/${field}`, 'backend_owned_classification');
+      }
+      const reasons = output.reasons as unknown[];
+      if (reasons.length < 2) return incomplete('AI must return one comment and one to three suggestions', '/reasons', 'comment_and_suggestion_count');
+      if (reasons.length > 4) return invalid('AI must return no more than three suggestions', '/reasons', 'max_suggestions');
+      if (reasons.some((item) => !hasNonBlank(item))) return incomplete('AI output contains blank required text', '/reasons/*', 'non_blank_required_text');
+      if (reasons.some((item) => (item as string).length > 240)) return invalid('AI commentary exceeds the MVP text limit', '/reasons/*', 'max_length');
+      if (reasons.some((item) => /\d/.test(item as string))) return invalid('AI commentary must not invent or repeat numeric results', '/reasons/*', 'no_numeric_claims');
+      const suggestions = reasons.slice(1) as string[];
+      const topicNames = objects(input.assessments).map((item) => item.topicName).filter((name): name is string => typeof name === 'string');
+      if (!topicNames.some((name) => suggestions.some((suggestion) => suggestion.toLocaleLowerCase('vi').includes(name.toLocaleLowerCase('vi'))))) {
+        return invalid('AI suggestions must refer to a supplied assessment topic', '/reasons', 'assessment_topic_reference');
       }
       return undefined;
     },

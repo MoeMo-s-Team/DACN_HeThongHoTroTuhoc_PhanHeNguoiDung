@@ -14,18 +14,33 @@ describe('StudentLearningAnalysisService', () => {
     expect(ai.infer).not.toHaveBeenCalled();
   });
 
-  it('sends backend-owned latest scores and enriches returned topic names', async () => {
-    const assessmentResults = { items: [{ topic: { id: 'topic-1', name: 'Trees' }, score: 58, classification: 'PRIORITY' as const, evaluatedAt: new Date() }] };
-    const dashboard = { getAssessmentResults: jest.fn().mockResolvedValue(assessmentResults), getProgress: jest.fn().mockResolvedValue({ hasCurrentPlan: true, planId: 'plan-1', metrics: { completedTasks: 1 } }) };
-    const ai = { infer: jest.fn().mockResolvedValue({ strengths: [], areasToImprove: ['Review trees'], priorityTopics: [{ topicId: 'topic-1', reason: 'Low score' }], reasons: ['Latest results'] }) };
+  it('derives classifications from assessment results and maps AI commentary only', async () => {
+    const assessmentResults = { items: [
+      { topic: { id: 'topic-good', name: 'Mảng' }, score: 90, classification: 'GOOD' as const, evaluatedAt: new Date() },
+      { topic: { id: 'topic-needs', name: 'Cây' }, score: 70, classification: 'NEEDS_REINFORCEMENT' as const, evaluatedAt: new Date() },
+      { topic: { id: 'topic-priority', name: 'Đồ thị' }, score: 50, classification: 'PRIORITY' as const, evaluatedAt: new Date() },
+    ] };
+    const dashboard = { getAssessmentResults: jest.fn().mockResolvedValue(assessmentResults), getProgress: jest.fn() };
+    const ai = { infer: jest.fn().mockResolvedValue({ strengths: [], areasToImprove: [], priorityTopics: [], reasons: ['Bạn có nền tảng tốt ở một số chủ đề.', 'Ôn lại cây và đồ thị bằng ví dụ.'] }) };
     const service = new StudentLearningAnalysisService(dashboard as never, ai as never);
 
     const result = await service.analyze(student, '  Improve trees  ');
 
     expect(ai.infer).toHaveBeenCalledWith(student, 'STUDENT_LEARNING_ANALYSIS', {
-      goal: 'Improve trees', assessments: [{ topicId: 'topic-1', topicName: 'Trees', score: 58, classification: 'PRIORITY' }],
-      progress: { completedTasks: 1 },
+      goal: 'Improve trees', assessments: [
+        { topicId: 'topic-good', topicName: 'Mảng', score: 90, classification: 'GOOD' },
+        { topicId: 'topic-needs', topicName: 'Cây', score: 70, classification: 'NEEDS_REINFORCEMENT' },
+        { topicId: 'topic-priority', topicName: 'Đồ thị', score: 50, classification: 'PRIORITY' },
+      ],
     });
-    expect(result.priorityTopics).toEqual([{ topicId: 'topic-1', topicName: 'Trees', reason: 'Low score' }]);
+    expect(dashboard.getProgress).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      summary: 'Bạn có nền tảng tốt ở một số chủ đề.',
+      suggestions: ['Ôn lại cây và đồ thị bằng ví dụ.'],
+      strengths: ['Mảng'],
+      areasToImprove: ['Cây', 'Đồ thị'],
+      priorityTopics: [{ topicId: 'topic-priority', topicName: 'Đồ thị', reason: 'Kết quả đánh giá thuộc nhóm cần ưu tiên.' }],
+      reasons: ['Bạn có nền tảng tốt ở một số chủ đề.', 'Ôn lại cây và đồ thị bằng ví dụ.'],
+    });
   });
 });

@@ -13,6 +13,8 @@ export class StudentPriorityTopicDto {
 }
 
 export class StudentLearningAnalysisResponseDto {
+  @ApiProperty({ type: String }) summary!: string;
+  @ApiProperty({ type: String, isArray: true, minItems: 1, maxItems: 3 }) suggestions!: string[];
   @ApiProperty({ type: String, isArray: true }) strengths!: string[];
   @ApiProperty({ type: String, isArray: true }) areasToImprove!: string[];
   @ApiProperty({ type: () => StudentPriorityTopicDto, isArray: true }) priorityTopics!: StudentPriorityTopicDto[];

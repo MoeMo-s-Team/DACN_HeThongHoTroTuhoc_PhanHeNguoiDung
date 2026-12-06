@@ -21,9 +21,11 @@ class FakeEngine:
         self.generated = generated
         self.available = available
         self.calls = 0
+        self.prompts: list[str] = []
 
     async def generate(self, task: str, prompt: str, output_schema: dict) -> str:
         self.calls += 1
+        self.prompts.append(prompt)
         if isinstance(self.generated, Exception):
             raise self.generated
         if self.generated is not None:
@@ -108,6 +110,23 @@ def test_runtime_prompt_versions_match_nestjs_task_registry() -> None:
         match = re.search(r"promptVersion:\s*'([^']+)'", source[start:end])
         assert match is not None
         assert definition["prompt_version"] == match.group(1)
+
+
+def test_learning_analysis_prompt_requests_commentary_only() -> None:
+    app, engine = client()
+
+    response = app.post(
+        "/v1/infer",
+        json=payload("STUDENT_LEARNING_ANALYSIS"),
+        headers={"Authorization": "Bearer test-runtime-secret"},
+    )
+
+    assert response.status_code == 200
+    prompt = engine.prompts[0]
+    assert "Do not classify topics" in prompt
+    assert "Return one short overall comment and 1 to 3 practical suggestions" in prompt
+    assert "Reference at least one supplied topic name" in prompt
+    assert "Set strengths, areasToImprove, and priorityTopics to empty arrays" in prompt
 
 
 def test_runtime_schema_bytes_match_nestjs_release1_assets() -> None:

@@ -86,7 +86,12 @@ describe('AiGateway', () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, text: async () => '{bad json' }) as unknown as typeof fetch;
     const gateway = new AiGateway(loadAiConfig({ AI_RUNTIME_BASE_URL: 'http://localhost:8000', AI_RUNTIME_TOKEN: 'secret' }));
     try {
-      await expect(gateway.infer('STUDENT_LEARNING_ANALYSIS', 'request-5', {})).rejects.toMatchObject({ response: { code: 'AI_INVALID_STRUCTURE' } });
+      await expect(gateway.infer('STUDENT_LEARNING_ANALYSIS', 'request-5', {})).rejects.toMatchObject({
+        response: { code: 'AI_INVALID_STRUCTURE' },
+        diagnostic: {
+          errorCategory: 'runtime_json_parse', validatorRule: 'json_parse', validatorPath: '',
+        },
+      });
     } finally {
       global.fetch = originalFetch;
     }

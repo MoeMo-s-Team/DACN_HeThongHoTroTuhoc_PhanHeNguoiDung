@@ -21,14 +21,16 @@ describe('LearningAnalysis', () => {
   it('sends a request through NestJS and renders validated AI insights', async () => {
     vi.mocked(apiRequest).mockImplementation(async (path, options) => {
       if (path === '/student/assessment-results') return { items: [{ topic: { id: 'topic-1', name: 'Cây' }, score: 58, classification: 'PRIORITY', evaluatedAt: '2098-01-01T00:00:00.000Z' }] } as never;
-      if (path === '/student/ai/learning-analysis') return { strengths: ['Nắm traversal'], areasToImprove: ['Ôn cây'], priorityTopics: [{ topicId: 'topic-1', topicName: 'Cây', reason: 'Điểm thấp' }], reasons: ['Dựa trên kết quả mới nhất'] } as never;
+      if (path === '/student/ai/learning-analysis') return { summary: 'Bạn đã có nền tảng ban đầu.', suggestions: ['Ôn cây bằng ví dụ nhỏ.'], strengths: ['Mảng'], areasToImprove: ['Cây'], priorityTopics: [{ topicId: 'topic-1', topicName: 'Cây', reason: 'Kết quả đánh giá thuộc nhóm cần ưu tiên.' }], reasons: ['Bạn đã có nền tảng ban đầu.', 'Ôn cây bằng ví dụ nhỏ.'] } as never;
       if (path == null) return { items: [] } as never;
       throw new Error(`Unexpected request ${JSON.stringify([path, options])}`);
     });
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Phân tích bằng AI' }));
-    expect(await screen.findByText('Nắm traversal')).toBeInTheDocument();
+    expect(await screen.findByText('Bạn đã có nền tảng ban đầu.')).toBeInTheDocument();
+    expect(screen.getByText('Ôn cây bằng ví dụ nhỏ.')).toBeInTheDocument();
+    expect(screen.getByText('Chủ đề ưu tiên').closest('article')).toHaveTextContent('Kết quả đánh giá thuộc nhóm cần ưu tiên.');
     expect(apiRequest).toHaveBeenCalledWith('/student/ai/learning-analysis', expect.objectContaining({ method: 'POST' }));
   });
 
