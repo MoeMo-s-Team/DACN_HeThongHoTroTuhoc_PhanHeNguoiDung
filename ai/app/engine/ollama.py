@@ -36,7 +36,7 @@ class OllamaEngine:
         except (httpx.RequestError, ValueError):
             return False
 
-    async def generate(self, task: str, prompt: str, _output_schema: dict) -> str:
+    async def generate(self, task: str, prompt: str, output_schema: dict) -> str:
         try:
             async with httpx.AsyncClient(timeout=INFERENCE_TIMEOUT_SECONDS, transport=self.transport) as client:
                 response = await asyncio.wait_for(
@@ -46,7 +46,7 @@ class OllamaEngine:
                             "model": self.settings.model,
                             "prompt": prompt,
                             "stream": False,
-                            "format": "json",
+                            "format": output_schema if task == "STUDENT_LEARNING_ANALYSIS" else "json",
                             "options": self.settings.generation_options,
                         },
                     ),

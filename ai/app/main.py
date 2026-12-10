@@ -93,6 +93,13 @@ def create_app(
     settings: RuntimeSettings, engine: InferenceEngine | None = None, schema_directory: Path = SCHEMA_DIR
 ) -> FastAPI:
     schemas = _validators(schema_directory)
+    generation_schemas = {}
+    for task, definition in TASKS.items():
+        filename = definition.get("generation_schema")
+        if filename:
+            generation_schema = json.loads((schema_directory.parent / "demo" / filename).read_text())
+            Draft202012Validator.check_schema(generation_schema)
+            generation_schemas[task] = generation_schema
     inference = engine or OllamaEngine(settings)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -144,7 +151,9 @@ def create_app(
         if list(input_validator.iter_errors(body["input"])):
             return _error(400, request_id, "INVALID_REQUEST", "Invalid inference request")
 
-        output_schema = json.loads((schema_directory / definition["output_schema"]).read_text())
+        output_schema = generation_schemas.get(task)
+        if output_schema is None:
+            output_schema = json.loads((schema_directory / definition["output_schema"]).read_text())
         try:
 
             async def generate_if_ready() -> str:

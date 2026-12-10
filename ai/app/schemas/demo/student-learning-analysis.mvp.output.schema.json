@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:dacn:ai-contract:demo:student-learning-analysis-mvp-output",
+  "type": "object",
+  "properties": {
+    "strengths": { "type": "array", "maxItems": 0 },
+    "areasToImprove": { "type": "array", "maxItems": 0 },
+    "priorityTopics": { "type": "array", "maxItems": 0 },
+    "reasons": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 4,
+      "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "additionalProperties": false,
+  "required": ["strengths", "areasToImprove", "priorityTopics", "reasons"]
+}

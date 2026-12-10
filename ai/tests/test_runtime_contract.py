@@ -22,10 +22,12 @@ class FakeEngine:
         self.available = available
         self.calls = 0
         self.prompts: list[str] = []
+        self.output_schemas: list[dict] = []
 
     async def generate(self, task: str, prompt: str, output_schema: dict) -> str:
         self.calls += 1
         self.prompts.append(prompt)
+        self.output_schemas.append(output_schema)
         if isinstance(self.generated, Exception):
             raise self.generated
         if self.generated is not None:
@@ -38,18 +40,17 @@ class FakeEngine:
         return self.available
 
 
+def runtime_settings() -> RuntimeSettings:
+    with pytest.MonkeyPatch.context() as env:
+        env.setenv("AI_RUNTIME_TOKEN", "test-runtime-secret")
+        env.setenv("AI_MODEL_MANIFEST", str(ROOT / "deployment/model-manifest.json"))
+        env.setenv("OLLAMA_BASE_URL", "http://ollama.test")
+        return RuntimeSettings.from_env()
+
+
 def client(engine: FakeEngine | None = None) -> tuple[TestClient, FakeEngine]:
     selected = engine or FakeEngine()
-    settings = RuntimeSettings(
-        token="test-runtime-secret",
-        ollama_base_url="http://ollama.test",
-        model="qwen2.5:1.5b",
-        model_id="qwen2.5:1.5b@sha256:65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
-        model_digest="65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
-        prompt_versions={task: item["prompt_version"] for task, item in TASKS.items()},
-        generation_options={"temperature": 0, "top_p": 1, "num_ctx": 32768, "num_predict": -1},
-    )
-    return TestClient(create_app(settings, selected)), selected
+    return TestClient(create_app(runtime_settings(), selected)), selected
 
 
 def payload(task: str, input_data: dict | None = None) -> dict:
@@ -124,9 +125,16 @@ def test_learning_analysis_prompt_requests_commentary_only() -> None:
     assert response.status_code == 200
     prompt = engine.prompts[0]
     assert "Do not classify topics" in prompt
-    assert "Return one short overall comment and 1 to 3 practical suggestions" in prompt
-    assert "Reference at least one supplied topic name" in prompt
+    assert "Return one brief overall comment and 1 to 3 practical suggestions" in prompt
     assert "Set strengths, areasToImprove, and priorityTopics to empty arrays" in prompt
+    assert "avoid digits" not in prompt
+    assert "under 240 characters" not in prompt
+    output_schema = engine.output_schemas[0]
+    assert all(output_schema["properties"][name]["maxItems"] == 0 for name in (
+        "strengths", "areasToImprove", "priorityTopics",
+    ))
+    assert output_schema["properties"]["reasons"]["minItems"] == 2
+    assert output_schema["properties"]["reasons"]["maxItems"] == 4
 
 
 def test_runtime_schema_bytes_match_nestjs_release1_assets() -> None:
@@ -411,17 +419,11 @@ def test_ollama_engine_checks_exact_digest_and_uses_pinned_settings() -> None:
     from app.engine.ollama import OllamaEngine
 
     events: list[str] = []
-    expected_digest = "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b"
-    expected_model = "qwen2.5:1.5b"
-    runtime_settings = RuntimeSettings(
-        token="test-runtime-secret",
-        ollama_base_url="http://ollama.test",
-        model=expected_model,
-        model_id=f"qwen2.5:1.5b@sha256:{expected_digest}",
-        model_digest=expected_digest,
-        prompt_versions={task: item["prompt_version"] for task, item in TASKS.items()},
-        generation_options={"temperature": 0, "top_p": 1, "num_ctx": 32768, "num_predict": -1},
-    )
+    settings = runtime_settings()
+    expected_digest = settings.model_digest
+    expected_model = settings.model
+    schema_path = ROOT / "ai/app/schemas/demo/student-learning-analysis.mvp.output.schema.json"
+    output_schema = json.loads(schema_path.read_text())
 
     def respond(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/tags":
@@ -430,13 +432,14 @@ def test_ollama_engine_checks_exact_digest_and_uses_pinned_settings() -> None:
         events.append("generate")
         body = json.loads(request.content)
         assert body["model"] == expected_model
-        assert body["options"] == runtime_settings.generation_options
+        assert body["options"] == settings.generation_options
         assert body["stream"] is False
+        assert body["format"] == output_schema
         return httpx.Response(200, json={"response": "{}"})
 
-    engine = OllamaEngine(runtime_settings, httpx.MockTransport(respond))
+    engine = OllamaEngine(settings, httpx.MockTransport(respond))
     assert asyncio.run(engine.ready()) is True
-    assert asyncio.run(engine.generate("STUDENT_LEARNING_ANALYSIS", "full input", {})) == "{}"
+    assert asyncio.run(engine.generate("STUDENT_LEARNING_ANALYSIS", "full input", output_schema)) == "{}"
     assert events == ["tags", "generate"]
 
 
@@ -444,16 +447,7 @@ def test_ollama_engine_rejects_digest_mismatch_without_generation() -> None:
     from app.engine.ollama import OllamaEngine
 
     events: list[str] = []
-    expected_digest = "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b"
-    settings = RuntimeSettings(
-        token="test-runtime-secret",
-        ollama_base_url="http://ollama.test",
-        model="qwen2.5:1.5b",
-        model_id=f"qwen2.5:1.5b@sha256:{expected_digest}",
-        model_digest=expected_digest,
-        prompt_versions={task: item["prompt_version"] for task, item in TASKS.items()},
-        generation_options={"temperature": 0, "top_p": 1, "num_ctx": 32768, "num_predict": -1},
-    )
+    settings = runtime_settings()
 
     def respond(request: httpx.Request) -> httpx.Response:
         events.append(request.url.path)

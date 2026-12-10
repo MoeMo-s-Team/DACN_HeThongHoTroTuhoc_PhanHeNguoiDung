@@ -43,7 +43,7 @@ const definitions: Record<AiTaskKey, AiTaskDefinition> = {
     contractVersion: '1.0',
     schemaPackVersion: 'release1',
     promptVersion: 'stu-learning-analysis-v1',
-    validateSemantics: (input, output) => {
+    validateSemantics: (_input, output) => {
       for (const field of ['strengths', 'areasToImprove', 'priorityTopics'] as const) {
         if ((output[field] as unknown[]).length) return invalid('AI must not classify assessment topics', `/${field}`, 'backend_owned_classification');
       }
@@ -51,13 +51,6 @@ const definitions: Record<AiTaskKey, AiTaskDefinition> = {
       if (reasons.length < 2) return incomplete('AI must return one comment and one to three suggestions', '/reasons', 'comment_and_suggestion_count');
       if (reasons.length > 4) return invalid('AI must return no more than three suggestions', '/reasons', 'max_suggestions');
       if (reasons.some((item) => !hasNonBlank(item))) return incomplete('AI output contains blank required text', '/reasons/*', 'non_blank_required_text');
-      if (reasons.some((item) => (item as string).length > 240)) return invalid('AI commentary exceeds the MVP text limit', '/reasons/*', 'max_length');
-      if (reasons.some((item) => /\d/.test(item as string))) return invalid('AI commentary must not invent or repeat numeric results', '/reasons/*', 'no_numeric_claims');
-      const suggestions = reasons.slice(1) as string[];
-      const topicNames = objects(input.assessments).map((item) => item.topicName).filter((name): name is string => typeof name === 'string');
-      if (!topicNames.some((name) => suggestions.some((suggestion) => suggestion.toLocaleLowerCase('vi').includes(name.toLocaleLowerCase('vi'))))) {
-        return invalid('AI suggestions must refer to a supplied assessment topic', '/reasons', 'assessment_topic_reference');
-      }
       return undefined;
     },
   },

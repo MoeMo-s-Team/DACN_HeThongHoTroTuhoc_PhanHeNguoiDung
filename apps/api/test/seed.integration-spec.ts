@@ -123,8 +123,8 @@ async function createExistingDemoRows(prisma: PrismaClient) {
   } });
   await prisma.studyPlan.createMany({ data: [
     { id: ids.activePlan, studentId: ids.studentOne, title: 'Preserved active plan', goal: 'sentinel',
-      availableMinutesPerWeek: 99, startDate: new Date(now.getTime() - 40 * 24 * 60 * 60 * 1000),
-      endDate: new Date(now.getTime() + 40 * 24 * 60 * 60 * 1000), status: 'ACTIVE' },
+      availableMinutesPerWeek: 99, startDate: new Date('2026-10-01T00:00:00.000Z'),
+      endDate: new Date('2026-12-31T23:59:59.000Z'), status: 'ACTIVE' },
     { id: '40000000-0000-4000-8000-000000000002', studentId: ids.studentTwo, title: 'Preserved completed plan', goal: 'sentinel',
       availableMinutesPerWeek: 99, startDate: new Date(now.getTime() - 40 * 24 * 60 * 60 * 1000),
       endDate: new Date(now.getTime() + 40 * 24 * 60 * 60 * 1000), status: 'COMPLETED' },

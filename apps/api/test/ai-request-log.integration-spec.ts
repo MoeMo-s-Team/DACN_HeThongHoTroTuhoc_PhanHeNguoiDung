@@ -23,6 +23,10 @@ describe('AIRequestLog terminal lifecycle (PostgreSQL)', () => {
   const fixture = (feature: keyof typeof stems, kind: 'input' | 'output') => JSON.parse(readFileSync(join(
     __dirname, '../src/ai/__fixtures__/release1/valid', `${stems[feature]}.${kind}.json`,
   ), 'utf8')) as Record<string, unknown>;
+  const learningAnalysisMvpOutput = {
+    strengths: [], areasToImprove: [], priorityTopics: [],
+    reasons: ['Dựa trên kết quả đánh giá hiện có.', 'Ôn lại chủ đề đang học bằng một ví dụ thực hành.'],
+  };
   const envelope = (feature: string, requestId: string, output: Record<string, unknown>) => ({
     contractVersion: '1.0', requestId, task: feature, output,
     runtime: { modelId: 'test-model', promptVersion: 'test-prompt' },
@@ -115,7 +119,7 @@ describe('AIRequestLog terminal lifecycle (PostgreSQL)', () => {
     await expect(uncertainLogs.runAttempt({
       userId, feature: 'STUDENT_LEARNING_ANALYSIS', requestId: request,
       input: fixture('STUDENT_LEARNING_ANALYSIS', 'input'),
-      dispatch: async () => envelope('STUDENT_LEARNING_ANALYSIS', request, fixture('STUDENT_LEARNING_ANALYSIS', 'output')),
+      dispatch: async () => envelope('STUDENT_LEARNING_ANALYSIS', request, learningAnalysisMvpOutput),
     })).rejects.toMatchObject({ status: 502, response: { code: 'AI_RUNTIME_FAILURE' } });
     expect(writes).toBe(1);
 

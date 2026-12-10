@@ -14,14 +14,18 @@ test('Student learning analysis renders the API AI response', async ({ page }) =
     items: [{ topic: { id: 'topic-1', name: 'Cấu trúc dữ liệu' }, score: 58, classification: 'PRIORITY', evaluatedAt: '2026-11-10T00:00:00.000Z' }],
   } }));
   await page.route('**/api/v1/student/ai/learning-analysis', (route) => route.fulfill({ json: {
+    summary: 'Kết quả hiện tại cho thấy bạn nên củng cố kiến thức cây nhị phân.',
+    suggestions: ['Luyện thêm bài tập về cây nhị phân.'],
     strengths: ['Duy trì tiến độ ôn tập'], areasToImprove: ['Ôn cây nhị phân'],
-    priorityTopics: [{ topicId: 'topic-1', topicName: 'Cấu trúc dữ liệu', reason: 'Điểm còn thấp' }], reasons: ['Kết quả đánh giá mới nhất'],
+    priorityTopics: [{ topicId: 'topic-1', topicName: 'Cấu trúc dữ liệu', reason: 'Kết quả đánh giá thuộc nhóm cần ưu tiên.' }],
+    reasons: ['Kết quả hiện tại cho thấy bạn nên củng cố kiến thức cây nhị phân.', 'Luyện thêm bài tập về cây nhị phân.'],
   } }));
 
   await page.goto('/sinh-vien/phan-tich-ai');
   await page.getByRole('button', { name: 'Phân tích bằng AI' }).click();
-  await expect(page.getByRole('heading', { name: 'Nhận định AI' })).toBeVisible();
-  await expect(page.getByText('Ôn cây nhị phân')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nhận định học tập' })).toBeVisible();
+  await expect(page.getByText('Kết quả hiện tại cho thấy bạn nên củng cố kiến thức cây nhị phân.')).toBeVisible();
+  await expect(page.getByText('Luyện thêm bài tập về cây nhị phân.')).toBeVisible();
 });
 
 test('StudyPlan Generation shows a preview and writes only after confirmation', async ({ page }) => {
