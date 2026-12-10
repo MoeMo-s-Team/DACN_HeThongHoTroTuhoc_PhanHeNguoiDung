@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AiService } from '../ai/ai.service';
+import { createAiRuntimeUnavailableError } from '../ai/ai-capacity-preflight';
 import { MVP_COURSE_ID } from '../common/mvp-course';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthUser } from '../auth/auth.service';
@@ -50,6 +51,7 @@ export class StudyPlanGenerationService {
       topics: topics.map((topic) => ({ topicId: topic.id, topicName: topic.name })),
       learningAnalysisContext: null,
     };
+    const dacnSyntheticScope = this.ai.isDacnDevelopmentScopeEnabled();
     const output = await this.ai.infer(user, 'STUDENT_STUDY_PLAN_GENERATION', input);
     const topicById = new Map(topics.map((topic) => [topic.id, topic]));
     const preview: StudyPlanPreviewDto = {
@@ -73,7 +75,9 @@ export class StudyPlanGenerationService {
     };
 
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + previewLifetimeMs);
+    const waiverExpiresAt = this.ai.dacnDevelopmentScopeExpiresAt();
+    if (dacnSyntheticScope && now >= waiverExpiresAt) throw createAiRuntimeUnavailableError();
+    const expiresAt = new Date(Math.min(now.getTime() + previewLifetimeMs, dacnSyntheticScope ? waiverExpiresAt.getTime() : Infinity));
     const planPreviewRef = randomUUID();
     await this.prisma.temporaryContext.create({ data: {
       opaqueRef: planPreviewRef,
@@ -83,6 +87,7 @@ export class StudyPlanGenerationService {
       payload: {
         preview: { ...preview, tasks: preview.tasks.map((task) => ({ ...task, topic: { ...task.topic } })) },
         planningStartAt: planningStartAt.toISOString(),
+        ...(dacnSyntheticScope ? { dacnSyntheticScope: 'CP-002-DACN-SYNTHETIC' } : {}),
       },
       expiresAt,
       retentionUntil: expiresAt,

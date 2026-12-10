@@ -3,8 +3,9 @@ import { ContextStatus, ContextType, Prisma, StudyPlanStatus, StudyTaskStatus } 
 import { createHash, randomUUID } from 'node:crypto';
 import { AuthUser } from '../auth/auth.service';
 import { AiService } from '../ai/ai.service';
+import { isApprovedDacnStudyPlanId, isApprovedDacnStudyTaskId } from '../ai/ai-synthetic-data-scope';
 import { PrismaService } from '../prisma/prisma.service';
-import { calculateProgress, StudentDashboardService } from './student-dashboard.service';
+import { calculateProgress } from './student-dashboard.service';
 import { ApplyStudyPlanAdjustmentRequestDto } from './study-plan-adjustment.dto';
 
 const contextLifetimeMs = 60 * 60 * 1000;
@@ -31,31 +32,34 @@ function stalePlan() {
 
 @Injectable()
 export class StudyPlanAdjustmentService {
-  constructor(private readonly prisma: PrismaService, private readonly dashboard: StudentDashboardService, private readonly ai: AiService) {}
+  constructor(private readonly prisma: PrismaService, private readonly ai: AiService) {}
 
   async generate(user: AuthUser) {
     if (user.role !== 'STUDENT') throw forbidden();
     const now = new Date();
-    const plan = await this.prisma.studyPlan.findFirst({
+    const dacnScope = this.ai.isDacnDatabase();
+    const plans = await this.prisma.studyPlan.findMany({
       where: { studentId: user.id, status: { in: [StudyPlanStatus.ACTIVE, StudyPlanStatus.COMPLETED] } },
-      include: { tasks: { where: { status: StudyTaskStatus.TODO }, orderBy: { dueDate: 'asc' } } },
+      include: { tasks: { orderBy: { dueDate: 'asc' } } },
+      orderBy: { createdAt: 'desc' },
     });
+    const plan = plans.find((candidate) => !dacnScope
+      || (isApprovedDacnStudyPlanId(candidate.id) && candidate.tasks.every((task) => isApprovedDacnStudyTaskId(task.id))));
     if (!plan) throw ineligible('NO_CURRENT_PLAN');
     if (now > plan.endDate) throw ineligible('PLAN_PAST_DEADLINE');
-    if (!plan.tasks.length) throw ineligible('NO_TODO_TASKS');
-
-    const progressResponse = await this.dashboard.getProgress(user);
-    const metrics = progressResponse.metrics!;
+    const todoTasks = plan.tasks.filter((task) => task.status === StudyTaskStatus.TODO);
+    if (!todoTasks.length) throw ineligible('NO_TODO_TASKS');
+    const metrics = calculateProgress(plan.tasks, now);
     const input = {
       plan: { startDate: plan.startDate.toISOString(), endDate: plan.endDate.toISOString() },
-      todoTasks: plan.tasks.map((task) => ({ taskId: task.id, title: task.title, expectedMinutes: task.expectedMinutes,
+      todoTasks: todoTasks.map((task) => ({ taskId: task.id, title: task.title, expectedMinutes: task.expectedMinutes,
         dueDate: task.dueDate.toISOString(), priority: task.priority })),
       actualProgress: metrics.actualProgress,
       expectedProgress: metrics.expectedProgress,
       overdueTasks: metrics.overdueTasks,
       goal: plan.goal,
       // shortcut: remainingMinutes is the sum of TODO task estimates until a calendar-time metric is defined.
-      remainingMinutes: plan.tasks.reduce((total, task) => total + task.expectedMinutes, 0),
+      remainingMinutes: todoTasks.reduce((total, task) => total + task.expectedMinutes, 0),
     };
     const output = await this.ai.infer(user, 'STUDENT_STUDY_PLAN_ADJUSTMENT', input);
     const taskById = new Map(plan.tasks.map((task) => [task.id, task]));
@@ -100,11 +104,15 @@ export class StudyPlanAdjustmentService {
       }
       const now = new Date();
       if (context.expiresAt <= now) throw invalidContext();
+      if (this.ai.isDacnDatabase()
+        && (!isApprovedDacnStudyPlanId(payload.planId)
+          || !payload.changes.every((change) => isApprovedDacnStudyTaskId(change.taskId)))) throw invalidContext();
       const plan = await tx.studyPlan.findFirst({
         where: { id: payload.planId, studentId: user.id, status: { in: [StudyPlanStatus.ACTIVE, StudyPlanStatus.COMPLETED] } },
         include: { tasks: true },
       });
       if (!plan || plan.id !== context.resourceKey || now > plan.endDate) throw stalePlan();
+      if (this.ai.isDacnDatabase() && !plan.tasks.every((task) => isApprovedDacnStudyTaskId(task.id))) throw stalePlan();
       const taskById = new Map(plan.tasks.map((task) => [task.id, task]));
       const currentTasks = payload.changes.map((change) => {
         const task = taskById.get(change.taskId);

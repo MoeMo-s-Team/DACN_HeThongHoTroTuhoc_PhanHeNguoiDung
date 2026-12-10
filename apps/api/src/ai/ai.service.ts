@@ -1,23 +1,36 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AuthUser } from '../auth/auth.service';
-import { assertAiCapacityProfileAvailable } from './ai-capacity-preflight';
+import { assertAiCapacityProfileAvailable, createAiRuntimeUnavailableError, DACN_DEVELOPMENT_AI_EXPIRES_AT, isDacnDevelopmentEnabled } from './ai-capacity-preflight';
 import { AiRequestLogService } from './ai-request-log.service';
 import { AiTaskKey } from './ai-task.registry';
 import { AiGateway } from './ai.gateway';
+import { AiSyntheticDataScopeService } from './ai-synthetic-data-scope';
 
-export const AI_DEMO_CONFIG = 'AI_DEMO_CONFIG';
+export const AI_CAPACITY_CONFIG = 'AI_CAPACITY_CONFIG';
+
+type AiCapacityConfig = {
+  nodeEnv: unknown;
+  demoFlag: unknown;
+  dacnDevFlag: unknown;
+  databaseName: string | null;
+  runtimeAvailable: boolean;
+};
 
 @Injectable()
 export class AiService {
   constructor(
     private readonly gateway: AiGateway,
     private readonly requestLog: AiRequestLogService,
-    @Inject(AI_DEMO_CONFIG) private readonly demoConfig: { nodeEnv: unknown; enabled: unknown; runtimeAvailable: boolean },
+    @Inject(AI_CAPACITY_CONFIG) private readonly capacityConfig: AiCapacityConfig,
+    private readonly syntheticDataScope: AiSyntheticDataScopeService,
   ) {}
 
   async infer(user: AuthUser, feature: AiTaskKey, input: unknown): Promise<Record<string, unknown>> {
-    assertAiCapacityProfileAvailable(feature, this.demoConfig.nodeEnv, this.demoConfig.enabled, this.demoConfig.runtimeAvailable);
+    const preflightConfig = { ...this.capacityConfig };
+    assertAiCapacityProfileAvailable(feature, preflightConfig);
+    if (this.capacityConfig.databaseName === 'dacn'
+      && !await this.syntheticDataScope.isAllowed(user, feature, input)) throw createAiRuntimeUnavailableError();
     const requestId = randomUUID();
     return this.requestLog.runAttempt({
       userId: user.id,
@@ -26,5 +39,17 @@ export class AiService {
       input,
       dispatch: () => this.gateway.infer(feature, requestId, input),
     });
+  }
+
+  isDacnDevelopmentScopeEnabled(): boolean {
+    return isDacnDevelopmentEnabled(this.capacityConfig);
+  }
+
+  isDacnDatabase(): boolean {
+    return this.capacityConfig.databaseName === 'dacn';
+  }
+
+  dacnDevelopmentScopeExpiresAt(): Date {
+    return new Date(DACN_DEVELOPMENT_AI_EXPIRES_AT);
   }
 }

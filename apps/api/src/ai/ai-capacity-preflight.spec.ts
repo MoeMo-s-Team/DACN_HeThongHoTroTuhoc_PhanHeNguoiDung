@@ -1,49 +1,67 @@
 import { HttpException } from '@nestjs/common';
-import { assertAiCapacityProfileAvailable } from './ai-capacity-preflight';
+import { assertAiCapacityProfileAvailable, isDacnDevelopmentEnabled } from './ai-capacity-preflight';
+
+const dacnConfig = {
+  nodeEnv: 'development',
+  demoFlag: 'false',
+  dacnDevFlag: 'true',
+  databaseName: 'dacn',
+  runtimeAvailable: true,
+  now: new Date('2026-12-10T12:00:00.000Z'),
+};
 
 describe('AI capacity preflight', () => {
-  it('rejects before runtime dispatch or AIRequestLog creation when no profile is released', async () => {
-    const dispatch = jest.fn();
-    const createAiRequestLog = jest.fn();
-
-    try {
-      assertAiCapacityProfileAvailable('STUDENT_STUDY_PLAN_GENERATION', 'production', 'true', true);
-      dispatch();
-      createAiRequestLog();
-      fail('preflight should reject without an approved capacity profile');
-    } catch (error) {
-      expect(error).toBeInstanceOf(HttpException);
-      expect((error as HttpException).getStatus()).toBe(502);
-      expect((error as HttpException).getResponse()).toEqual({
-        code: 'AI_RUNTIME_FAILURE',
-        message: 'AI tạm thời chưa thể xử lý yêu cầu. Vui lòng thử lại sau.',
-        details: null,
-      });
-    }
-
-    expect(dispatch).not.toHaveBeenCalled();
-    expect(createAiRequestLog).not.toHaveBeenCalled();
-  });
-
   it.each([
     'STUDENT_LEARNING_ANALYSIS',
     'STUDENT_STUDY_PLAN_GENERATION',
     'STUDENT_STUDY_PLAN_ADJUSTMENT',
-  ] as const)('allows %s only with the development demo flag enabled', (task) => {
-    expect(() => assertAiCapacityProfileAvailable(task, 'development', 'true', true)).not.toThrow();
+  ] as const)('allows %s on dacn only inside the approved development window', (task) => {
+    expect(() => assertAiCapacityProfileAvailable(task, dacnConfig)).not.toThrow();
+    expect(isDacnDevelopmentEnabled(dacnConfig)).toBe(true);
+  });
+
+  it('fails closed at the exclusive approved expiration time', () => {
+    const expired = { ...dacnConfig, now: new Date('2026-12-17T17:00:00.000Z') };
+    expect(() => assertAiCapacityProfileAvailable('STUDENT_LEARNING_ANALYSIS', expired)).toThrow(HttpException);
+    expect(isDacnDevelopmentEnabled(expired)).toBe(false);
   });
 
   it.each([
-    ['disabled flag', 'development', 'false', 'STUDENT_LEARNING_ANALYSIS'],
-    ['missing flag', 'development', undefined, 'STUDENT_LEARNING_ANALYSIS'],
-    ['production even when enabled', 'production', 'true', 'STUDENT_LEARNING_ANALYSIS'],
-    ['other AI task', 'development', 'true', 'TEACHER_CLASS_ANALYSIS'],
-  ] as const)('keeps the capacity gate closed for %s', (_case, nodeEnv, demoFlag, task) => {
-    expect(() => assertAiCapacityProfileAvailable(task, nodeEnv, demoFlag, true)).toThrow(HttpException);
+    ['flag disabled', { dacnDevFlag: 'false' }],
+    ['wrong database', { databaseName: 'dacn_test' }],
+    ['production', { nodeEnv: 'production' }],
+    ['runtime unavailable', { runtimeAvailable: false }],
+    ['wrong task', { task: 'TEACHER_CLASS_ANALYSIS' }],
+  ])('fails closed for %s', (_label, overrides) => {
+    const { task = 'STUDENT_LEARNING_ANALYSIS', ...configOverrides } = overrides as { task?: string } & Partial<typeof dacnConfig>;
+    expect(() => assertAiCapacityProfileAvailable(task as never, { ...dacnConfig, ...configOverrides })).toThrow(HttpException);
   });
 
-  it('does not let the waiver bypass missing runtime configuration', () => {
-    expect(() => assertAiCapacityProfileAvailable('STUDENT_LEARNING_ANALYSIS', 'development', 'true', false))
-      .toThrow(HttpException);
+  it('cannot use the old demo flag to enable dacn', () => {
+    expect(() => assertAiCapacityProfileAvailable('STUDENT_LEARNING_ANALYSIS', {
+      ...dacnConfig, demoFlag: 'true', dacnDevFlag: 'false',
+    })).toThrow(HttpException);
+  });
+
+  it('keeps the old demo waiver limited to its exact isolated synthetic database', () => {
+    const demo = { ...dacnConfig, databaseName: 'dacn_student_ai_demo_20261210', demoFlag: 'true', dacnDevFlag: 'false' };
+    expect(() => assertAiCapacityProfileAvailable('STUDENT_LEARNING_ANALYSIS', demo)).not.toThrow();
+    expect(() => assertAiCapacityProfileAvailable('STUDENT_LEARNING_ANALYSIS', { ...demo, databaseName: 'another_db' })).toThrow(HttpException);
+  });
+
+  it('rejects before runtime dispatch or AIRequestLog creation when no release path applies', () => {
+    const dispatch = jest.fn();
+    const createAiRequestLog = jest.fn();
+
+    expect(() => {
+      assertAiCapacityProfileAvailable('STUDENT_STUDY_PLAN_GENERATION', {
+        ...dacnConfig, dacnDevFlag: 'false',
+      });
+      dispatch();
+      createAiRequestLog();
+    }).toThrow(HttpException);
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(createAiRequestLog).not.toHaveBeenCalled();
   });
 });

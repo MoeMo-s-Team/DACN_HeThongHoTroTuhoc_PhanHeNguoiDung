@@ -130,9 +130,14 @@ def test_learning_analysis_prompt_requests_commentary_only() -> None:
     assert "avoid digits" not in prompt
     assert "under 240 characters" not in prompt
     output_schema = engine.output_schemas[0]
-    assert all(output_schema["properties"][name]["maxItems"] == 0 for name in (
-        "strengths", "areasToImprove", "priorityTopics",
-    ))
+    assert all(
+        output_schema["properties"][name]["maxItems"] == 0
+        for name in (
+            "strengths",
+            "areasToImprove",
+            "priorityTopics",
+        )
+    )
     assert output_schema["properties"]["reasons"]["minItems"] == 2
     assert output_schema["properties"]["reasons"]["maxItems"] == 4
 

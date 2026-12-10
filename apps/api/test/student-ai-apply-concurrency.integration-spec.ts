@@ -11,8 +11,9 @@ describe('Student AI Apply concurrency (PostgreSQL)', () => {
   const studentId = randomUUID();
   const topicId = randomUUID();
   const student = { id: studentId, fullName: 'Concurrency Student', email: '', role: 'STUDENT' as const, status: 'ACTIVE' as const };
-  const plans = new StudyPlanApplyService(prisma as unknown as PrismaService);
-  const adjustments = new StudyPlanAdjustmentService(prisma as unknown as PrismaService, {} as never, {} as never);
+  const testScope = { isDacnDatabase: () => false };
+  const plans = new StudyPlanApplyService(prisma as unknown as PrismaService, testScope as never);
+  const adjustments = new StudyPlanAdjustmentService(prisma as unknown as PrismaService, testScope as never);
   const future = new Date('2099-12-31T00:00:00.000Z');
   const start = new Date('2099-11-01T00:00:00.000Z');
   const due = new Date('2099-11-15T00:00:00.000Z');
@@ -28,12 +29,12 @@ describe('Student AI Apply concurrency (PostgreSQL)', () => {
     };
   }
 
-  async function createPreview(opaqueRef: string, title = 'Preview plan', expectedMinutes = 60) {
+  async function createPreview(opaqueRef: string, title = 'Preview plan', expectedMinutes = 60, syntheticDacn = false) {
     const preview = { planTitle: title, goal: 'Practice algorithms', availableMinutesPerWeek: 240,
       targetDeadline: future.toISOString(), tasks: [{ previewTaskId: 'preview-task', topic: { id: topicId, name: 'Algorithms' },
         title: 'Review graphs', goal: 'Understand graph traversal', expectedMinutes, dueDate: due.toISOString(), priority: 'HIGH', reason: null }] };
     await prisma.temporaryContext.create({ data: { opaqueRef, contextType: 'STUDY_PLAN_PREVIEW', ownerUserId: studentId,
-      resourceKey: studentId, payload: { preview }, expiresAt: future, retentionUntil: future } });
+      resourceKey: studentId, payload: { preview, ...(syntheticDacn ? { dacnSyntheticScope: 'CP-002-DACN-SYNTHETIC' } : {}) }, expiresAt: future, retentionUntil: future } });
   }
 
   async function createPlan(title: string, taskMinutes = 60) {
@@ -83,6 +84,21 @@ describe('Student AI Apply concurrency (PostgreSQL)', () => {
     expect(await prisma.studyPlan.count({ where: { studentId } })).toBe(1);
     expect(await prisma.studyTask.count({ where: { studyPlan: { studentId } } })).toBe(1);
     expect(await prisma.temporaryContext.findUniqueOrThrow({ where: { opaqueRef: ref } })).toMatchObject({ status: 'CONSUMED' });
+  });
+
+  it('persists trusted synthetic lineage IDs atomically with plan/tasks and preview consumption', async () => {
+    const ref = randomUUID();
+    await createPreview(ref, 'Synthetic preview', 60, true);
+
+    const result = await plans.apply(student, { planPreviewRef: ref });
+    const [plan] = await prisma.studyPlan.findMany({ where: { studentId } , include: { tasks: true } });
+    const context = await prisma.temporaryContext.findUniqueOrThrow({ where: { opaqueRef: ref } });
+
+    expect(result.replayed).toBe(false);
+    expect(plan.id).toMatch(/^41000000-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    expect(plan.tasks[0].id).toMatch(/^61000000-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    expect(context.status).toBe('CONSUMED');
+    expect((context.replayResult as { plan: { id: string } }).plan.id).toBe(plan.id);
   });
 
   it('rejects a simultaneous apply using the consumed reference with a different normalized payload', async () => {

@@ -11,6 +11,6 @@ describe('Vietnamese Student UI labels', () => {
     expect(assessmentClassificationLabel).toEqual({
       GOOD: 'Tốt', NEEDS_REINFORCEMENT: 'Cần củng cố', PRIORITY: 'Cần ưu tiên',
     });
-    expect(planStatusLabel).toEqual({ ACTIVE: 'Đang thực hiện', COMPLETED: 'Hoàn thành' });
+    expect(planStatusLabel).toEqual({ ACTIVE: 'Kế hoạch đang thực hiện', COMPLETED: 'Kế hoạch đã hoàn thành' });
   });
 });

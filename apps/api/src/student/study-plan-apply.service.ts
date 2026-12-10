@@ -4,13 +4,18 @@ import { createHash } from 'node:crypto';
 import { AuthUser } from '../auth/auth.service';
 import { MVP_COURSE_ID } from '../common/mvp-course';
 import { PrismaService } from '../prisma/prisma.service';
+import { AiService } from '../ai/ai.service';
+import { createDacnSyntheticEntityId, isApprovedDacnStudyPlanId } from '../ai/ai-synthetic-data-scope';
 import { ApplyStudyPlanRequestDto, StudyPlanTaskEditDto } from './study-plan-apply.dto';
 
 type PreviewTask = {
   previewTaskId: string; topic: { id: string; name: string }; title: string; goal: string;
   expectedMinutes: number; dueDate: string; priority: 'LOW' | 'MEDIUM' | 'HIGH'; reason: string | null;
 };
-type StoredPreview = { preview: { planTitle: string; goal: string; availableMinutesPerWeek: number; targetDeadline: string; tasks: PreviewTask[] } };
+type StoredPreview = {
+  preview: { planTitle: string; goal: string; availableMinutesPerWeek: number; targetDeadline: string; tasks: PreviewTask[] };
+  dacnSyntheticScope?: 'CP-002-DACN-SYNTHETIC';
+};
 
 function contextInvalid() {
   return new ConflictException({ code: 'CONTEXT_INVALID_OR_EXPIRED', message: 'Preview không còn hợp lệ hoặc đã hết hạn.', details: null });
@@ -24,6 +29,12 @@ function stalePreview() {
 
 function fingerprint(value: unknown) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
+function hasDacnTextEdits(preview: StoredPreview['preview'], request: ApplyStudyPlanRequestDto): boolean {
+  if (request.planTitle !== undefined && request.planTitle.trim() !== preview.planTitle) return true;
+  const taskTitles = new Map(preview.tasks.map((task) => [task.previewTaskId, task.title]));
+  return (request.taskEdits ?? []).some((edit) => edit.title !== undefined && edit.title.trim() !== taskTitles.get(edit.previewTaskId));
 }
 
 function applyEdits(preview: StoredPreview['preview'], request: ApplyStudyPlanRequestDto, now: Date) {
@@ -58,7 +69,7 @@ function applyEdits(preview: StoredPreview['preview'], request: ApplyStudyPlanRe
 
 @Injectable()
 export class StudyPlanApplyService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly ai: AiService) {}
 
   async getCurrent(user: AuthUser) {
     if (user.role !== 'STUDENT') throw new ForbiddenException({ code: 'FORBIDDEN_RESOURCE', message: 'Không có quyền truy cập tài nguyên này.', details: null });
@@ -86,6 +97,8 @@ export class StudyPlanApplyService {
       if (!context || context.ownerUserId !== user.id || context.resourceKey !== user.id || context.contextType !== ContextType.STUDY_PLAN_PREVIEW) throw contextInvalid();
       await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "users" WHERE "id" = ${user.id}::uuid FOR UPDATE`;
       const payload = context.payload as unknown as StoredPreview;
+      if (this.ai.isDacnDatabase() && payload.dacnSyntheticScope !== 'CP-002-DACN-SYNTHETIC') throw contextInvalid();
+      if (payload.dacnSyntheticScope === 'CP-002-DACN-SYNTHETIC' && hasDacnTextEdits(payload.preview, request)) throw contextInvalid();
       const normalized = applyEdits(payload.preview, request, context.status === ContextStatus.CONSUMED ? new Date(0) : new Date());
       const requestFingerprint = fingerprint(normalized);
 
@@ -100,16 +113,27 @@ export class StudyPlanApplyService {
       const topics = await tx.topic.findMany({ where: { id: { in: topicIds }, courseId: MVP_COURSE_ID }, select: { id: true } });
       if (topics.length !== topicIds.length) throw stalePreview();
 
-      const current = await tx.studyPlan.findFirst({
-        where: { studentId: user.id, status: { in: [StudyPlanStatus.ACTIVE, StudyPlanStatus.COMPLETED] } },
-        select: { id: true },
-      });
+      let current: { id: string } | null;
+      if (this.ai.isDacnDatabase()) {
+        const currentPlans = await tx.studyPlan.findMany({
+          where: { studentId: user.id, status: { in: [StudyPlanStatus.ACTIVE, StudyPlanStatus.COMPLETED] } },
+          select: { id: true },
+        });
+        if (currentPlans.some((plan) => !isApprovedDacnStudyPlanId(plan.id))) throw contextInvalid();
+        current = currentPlans[0] ?? null;
+      } else {
+        current = await tx.studyPlan.findFirst({
+          where: { studentId: user.id, status: { in: [StudyPlanStatus.ACTIVE, StudyPlanStatus.COMPLETED] } },
+          select: { id: true },
+        });
+      }
       if (current) await tx.studyPlan.update({ where: { id: current.id }, data: { status: StudyPlanStatus.ARCHIVED } });
 
       const now = new Date();
       // shortcut: Prisma stores minutes as Int; remove after approved TP-001 decimal migration.
       const plan = await tx.studyPlan.create({
         data: {
+          ...(payload.dacnSyntheticScope === 'CP-002-DACN-SYNTHETIC' ? { id: createDacnSyntheticEntityId('plan') } : {}),
           studentId: user.id,
           title: validated.title,
           goal: payload.preview.goal,
@@ -118,6 +142,7 @@ export class StudyPlanApplyService {
           endDate: validated.targetDeadline,
           status: StudyPlanStatus.ACTIVE,
           tasks: { create: validated.tasks.map(({ topicId, title, goal, expectedMinutes, dueDate, priority }) => ({
+            ...(payload.dacnSyntheticScope === 'CP-002-DACN-SYNTHETIC' ? { id: createDacnSyntheticEntityId('task') } : {}),
             topicId, title, goal, expectedMinutes, dueDate: new Date(dueDate), priority,
           })) },
         },

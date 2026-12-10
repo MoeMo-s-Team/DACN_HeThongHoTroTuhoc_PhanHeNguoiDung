@@ -10,7 +10,7 @@ describe('StudyPlanGenerationService', () => {
   it('rejects missing assessments before inference or temporary context creation', async () => {
     const prisma = { topic: { findMany: jest.fn().mockResolvedValue([{ id: 'topic-1', name: 'Trees' }]) }, temporaryContext: { create: jest.fn() } };
     const dashboard = { getAssessmentResults: jest.fn().mockResolvedValue({ items: [] }) };
-    const ai = { infer: jest.fn() };
+    const ai = { infer: jest.fn(), isDacnDevelopmentScopeEnabled: () => false, dacnDevelopmentScopeExpiresAt: () => new Date('2026-12-18T00:00:00+07:00') };
     const service = new StudyPlanGenerationService(prisma as never, dashboard as never, new StudyContextService(), ai as never);
 
     await expect(service.generate(student, request)).rejects.toMatchObject({
@@ -26,7 +26,8 @@ describe('StudyPlanGenerationService', () => {
       temporaryContext: { create: jest.fn().mockImplementation(async ({ data }) => ({ opaqueRef: data.opaqueRef })) },
     };
     const dashboard = { getAssessmentResults: jest.fn().mockResolvedValue(assessments) };
-    const ai = { infer: jest.fn().mockResolvedValue({ planTitle: 'Tree plan', tasks: [{ title: 'Read trees', topicId: 'topic-1', goal: 'Understand trees', expectedMinutes: 60, dueDate: '2098-12-01T00:00:00.000Z', priority: 'HIGH', reason: null }] }) };
+    const ai = { infer: jest.fn().mockResolvedValue({ planTitle: 'Tree plan', tasks: [{ title: 'Read trees', topicId: 'topic-1', goal: 'Understand trees', expectedMinutes: 60, dueDate: '2098-12-01T00:00:00.000Z', priority: 'HIGH', reason: null }],
+    }), isDacnDevelopmentScopeEnabled: () => false, dacnDevelopmentScopeExpiresAt: () => new Date('2026-12-18T00:00:00+07:00') };
     const service = new StudyPlanGenerationService(prisma as never, dashboard as never, new StudyContextService(), ai as never);
 
     const result = await service.generate(student, request);
@@ -47,7 +48,8 @@ describe('StudyPlanGenerationService', () => {
       temporaryContext: { create: jest.fn().mockImplementation(async ({ data }) => ({ opaqueRef: data.opaqueRef })) },
     };
     const dashboard = { getAssessmentResults: jest.fn().mockResolvedValue(assessments) };
-    const ai = { infer: jest.fn().mockResolvedValue({ planTitle: 'Tree plan', tasks: [{ title: 'Read trees', topicId: 'topic-1', goal: 'Understand trees', expectedMinutes: 60, dueDate: '2098-12-01T00:00:00.000Z', priority: 'HIGH', reason: null }] }) };
+    const ai = { infer: jest.fn().mockResolvedValue({ planTitle: 'Tree plan', tasks: [{ title: 'Read trees', topicId: 'topic-1', goal: 'Understand trees', expectedMinutes: 60, dueDate: '2098-12-01T00:00:00.000Z', priority: 'HIGH', reason: null }],
+    }), isDacnDevelopmentScopeEnabled: () => false, dacnDevelopmentScopeExpiresAt: () => new Date('2026-12-18T00:00:00+07:00') };
     const service = new StudyPlanGenerationService(prisma as never, dashboard as never, new StudyContextService(), ai as never);
 
     const result = await service.generate(student, { ...request, availableHoursPerWeek: 1.3333 });

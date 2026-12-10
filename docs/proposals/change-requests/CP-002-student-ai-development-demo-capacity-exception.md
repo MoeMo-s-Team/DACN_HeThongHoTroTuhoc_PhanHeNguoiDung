@@ -1,6 +1,6 @@
 # CP-002 — Development Demo Exception for Student AI Capacity Preflight
 
-**Status:** DRAFT
+**Status:** APPROVED — scoped development demo waiver; not a capacity certification
 **Created:** 2026-11-16
 **Author:** Codex
 **Trigger:** Request to enable real Student AI inference against a development VM before capacity certification is approved.
@@ -107,24 +107,26 @@ If not approved, live Student AI inference remains blocked until a correctly bou
 - [ ] UI Sitemap
 - [ ] Wireframe Specification
 - [ ] Architecture
-- [ ] AI Contract — currently prohibited by requester; governance reviewer must resolve the conflict before approval.
+- [x] AI Contract conflict — resolved through the scoped downstream waiver and governance addendum; the frozen Contract text remains unchanged.
 - [ ] Database Design
 - [x] Test artifacts
 - [x] `.env.example`
 
-This list is impact analysis only. No frozen artifact is changed by this proposal.
+This list is impact analysis only. No frozen artifact is changed by this approved proposal.
 
-## 10. Implementation Hold
+## 10. Implementation Hold and Release
 
-**Affected implementation status:** BLOCKED PENDING HUMAN REVIEW
+**Affected implementation status:** APPROVED FOR THE SCOPED DEMO WAIVER ONLY.
 
-Do not implement the capacity-gate exception or its tests until the proposal is approved and the AI Contract conflict in §6 is resolved. Existing baseline-conformant runtime, validation and Preview/Apply implementation may be used once an approved capacity profile is available.
+The Project Owner explicitly approved this limited exception on 2026-12-10. The approval is recorded in `docs/implementation/releases/CP-002/Project_Owner_Approval_Record_CP-002_2026-12-10.md` and registered by the accompanying governance addendum. The approved record resolves §6's conflict by treating this as a documented downstream waiver of the capacity-profile dispatch gate for the one development demo scope below; it does not amend the frozen AI Contract, CR-002, or released CR-005 documents.
+
+The waiver is limited to `NODE_ENV=development`, `DEMO_STUDENT_AI_ENABLED=true`, the three Student task keys, a privately tunneled Tesla T4 runtime, and an isolated database containing synthetic data. The operator must verify VM identity, exact source/runtime/model binding, private tunnel, and database isolation before enabling the flag; the code does not verify GPU hardware or synthetic database contents. Disable the flag and stop after the authorized demo. The waiver does not approve or claim a capacity profile and does not authorize production or other AI tasks.
 
 ## 11. Decision
 
-**Decision:** PENDING HUMAN REVIEW
-**Reviewer:**
-**Decision Date:**
-**Notes:**
+**Decision:** APPROVED — development-only Student AI demo waiver, as scoped in §10.
+**Approver:** Project Owner (explicit approval received 2026-12-10)
+**Decision Date:** 2026-12-10
+**Notes:** AI Contract v1.0 §§15.4/17, CR-002/XAI-001, and CR-005's fail-closed dispatch rule remain unchanged. The release record provides only a narrow, temporary downstream exception for the approved demo. `deployment/model-manifest.json` remains `capacityCertification: NONE`.
 
 Codex must not approve this proposal, register a `CR-*`, or edit frozen baseline artifacts.

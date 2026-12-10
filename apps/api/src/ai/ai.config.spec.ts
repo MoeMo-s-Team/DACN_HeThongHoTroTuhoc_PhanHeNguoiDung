@@ -1,9 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { AppModule } from '../app.module';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
-import { AI_RUNTIME_TIMEOUT_MS, loadAiConfig } from './ai.config';
-import { AI_CONFIG } from './ai.module';
-import { AI_DEMO_CONFIG } from './ai.service';
+import { AI_RUNTIME_TIMEOUT_MS, getDatabaseName, loadAiConfig } from './ai.config';
+import { AI_CONFIG, AiModule } from './ai.module';
+import { AI_CAPACITY_CONFIG } from './ai.service';
 
 describe('AI runtime configuration', () => {
   it('loads valid server-side settings and fixes the attempt timeout at 60 seconds', () => {
@@ -27,6 +27,12 @@ describe('AI runtime configuration', () => {
     });
   });
 
+  it('extracts only the database name from a valid Prisma URL', () => {
+    expect(getDatabaseName('postgresql://user:secret@localhost:5433/dacn?schema=public')).toBe('dacn');
+    expect(getDatabaseName('not a URL')).toBeNull();
+    expect(getDatabaseName(undefined)).toBeNull();
+  });
+
   it.each([
     ['malformed URL', { AI_RUNTIME_BASE_URL: 'file:///runtime', AI_RUNTIME_TOKEN: 'runtime-secret' }],
     ['blank token', { AI_RUNTIME_BASE_URL: 'https://runtime.example', AI_RUNTIME_TOKEN: '   ' }],
@@ -36,31 +42,27 @@ describe('AI runtime configuration', () => {
     expect(JSON.stringify(config)).not.toContain('runtime-secret');
   });
 
-  it('initializes the API and loads the demo flag from backend configuration', async () => {
-    const original = {
-      DEMO_STUDENT_AI_ENABLED: process.env.DEMO_STUDENT_AI_ENABLED,
-      JWT_ACCESS_SECRET: process.env.JWT_ACCESS_SECRET,
+  it('loads the development database opt-in from backend configuration', async () => {
+    const values: Record<string, string> = {
+      NODE_ENV: 'development',
+      DEMO_STUDENT_AI_ENABLED: 'false',
+      STUDENT_AI_DACN_DEV_ENABLED: 'true',
+      DATABASE_URL: 'postgresql://dacn:dacn_dev_password@localhost:5433/dacn?schema=public',
+      AI_RUNTIME_BASE_URL: 'https://runtime.example/v1',
+      AI_RUNTIME_TOKEN: 'runtime-secret',
     };
-    process.env.DEMO_STUDENT_AI_ENABLED = 'true';
-    process.env.JWT_ACCESS_SECRET = 'test-only-jwt-secret-with-enough-entropy';
-
-    let app: TestingModule | undefined;
-    try {
-      app = await Test.createTestingModule({ imports: [AppModule] })
-        .overrideProvider(PrismaService)
-        .useValue({})
-        .compile();
-      await app.init();
-      const runtimeConfig = app.get(AI_CONFIG);
-      expect(typeof runtimeConfig.available).toBe('boolean');
-      expect(runtimeConfig.timeoutMs).toBe(60_000);
-      expect(app.get(AI_DEMO_CONFIG).enabled).toBe('true');
-    } finally {
-      await app?.close();
-      for (const [key, value] of Object.entries(original)) {
-        if (value === undefined) delete process.env[key];
-        else process.env[key] = value;
-      }
-    }
+    const configService = { get: (key: string) => values[key] };
+    const app: TestingModule = await Test.createTestingModule({ imports: [AiModule] })
+      .overrideProvider(ConfigService)
+      .useValue(configService)
+      .overrideProvider(PrismaService)
+      .useValue({ assessmentResult: { findMany: jest.fn() } })
+      .compile();
+    const runtimeConfig = app.get(AI_CONFIG);
+    expect(runtimeConfig).toMatchObject({ available: true, timeoutMs: 60_000 });
+    expect(app.select(AiModule).get(AI_CAPACITY_CONFIG)).toEqual({
+      nodeEnv: 'development', demoFlag: 'false', dacnDevFlag: 'true', databaseName: 'dacn', runtimeAvailable: true,
+    });
+    await app.close();
   });
 });
