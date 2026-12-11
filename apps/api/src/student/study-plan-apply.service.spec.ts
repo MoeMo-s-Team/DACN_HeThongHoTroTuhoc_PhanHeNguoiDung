@@ -91,4 +91,18 @@ describe('StudyPlanApplyService', () => {
     expect(createData.tasks.create[0].title).toBe(syntheticPreview.tasks[0].title);
     expect(transaction.temporaryContext.updateMany).toHaveBeenCalledTimes(1);
   });
+
+  it('rejects an edited task title in a synthetic preview without persisting a plan', async () => {
+    const { transaction, prisma } = createTransaction({ preview: syntheticPreview, dacnSyntheticScope: 'CP-002-DACN-SYNTHETIC' });
+    const service = new StudyPlanApplyService(prisma as never, { isDacnDatabase: () => true } as never);
+
+    await expect(service.apply(student, {
+      planPreviewRef: 'preview-ref',
+      taskEdits: [{ previewTaskId: 'preview-task', title: 'Databases Fundamentals' }],
+    })).rejects.toMatchObject({ response: { code: 'CONTEXT_INVALID_OR_EXPIRED' } });
+
+    expect(transaction.studyPlan.update).not.toHaveBeenCalled();
+    expect(transaction.studyPlan.create).not.toHaveBeenCalled();
+    expect(transaction.temporaryContext.updateMany).not.toHaveBeenCalled();
+  });
 });

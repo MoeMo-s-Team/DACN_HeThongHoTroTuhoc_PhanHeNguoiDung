@@ -42,6 +42,21 @@ describe('StudyPlanGenerationService', () => {
     expect(result.planPreviewRef).toBeTruthy();
   });
 
+  it('marks free-text preview edits unavailable for the approved dacn development scope', async () => {
+    const prisma = {
+      topic: { findMany: jest.fn().mockResolvedValue([{ id: 'topic-1', name: 'Trees' }]) },
+      temporaryContext: { create: jest.fn().mockImplementation(async ({ data }) => ({ opaqueRef: data.opaqueRef })) },
+    };
+    const dashboard = { getAssessmentResults: jest.fn().mockResolvedValue(assessments) };
+    const ai = { infer: jest.fn().mockResolvedValue({ planTitle: 'Tree plan', tasks: [{ title: 'Read trees', topicId: 'topic-1', goal: 'Understand trees', expectedMinutes: 60, dueDate: '2098-12-01T00:00:00.000Z', priority: 'HIGH', reason: null }] }),
+      isDacnDevelopmentScopeEnabled: () => true, dacnDevelopmentScopeExpiresAt: () => new Date('2099-01-01T00:00:00.000Z') };
+    const service = new StudyPlanGenerationService(prisma as never, dashboard as never, new StudyContextService(), ai as never);
+
+    const result = await service.generate(student, request);
+
+    expect((result as typeof result & { textEditsAllowed?: boolean }).textEditsAllowed).toBe(false);
+  });
+
   it('preserves the contract conversion for fractional weekly hours', async () => {
     const prisma = {
       topic: { findMany: jest.fn().mockResolvedValue([{ id: 'topic-1', name: 'Trees' }]) },

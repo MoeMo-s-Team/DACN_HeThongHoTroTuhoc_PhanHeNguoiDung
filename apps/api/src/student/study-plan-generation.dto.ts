@@ -38,5 +38,6 @@ export class StudyPlanPreviewDto {
 export class GenerateStudyPlanResponseDto {
   @ApiProperty({ type: String }) planPreviewRef!: string;
   @ApiProperty({ type: String, format: 'date-time' }) expiresAt!: string;
+  @ApiProperty({ type: Boolean, description: 'Whether Student may edit free-text fields in this preview.' }) textEditsAllowed!: boolean;
   @ApiProperty({ type: () => StudyPlanPreviewDto }) preview!: StudyPlanPreviewDto;
 }

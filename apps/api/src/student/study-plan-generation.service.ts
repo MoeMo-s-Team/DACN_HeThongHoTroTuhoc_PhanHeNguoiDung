@@ -93,6 +93,6 @@ export class StudyPlanGenerationService {
       retentionUntil: expiresAt,
     } });
 
-    return { planPreviewRef, expiresAt: expiresAt.toISOString(), preview };
+    return { planPreviewRef, expiresAt: expiresAt.toISOString(), textEditsAllowed: !dacnSyntheticScope, preview };
   }
 }
