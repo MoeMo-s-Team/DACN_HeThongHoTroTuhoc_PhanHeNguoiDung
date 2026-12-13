@@ -121,26 +121,28 @@ describe('OpenAPI auth contract', () => {
 
   it('generates all six Administrator Phase 1 contracts with bearer security and frozen response types', () => {
     const routes = [
-      ['/api/v1/admin/dashboard', 'get', 'AdminDashboardResponseDto'],
-      ['/api/v1/admin/users', 'get', 'AdminUsersResponseDto'],
-      ['/api/v1/admin/users/{userId}/status', 'patch', 'AdminUserStatusResponseDto'],
-      ['/api/v1/admin/feedback', 'get', 'AdminFeedbackResponseDto'],
-      ['/api/v1/admin/feedback/analyses', 'get', 'AdminHistoryResponseDto'],
-      ['/api/v1/admin/feedback/analyses/{analysisId}', 'get', 'AdminHistoryDetailDto'],
+      ['/api/v1/admin/dashboard', 'get', 'AdminDashboardResponseDto', '200'],
+      ['/api/v1/admin/users', 'get', 'AdminUsersResponseDto', '200'],
+      ['/api/v1/admin/users/{userId}/status', 'patch', 'AdminUserStatusResponseDto', '200'],
+      ['/api/v1/admin/feedback', 'get', 'AdminFeedbackResponseDto', '200'],
+      ['/api/v1/admin/feedback/analysis', 'post', 'AdminFeedbackAnalysisResponseDto', '200'],
+      ['/api/v1/admin/feedback/analyses', 'post', 'SaveAdminFeedbackAnalysisResponseDto', '201'],
+      ['/api/v1/admin/feedback/analyses', 'get', 'AdminHistoryResponseDto', '200'],
+      ['/api/v1/admin/feedback/analyses/{analysisId}', 'get', 'AdminHistoryDetailDto', '200'],
     ] as const;
     for (const source of [document, generatedDocument]) {
-      for (const [path, method, responseType] of routes) {
+      for (const [path, method, responseType, statusCode] of routes) {
         const operation = source.paths[path]?.[method];
         expect(operation?.security).toEqual([{ bearerAuth: [] }]);
-        expect(responseSchema(operation?.responses['200'])).toEqual({ $ref: `#/components/schemas/${responseType}` });
+        expect(responseSchema(operation?.responses[statusCode])).toEqual({ $ref: `#/components/schemas/${responseType}` });
         for (const status of ['401', '403', '500']) expect(responseSchema(operation?.responses[status])).toEqual({ $ref: '#/components/schemas/ApiErrorResponseDto' });
       }
       const changeStatus = source.paths['/api/v1/admin/users/{userId}/status']?.patch;
       for (const status of ['400', '404', '409']) expect(changeStatus?.responses).toHaveProperty(status);
       expect((changeStatus?.requestBody as { content: Record<string, { schema: unknown }> }).content['application/json'].schema)
         .toEqual({ $ref: '#/components/schemas/UpdateUserStatusDto' });
-      expect(source.paths['/api/v1/admin/feedback/analyses']?.post).toBeUndefined();
-      expect(source.paths).not.toHaveProperty('/api/v1/admin/feedback/analysis');
+      expect(source.paths['/api/v1/admin/feedback/analysis']?.post?.responses).toHaveProperty('422');
+      expect(source.paths['/api/v1/admin/feedback/analyses']?.post?.responses).toHaveProperty('200');
     }
   });
 

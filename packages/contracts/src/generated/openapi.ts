@@ -404,6 +404,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/feedback/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminController_analyzeFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/feedback/analyses": {
         parameters: {
             query?: never;
@@ -413,7 +429,7 @@ export interface paths {
         };
         get: operations["AdminController_listAnalyses"];
         put?: never;
-        post?: never;
+        post: operations["AdminController_saveAnalysis"];
         delete?: never;
         options?: never;
         head?: never;
@@ -898,6 +914,18 @@ export interface components {
             tagStatistics: components["schemas"]["FeedbackTagStatisticsDto"];
             meta: components["schemas"]["PaginationMetaDto"];
         };
+        AdminFeedbackAnalysisFilterDto: {
+            /** Format: date-time */
+            fromDate?: string | null;
+            /** Format: date-time */
+            toDate?: string | null;
+            rating?: number | null;
+            /** @enum {string|null} */
+            tag?: "AI_PERFORMANCE" | "STUDY_PLAN" | "UI_UX" | "LEARNING_ANALYTICS" | "OTHER" | null;
+        };
+        AdminFeedbackAnalysisRequestDto: {
+            filter: components["schemas"]["AdminFeedbackAnalysisFilterDto"];
+        };
         FeedbackAnalysisFilterDto: {
             /** Format: date-time */
             fromDate?: string | null;
@@ -906,6 +934,40 @@ export interface components {
             rating?: number | null;
             /** @enum {string|null} */
             tag?: "AI_PERFORMANCE" | "STUDY_PLAN" | "UI_UX" | "LEARNING_ANALYTICS" | "OTHER" | null;
+        };
+        FeedbackAnalysisDatasetDto: {
+            filter: components["schemas"]["FeedbackAnalysisFilterDto"];
+            totalFeedback: number;
+            tagStatistics: components["schemas"]["FeedbackTagStatisticsDto"];
+        };
+        FeedbackIssueGroupDto: {
+            title: string;
+            summary: string;
+            feedbackIds: string[];
+            count: number;
+        };
+        FeedbackRecommendationDto: {
+            title: string;
+            description: string;
+        };
+        AdminFeedbackAnalysisResponseDto: {
+            analysisRef: string;
+            /** Format: date-time */
+            expiresAt: string;
+            dataset: components["schemas"]["FeedbackAnalysisDatasetDto"];
+            issueGroups: components["schemas"]["FeedbackIssueGroupDto"][];
+            summary: string;
+            priorityAreas: string[];
+            recommendations: components["schemas"]["FeedbackRecommendationDto"][];
+        };
+        SaveAdminFeedbackAnalysisDto: {
+            analysisRef: string;
+        };
+        SaveAdminFeedbackAnalysisResponseDto: {
+            replayed: boolean;
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         AdminHistoryItemDto: {
             id: string;
@@ -923,16 +985,6 @@ export interface components {
             feedbackIds: string[];
             totalFeedback: number;
             tagStatistics: components["schemas"]["FeedbackTagStatisticsDto"];
-        };
-        FeedbackIssueGroupDto: {
-            title: string;
-            summary: string;
-            feedbackIds: string[];
-            count: number;
-        };
-        FeedbackRecommendationDto: {
-            title: string;
-            description: string;
         };
         FeedbackAnalysisResultDto: {
             issueGroups: components["schemas"]["FeedbackIssueGroupDto"][];
@@ -2401,6 +2453,70 @@ export interface operations {
             };
         };
     };
+    AdminController_analyzeFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminFeedbackAnalysisRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminFeedbackAnalysisResponseDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description INSUFFICIENT_DATA or AI_INPUT_TOO_LARGE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     AdminController_listAnalyses: {
         parameters: {
             query?: {
@@ -2438,6 +2554,71 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminController_saveAnalysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveAdminFeedbackAnalysisDto"];
+            };
+        };
+        responses: {
+            /** @description Idempotent replay */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveAdminFeedbackAnalysisResponseDto"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveAdminFeedbackAnalysisResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            /** @description CONTEXT_INVALID_OR_EXPIRED or CONTEXT_ALREADY_CONSUMED */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
