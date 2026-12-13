@@ -36,6 +36,28 @@ export class FeedbackAnalysisResultDto {
   @ApiProperty({ type: () => [FeedbackRecommendationDto] }) recommendations!: FeedbackRecommendationDto[];
 }
 
+export class FeedbackAnalysisDatasetDto {
+  @ApiProperty({ type: () => FeedbackAnalysisFilterDto }) filter!: FeedbackAnalysisFilterDto;
+  @ApiProperty({ type: Number }) totalFeedback!: number;
+  @ApiProperty({ type: () => FeedbackTagStatisticsDto }) tagStatistics!: FeedbackTagStatisticsDto;
+}
+
+export class AdminFeedbackAnalysisResponseDto {
+  @ApiProperty({ type: String }) analysisRef!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) expiresAt!: string;
+  @ApiProperty({ type: () => FeedbackAnalysisDatasetDto }) dataset!: FeedbackAnalysisDatasetDto;
+  @ApiProperty({ type: () => [FeedbackIssueGroupDto] }) issueGroups!: FeedbackIssueGroupDto[];
+  @ApiProperty({ type: String }) summary!: string;
+  @ApiProperty({ type: [String] }) priorityAreas!: string[];
+  @ApiProperty({ type: () => [FeedbackRecommendationDto] }) recommendations!: FeedbackRecommendationDto[];
+}
+
+export class SaveAdminFeedbackAnalysisResponseDto {
+  @ApiProperty({ type: Boolean }) replayed!: boolean;
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
+}
+
 export class AdminHistoryItemDto {
   @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;

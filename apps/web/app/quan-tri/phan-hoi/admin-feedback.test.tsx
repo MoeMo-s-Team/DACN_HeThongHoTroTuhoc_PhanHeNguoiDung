@@ -17,13 +17,13 @@ describe('Administrator feedback', () => {
     renderQuery(<AdminFeedback />);
     expect(screen.getByRole('status')).toHaveTextContent('Đang tải phản hồi');
   });
-  it('renders server statistics and safely displays feedback without calling AI', async () => {
+  it('renders server statistics, safely displays feedback and links to AI analysis', async () => {
     vi.mocked(apiRequest).mockResolvedValue(response);
     renderQuery(<AdminFeedback />);
     expect(await screen.findByText('<script>Feedback text</script>')).toBeInTheDocument();
     expect(screen.getByText('Student A')).toBeInTheDocument();
     expect(screen.getByLabelText('Số phản hồi Giao diện / trải nghiệm')).toHaveTextContent('21');
-    expect(screen.getByRole('button', { name: 'Phân tích tập phản hồi này bằng AI' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Phân tích tập phản hồi này bằng AI' })).toHaveAttribute('href', '/quan-tri/phan-hoi/phan-tich-ai');
     expect(apiRequest).toHaveBeenCalledTimes(1);
   });
   it('applies filters, resets pagination and clears URL filters', async () => {
