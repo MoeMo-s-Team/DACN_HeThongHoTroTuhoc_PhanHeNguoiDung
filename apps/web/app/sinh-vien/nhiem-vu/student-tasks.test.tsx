@@ -174,6 +174,54 @@ describe('StudentTasks', () => {
     expect(screen.getByRole('checkbox', { name: 'Đánh dấu hoàn thành: Review sorting' })).not.toBeChecked();
   });
 
+  it('opens a focused study session and completes through the existing status API', async () => {
+    let tasks = list;
+    vi.mocked(apiRequest).mockImplementation((path) => {
+      if (path === '/student/study-tasks') return Promise.resolve(tasks) as never;
+      tasks = { ...list, planStatus: 'COMPLETED', items: [{ ...task, status: 'COMPLETED', completedAt: updated.task.completedAt }] };
+      return Promise.resolve(updated) as never;
+    });
+    renderTasks();
+    fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu học: Review sorting' }));
+    expect(screen.getByText('Compare algorithms')).toBeInTheDocument();
+    expect(screen.getByText(/tự thực hiện một ví dụ/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Tôi đã học được gì?'), { target: { value: 'Compared two approaches' } });
+    expect(screen.getByText('Ghi chú chỉ dùng trong buổi học này và không được lưu.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn thành buổi học' }));
+
+    expect(await screen.findByText('Buổi học đã hoàn thành. Tiến độ đã được cập nhật.')).toBeInTheDocument();
+    expect(apiRequest).toHaveBeenCalledWith('/student/study-tasks/task-1/status', expect.objectContaining({
+      method: 'PATCH', body: JSON.stringify({ status: 'COMPLETED' }),
+    }));
+    expect(screen.getByRole('checkbox', { name: 'Hoàn tác hoàn thành: Review sorting' })).toBeChecked();
+  });
+
+  it('does not report a completed session when the status API fails', async () => {
+    vi.mocked(apiRequest).mockImplementation((path) => path === '/student/study-tasks'
+      ? Promise.resolve(list) as never
+      : Promise.reject(new Error('offline')) as never);
+    renderTasks();
+    fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu học: Review sorting' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn thành buổi học' }));
+    expect(await screen.findByText('Không thể hoàn thành buổi học. Trạng thái nhiệm vụ chưa được cập nhật.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Đánh dấu hoàn thành: Review sorting' })).not.toBeChecked();
+  });
+
+  it('offers the next TODO task after a successful study session', async () => {
+    const nextTask = { ...task, id: 'task-2', title: 'Practice searching' };
+    let tasks = { ...list, items: [task, nextTask] };
+    vi.mocked(apiRequest).mockImplementation((path) => {
+      if (path === '/student/study-tasks') return Promise.resolve(tasks) as never;
+      tasks = { ...tasks, items: [{ ...task, status: 'COMPLETED', completedAt: updated.task.completedAt }, nextTask] };
+      return Promise.resolve(updated) as never;
+    });
+    renderTasks();
+    fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu học: Review sorting' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn thành buổi học' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu task tiếp theo' }));
+    expect(screen.getByRole('heading', { name: 'Buổi học: Practice searching' })).toBeInTheDocument();
+  });
+
   it('shows the failed update without changing task status and lets the Student retry', async () => {
     let rejectUpdate!: (error: Error) => void;
     let updateAttempts = 0;

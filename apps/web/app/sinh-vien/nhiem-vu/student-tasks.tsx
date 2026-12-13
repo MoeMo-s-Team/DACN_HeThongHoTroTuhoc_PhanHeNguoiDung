@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { components } from '@dacn/contracts';
 import { apiRequest } from '../../auth/api';
@@ -47,6 +48,8 @@ function formatDate(value: string) {
 }
 
 export function StudentTasks() {
+  const [studyingTaskId, setStudyingTaskId] = useState<string | null>(null);
+  const [learningNote, setLearningNote] = useState('');
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: taskQueryKey,
@@ -115,8 +118,42 @@ export function StudentTasks() {
                   <span className="border border-ink px-2 py-1">Ưu tiên {priorityLabel[task.priority]}</span>
                   <span className="border border-ink px-2 py-1">{isCompleted ? 'Đã hoàn thành' : 'Cần hoàn thành'}</span>
                 </div>
+                {studyingTaskId === task.id && !isCompleted && <form className="mt-5 grid gap-3 border-t border-ink pt-4" onSubmit={(event) => {
+                  event.preventDefault();
+                  mutation.mutate({ taskId: task.id, status: 'COMPLETED' });
+                }}>
+                  <h4 className="text-base font-bold">Buổi học: {task.title}</h4>
+                  <p><strong>Chủ đề:</strong> {task.topic.name}</p>
+                  <p><strong>Mục tiêu:</strong> {task.goal}</p>
+                  {task.expectedMinutes ? <p><strong>Thời lượng dự kiến:</strong> {task.expectedMinutes} phút</p> : null}
+                  <div className="border-l-2 border-teal pl-3">
+                    <p className="font-semibold">Hướng dẫn thực hành</p>
+                    <p className="mt-1 text-sm">Dựa trên mục tiêu của nhiệm vụ, hãy tự thực hiện một ví dụ, kiểm tra kết quả theo mục tiêu, rồi ghi lại điều còn chưa rõ.</p>
+                  </div>
+                  <label className="grid gap-1 font-semibold" htmlFor={`learning-note-${task.id}`}>Tôi đã học được gì?
+                    <textarea id={`learning-note-${task.id}`} className="min-h-24 border border-ink p-3 font-normal focus-visible:outline-2 focus-visible:outline-offset-2" value={learningNote} onChange={(event) => setLearningNote(event.target.value)} />
+                  </label>
+                  <p className="text-sm">Ghi chú chỉ dùng trong buổi học này và không được lưu.</p>
+                  <div className="flex flex-wrap gap-3">
+                    <button type="submit" disabled={isPending} className="min-h-11 border border-ink bg-accent px-4 py-2 font-semibold hover:bg-teal hover:text-white disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2">
+                      {isPending ? 'Đang hoàn thành…' : 'Hoàn thành buổi học'}
+                    </button>
+                    <button type="button" disabled={isPending} className="min-h-11 border border-ink px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { setStudyingTaskId(null); setLearningNote(''); }}>Đóng buổi học</button>
+                  </div>
+                  {failedUpdate?.status === 'COMPLETED' && <p role="alert">Không thể hoàn thành buổi học. Trạng thái nhiệm vụ chưa được cập nhật.</p>}
+                </form>}
+                {isCompleted && mutation.isSuccess && mutation.variables?.taskId === task.id && mutation.variables.status === 'COMPLETED' && <div className="mt-5 border-t border-ink pt-4">
+                  <p role="status" className="font-semibold">Buổi học đã hoàn thành. Tiến độ đã được cập nhật.</p>
+                  {query.data?.items.find((next) => next.status === 'TODO') ? <button type="button" className="mt-3 min-h-11 border border-ink bg-accent px-4 py-2 font-semibold hover:bg-teal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => {
+                    const next = query.data?.items.find((item) => item.status === 'TODO');
+                    if (next) { setStudyingTaskId(next.id); setLearningNote(''); }
+                  }}>Bắt đầu task tiếp theo</button> : null}
+                </div>}
               </div>
               <div className="flex flex-col items-start gap-2 sm:items-end">
+                {!isCompleted && <button type="button" className="min-h-11 border border-ink bg-accent px-3 py-2 font-semibold hover:bg-teal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => { setStudyingTaskId(task.id); setLearningNote(''); }}>
+                  Bắt đầu học: {task.title}
+                </button>}
                 <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 border border-ink px-3 py-2 font-semibold focus-within:outline-2 focus-within:outline-offset-2">
                   <input
                     type="checkbox"
