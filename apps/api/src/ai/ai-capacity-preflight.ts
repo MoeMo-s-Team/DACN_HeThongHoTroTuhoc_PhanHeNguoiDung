@@ -12,10 +12,16 @@ const studentTasks: readonly AiTaskKey[] = [
   'STUDENT_STUDY_PLAN_ADJUSTMENT',
 ];
 
+const adminTasks: readonly AiTaskKey[] = [
+  'ADMIN_FEEDBACK_GROUPING_STAGE1',
+  'ADMIN_FEEDBACK_SUMMARY_STAGE2',
+];
+
 export type AiCapacityPreflightConfig = {
   nodeEnv: unknown;
   demoFlag: unknown;
   dacnDevFlag: unknown;
+  adminDevFlag?: unknown;
   phase1Flag?: unknown;
   databaseName: string | null;
   runtimeAvailable: boolean;
@@ -38,6 +44,13 @@ export function isDacnPhase1Enabled(config: AiCapacityPreflightConfig): boolean 
     && (config.now?.getTime() ?? Date.now()) < DACN_PHASE1_AI_EXPIRES_AT;
 }
 
+export function isAiAdminDevelopmentEnabled(config: AiCapacityPreflightConfig): boolean {
+  return config.nodeEnv === 'development'
+    && config.adminDevFlag === 'true'
+    && config.databaseName === DACN_DEVELOPMENT_AI_DATABASE
+    && config.runtimeAvailable;
+}
+
 function runtimeUnavailable(): HttpException {
   return new HttpException({
     code: 'AI_RUNTIME_FAILURE',
@@ -47,6 +60,11 @@ function runtimeUnavailable(): HttpException {
 }
 
 export function assertAiCapacityProfileAvailable(task: AiTaskKey, config: AiCapacityPreflightConfig): void {
+  if (adminTasks.includes(task)) {
+    if (isAiAdminDevelopmentEnabled(config)) return;
+    throw runtimeUnavailable();
+  }
+
   if (!config.runtimeAvailable || config.nodeEnv !== 'development' || !studentTasks.includes(task)) {
     throw runtimeUnavailable();
   }

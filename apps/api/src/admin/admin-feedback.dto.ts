@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { FeedbackTag, Role } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsEnum, IsISO8601, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsEnum, IsISO8601, IsInt, IsObject, IsOptional, IsString, IsNotEmpty, Max, Min, ValidateNested } from 'class-validator';
 import { PaginationMetaDto, PaginationQueryDto } from './admin.dto';
 
 export class AdminFeedbackQueryDto extends PaginationQueryDto {
@@ -16,6 +16,32 @@ export class AdminFeedbackQueryDto extends PaginationQueryDto {
 
   @ApiPropertyOptional({ enum: FeedbackTag })
   @IsOptional() @IsEnum(FeedbackTag) tag?: FeedbackTag;
+}
+
+export class AdminFeedbackAnalysisFilterDto {
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  @IsOptional() @IsISO8601({ strict: true, strictSeparator: true }) fromDate?: string | null;
+
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  @IsOptional() @IsISO8601({ strict: true, strictSeparator: true }) toDate?: string | null;
+
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 5, nullable: true })
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(5) rating?: number | null;
+
+  @ApiPropertyOptional({ enum: FeedbackTag, nullable: true })
+  @IsOptional() @IsEnum(FeedbackTag) tag?: FeedbackTag | null;
+}
+
+export class AdminFeedbackAnalysisRequestDto {
+  @ApiProperty({ type: () => AdminFeedbackAnalysisFilterDto })
+  @IsObject() @ValidateNested() @Type(() => AdminFeedbackAnalysisFilterDto)
+  filter!: AdminFeedbackAnalysisFilterDto;
+}
+
+export class SaveAdminFeedbackAnalysisDto {
+  @ApiProperty({ type: String })
+  @IsString() @IsNotEmpty()
+  analysisRef!: string;
 }
 
 export class FeedbackTagStatisticsDto {

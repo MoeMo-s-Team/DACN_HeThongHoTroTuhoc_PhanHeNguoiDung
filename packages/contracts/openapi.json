@@ -1897,7 +1897,177 @@
         ]
       }
     },
+    "/api/v1/admin/feedback/analysis": {
+      "post": {
+        "operationId": "AdminController_analyzeFeedback",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminFeedbackAnalysisRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminFeedbackAnalysisResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "INSUFFICIENT_DATA or AI_INPUT_TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/v1/admin/feedback/analyses": {
+      "post": {
+        "operationId": "AdminController_saveAnalysis",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAdminFeedbackAnalysisDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Idempotent replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveAdminFeedbackAnalysisResponseDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveAdminFeedbackAnalysisResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONTEXT_INVALID_OR_EXPIRED or CONTEXT_ALREADY_CONSUMED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      },
       "get": {
         "operationId": "AdminController_listAnalyses",
         "parameters": [
@@ -3836,6 +4006,49 @@
           "meta"
         ]
       },
+      "AdminFeedbackAnalysisFilterDto": {
+        "type": "object",
+        "properties": {
+          "fromDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "toDate": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "rating": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 5,
+            "nullable": true
+          },
+          "tag": {
+            "type": "string",
+            "enum": [
+              "AI_PERFORMANCE",
+              "STUDY_PLAN",
+              "UI_UX",
+              "LEARNING_ANALYTICS",
+              "OTHER"
+            ],
+            "nullable": true
+          }
+        }
+      },
+      "AdminFeedbackAnalysisRequestDto": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "$ref": "#/components/schemas/AdminFeedbackAnalysisFilterDto"
+          }
+        },
+        "required": [
+          "filter"
+        ]
+      },
       "FeedbackAnalysisFilterDto": {
         "type": "object",
         "properties": {
@@ -3867,6 +4080,142 @@
             "nullable": true
           }
         }
+      },
+      "FeedbackAnalysisDatasetDto": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "$ref": "#/components/schemas/FeedbackAnalysisFilterDto"
+          },
+          "totalFeedback": {
+            "type": "number"
+          },
+          "tagStatistics": {
+            "$ref": "#/components/schemas/FeedbackTagStatisticsDto"
+          }
+        },
+        "required": [
+          "filter",
+          "totalFeedback",
+          "tagStatistics"
+        ]
+      },
+      "FeedbackIssueGroupDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "feedbackIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "feedbackIds",
+          "count"
+        ]
+      },
+      "FeedbackRecommendationDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "description"
+        ]
+      },
+      "AdminFeedbackAnalysisResponseDto": {
+        "type": "object",
+        "properties": {
+          "analysisRef": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "dataset": {
+            "$ref": "#/components/schemas/FeedbackAnalysisDatasetDto"
+          },
+          "issueGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackIssueGroupDto"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "priorityAreas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recommendations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackRecommendationDto"
+            }
+          }
+        },
+        "required": [
+          "analysisRef",
+          "expiresAt",
+          "dataset",
+          "issueGroups",
+          "summary",
+          "priorityAreas",
+          "recommendations"
+        ]
+      },
+      "SaveAdminFeedbackAnalysisDto": {
+        "type": "object",
+        "properties": {
+          "analysisRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "analysisRef"
+        ]
+      },
+      "SaveAdminFeedbackAnalysisResponseDto": {
+        "type": "object",
+        "properties": {
+          "replayed": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "replayed",
+          "id",
+          "createdAt"
+        ]
       },
       "AdminHistoryItemDto": {
         "type": "object",
@@ -3934,47 +4283,6 @@
           "feedbackIds",
           "totalFeedback",
           "tagStatistics"
-        ]
-      },
-      "FeedbackIssueGroupDto": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string"
-          },
-          "summary": {
-            "type": "string"
-          },
-          "feedbackIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "count": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "title",
-          "summary",
-          "feedbackIds",
-          "count"
-        ]
-      },
-      "FeedbackRecommendationDto": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "description"
         ]
       },
       "FeedbackAnalysisResultDto": {

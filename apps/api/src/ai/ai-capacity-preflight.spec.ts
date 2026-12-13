@@ -45,6 +45,16 @@ describe('AI capacity preflight', () => {
     })).toThrow();
   });
 
+  it('allows Admin feedback tasks only with the explicit development override on dacn', () => {
+    const adminDev = { ...dacnConfig, dacnDevFlag: 'false', adminDevFlag: 'true' };
+    expect(() => assertAiCapacityProfileAvailable('ADMIN_FEEDBACK_GROUPING_STAGE1', adminDev)).not.toThrow();
+    expect(() => assertAiCapacityProfileAvailable('ADMIN_FEEDBACK_SUMMARY_STAGE2', adminDev)).not.toThrow();
+    expect(() => assertAiCapacityProfileAvailable('ADMIN_FEEDBACK_GROUPING_STAGE1', { ...adminDev, nodeEnv: 'production' })).toThrow(HttpException);
+    expect(() => assertAiCapacityProfileAvailable('ADMIN_FEEDBACK_GROUPING_STAGE1', { ...adminDev, databaseName: 'dacn_test' })).toThrow(HttpException);
+    expect(() => assertAiCapacityProfileAvailable('ADMIN_FEEDBACK_GROUPING_STAGE1', { ...adminDev, runtimeAvailable: false })).toThrow(HttpException);
+    expect(() => assertAiCapacityProfileAvailable('ADMIN_FEEDBACK_GROUPING_STAGE1', { ...adminDev, adminDevFlag: 'false' })).toThrow(HttpException);
+  });
+
   it.each([
     ['flag disabled', { dacnDevFlag: 'false' }],
     ['wrong database', { databaseName: 'dacn_test' }],
