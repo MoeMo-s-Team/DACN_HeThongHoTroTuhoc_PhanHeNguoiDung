@@ -24,7 +24,7 @@ describe('StudyContextForm', () => {
     ) as never);
     sessionStorage.clear();
   });
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
   it('starts with the wireframe default and disables submit while validating', async () => {
     vi.mocked(apiRequest).mockImplementation((path) => path === '/student/study-plans/current'
@@ -65,6 +65,24 @@ describe('StudyContextForm', () => {
     });
   });
 
+  it('maps the approved Vietnam-local deadline date to its exact synthetic fixture timestamp', async () => {
+    vi.stubEnv('TZ', 'Asia/Ho_Chi_Minh');
+    renderForm();
+    fireEvent.change(screen.getByLabelText('Mục tiêu học tập *'), { target: { value: 'Build core computing knowledge' } });
+    fireEvent.change(screen.getByLabelText('Số giờ có thể học / tuần *'), { target: { value: '4' } });
+    fireEvent.change(screen.getByLabelText('Deadline mục tiêu *'), { target: { value: '2027-01-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận & tiếp tục' }));
+
+    await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/student/study-context/validate', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({
+        goal: 'Build core computing knowledge',
+        availableHoursPerWeek: 4,
+        targetDeadline: '2026-12-31T23:59:59.000Z',
+      }),
+    })));
+  });
+
   it('shows an API error and stays on the form', async () => {
     vi.mocked(apiRequest).mockImplementation((path) => path === '/student/study-plans/current'
       ? Promise.resolve({ plan: null, tasks: [] }) as never
@@ -89,6 +107,7 @@ describe('StudyContextForm', () => {
     expect(await screen.findByRole('region', { name: 'Mục tiêu hiện tại' })).toHaveTextContent('Đạt 80 điểm JavaScript');
     expect(screen.getByRole('region', { name: 'Mục tiêu hiện tại' })).toHaveTextContent('8 giờ / tuần');
     expect(screen.getByRole('region', { name: 'Mục tiêu hiện tại' })).toHaveTextContent(/1\/12\/2099/);
+    expect(screen.queryByText(/Chưa có chức năng chỉnh sửa mục tiêu/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Đi tới kế hoạch học tập' })).toHaveAttribute('href', '/sinh-vien/ke-hoach-hoc-tap');
     expect(screen.getByRole('heading', { name: 'Tạo mục tiêu mới' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /chỉnh sửa/i })).not.toBeInTheDocument();

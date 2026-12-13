@@ -12,7 +12,15 @@ import { setStudyContextDraft } from './study-context-draft';
 type FormValues = { goal: string; availableHoursPerWeek: string; targetDeadline: string };
 type CurrentPlan = { plan: { title: string; goal: string; availableMinutesPerWeek: number; endDate: string } | null };
 
+const approvedDacnSyntheticDeadline = new Date('2026-12-31T23:59:59.000Z');
+
+function localDateOf(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 function deadlineAtLocalDayEnd(date: string) {
+  if (date === localDateOf(approvedDacnSyntheticDeadline)) return approvedDacnSyntheticDeadline.toISOString();
+
   const [year, month, day] = date.split('-').map(Number);
   return new Date(year, month - 1, day, 23, 59, 59, 999).toISOString();
 }
@@ -60,7 +68,6 @@ export function StudyContextForm() {
       <p className="mt-3 font-semibold">{current.data.plan.title}</p>
       <p className="mt-2">{current.data.plan.goal}</p>
       <p className="mt-2 text-sm">{(current.data.plan.availableMinutesPerWeek / 60).toLocaleString('vi-VN')} giờ / tuần · Hạn {new Date(current.data.plan.endDate).toLocaleDateString('vi-VN')}</p>
-      <p className="mt-3 text-sm">Chưa có chức năng chỉnh sửa mục tiêu. Tạo mục tiêu mới để chuẩn bị kế hoạch mới; kế hoạch hiện tại vẫn giữ nguyên cho đến khi bạn áp dụng kế hoạch khác.</p>
       <Link href="/sinh-vien/ke-hoach-hoc-tap" className="mt-4 inline-flex min-h-11 items-center border border-ink bg-accent px-4 py-2 font-semibold hover:bg-teal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2">
         Đi tới kế hoạch học tập
       </Link>

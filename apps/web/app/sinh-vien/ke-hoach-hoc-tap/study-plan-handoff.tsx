@@ -13,7 +13,7 @@ type PreviewTask = {
   dueDate: string; priority: 'LOW' | 'MEDIUM' | 'HIGH'; reason: string | null;
 };
 type PreviewResponse = {
-  planPreviewRef: string; expiresAt: string;
+  planPreviewRef: string; expiresAt: string; textEditsAllowed?: boolean;
   preview: { planTitle: string; goal: string; availableMinutesPerWeek: number; targetDeadline: string; tasks: PreviewTask[] };
 };
 type CurrentPlanResponse = {
@@ -53,7 +53,9 @@ export function StudyPlanHandoff() {
       }).filter((edit): edit is { previewTaskId: string; title: string } => edit !== null);
       return apiRequest('/student/study-plans/apply', {
         method: 'POST',
-        body: JSON.stringify({ planPreviewRef: preview.planPreviewRef, planTitle, taskEdits: edits }),
+        body: JSON.stringify(preview.textEditsAllowed === false
+          ? { planPreviewRef: preview.planPreviewRef }
+          : { planPreviewRef: preview.planPreviewRef, planTitle, taskEdits: edits }),
       });
     },
     onSuccess: async () => {
@@ -119,8 +121,13 @@ export function StudyPlanHandoff() {
       {preview && <section aria-labelledby="preview-title" className="mt-6 max-w-3xl border border-ink bg-white p-5">
         <p className="text-sm font-bold uppercase tracking-widest">Bản xem trước do AI đề xuất · Chưa lưu</p>
         <h2 id="preview-title" className="mt-2 text-xl font-bold">Kiểm tra kế hoạch trước khi áp dụng</h2>
-        <label className="mt-4 block font-semibold" htmlFor="preview-plan-title">Tên kế hoạch</label>
-        <input id="preview-plan-title" className="mt-1 min-h-11 w-full border border-ink px-3" value={planTitle} onChange={(event) => setPlanTitle(event.target.value)} />
+        {preview.textEditsAllowed === false ? <>
+          <p className="mt-4 font-semibold">Tên kế hoạch</p>
+          <p className="mt-1 border border-ink/30 px-3 py-2">{preview.preview.planTitle}</p>
+        </> : <>
+          <label className="mt-4 block font-semibold" htmlFor="preview-plan-title">Tên kế hoạch</label>
+          <input id="preview-plan-title" className="mt-1 min-h-11 w-full border border-ink px-3" value={planTitle} onChange={(event) => setPlanTitle(event.target.value)} />
+        </>}
         <p className="mt-2 text-sm">{preview.preview.goal} · {preview.preview.availableMinutesPerWeek} phút / tuần</p>
         <ul className="mt-4 space-y-4">
           {preview.preview.tasks.map((task) => {
@@ -128,8 +135,13 @@ export function StudyPlanHandoff() {
             const setEdit = (value: TaskEdit) => setTaskEdits((previous) => ({ ...previous, [task.previewTaskId]: { ...previous[task.previewTaskId], ...value } }));
             return <li key={task.previewTaskId} className="border-t border-ink/30 pt-4">
               <p className="font-semibold">{task.topic.name}</p>
-              <label className="mt-2 block text-sm" htmlFor={`task-title-${task.previewTaskId}`}>Nhiệm vụ</label>
-              <input id={`task-title-${task.previewTaskId}`} className="min-h-11 w-full border border-ink px-3" value={edit.title ?? task.title} onChange={(event) => setEdit({ title: event.target.value })} />
+              {preview.textEditsAllowed === false ? <>
+                <p className="mt-2 block text-sm font-semibold">Nhiệm vụ</p>
+                <p className="min-h-11 border border-ink/30 px-3 py-2">{task.title}</p>
+              </> : <>
+                <label className="mt-2 block text-sm" htmlFor={`task-title-${task.previewTaskId}`}>Nhiệm vụ</label>
+                <input id={`task-title-${task.previewTaskId}`} className="min-h-11 w-full border border-ink px-3" value={edit.title ?? task.title} onChange={(event) => setEdit({ title: event.target.value })} />
+              </>}
               <p className="mt-1 text-sm">{task.goal}{task.reason ? ` · ${task.reason}` : ''}</p>
               <p className="mt-2 text-sm">{task.expectedMinutes} phút · {new Date(task.dueDate).toLocaleDateString('vi-VN')} · Ưu tiên {priorityLabel[task.priority]}</p>
             </li>;

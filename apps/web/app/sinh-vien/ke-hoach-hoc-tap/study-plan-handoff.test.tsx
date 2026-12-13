@@ -13,6 +13,7 @@ const previewResponse = { planPreviewRef: 'preview-1', expiresAt: '2098-01-01T00
   tasks: [{ previewTaskId: 'task-preview-1', topic: { id: 'topic-1', name: 'Cây' }, title: 'Ôn cây', goal: 'Hiểu cây',
     expectedMinutes: 60, dueDate: '2098-11-01T00:00:00.000Z', priority: 'HIGH', reason: 'Cần củng cố' }],
 } };
+const cp002PreviewResponse = { ...previewResponse, textEditsAllowed: false };
 
 function renderHandoff() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
@@ -49,6 +50,31 @@ describe('StudyPlanHandoff', () => {
     expect(apiRequest).not.toHaveBeenCalledWith('/student/study-plans/apply', expect.anything());
     fireEvent.click(screen.getByRole('button', { name: 'Lưu kế hoạch' }));
     await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/student/study-plans/apply', expect.objectContaining({ method: 'POST' })));
+  });
+
+  it('locks free-text edits and applies the unchanged reference for CP-002 previews', async () => {
+    sessionStorage.setItem('studyContextDraft', JSON.stringify({
+      goal: 'Học cây', availableMinutesPerWeek: 300, targetDeadline: '2098-12-01T00:00:00.000Z',
+    }));
+    vi.mocked(apiRequest).mockImplementation(async (path) => {
+      if (path === '/student/study-plans/current') return { plan: null, tasks: [] } as never;
+      if (path === '/student/study-plans/generate') return cp002PreviewResponse as never;
+      if (path === '/student/study-plans/apply') return { replayed: false, plan: { id: 'plan-1' }, tasks: [] } as never;
+      throw new Error(`Unexpected API path ${path}`);
+    });
+    renderHandoff();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo kế hoạch bằng AI' }));
+    expect(await screen.findByText('Kế hoạch cây')).toBeInTheDocument();
+    expect(screen.queryByText(/preview này thuộc phạm vi dữ liệu synthetic được phê duyệt/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Tên kế hoạch' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Nhiệm vụ' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận áp dụng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu kế hoạch' }));
+    await waitFor(() => expect(apiRequest).toHaveBeenCalledWith('/student/study-plans/apply', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ planPreviewRef: 'preview-1' }),
+    })));
   });
 
   it('requires a fresh goal and future deadline before replacing a past-deadline plan', async () => {
