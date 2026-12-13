@@ -59,6 +59,83 @@ describe('StudyPlanApplyService', () => {
     expect(transaction.studyPlan.create).not.toHaveBeenCalled();
   });
 
+  it('rejects an already-issued fractional-minute preview before replacing the current plan', async () => {
+    const { transaction, prisma } = createTransaction({
+      preview: { ...syntheticPreview, availableMinutesPerWeek: 79.998 },
+      dacnPhase1Scope: 'PHASE1-DACN-2027',
+    }, [{ id: 'current-plan' }]);
+    const service = new StudyPlanApplyService(prisma as never, {
+      isDacnDatabase: () => true, isDacnPhase1Enabled: () => true,
+    } as never);
+
+    await expect(service.apply(student, { planPreviewRef: 'preview-ref' })).rejects.toMatchObject({
+      response: { code: 'CONTEXT_INVALID_OR_EXPIRED' },
+    });
+    expect(transaction.studyPlan.findFirst).not.toHaveBeenCalled();
+    expect(transaction.studyPlan.update).not.toHaveBeenCalled();
+    expect(transaction.studyPlan.create).not.toHaveBeenCalled();
+    expect(transaction.temporaryContext.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps the existing non-Phase-1 Apply path for an unmarked fractional preview', async () => {
+    const { transaction, prisma } = createTransaction({
+      preview: { ...syntheticPreview, availableMinutesPerWeek: 79.998 },
+    });
+    const service = new StudyPlanApplyService(prisma as never, { isDacnDatabase: () => false, isDacnPhase1Enabled: () => false } as never);
+
+    await service.apply(student, { planPreviewRef: 'preview-ref' });
+
+    expect(transaction.studyPlan.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ availableMinutesPerWeek: 79.998 }),
+    }));
+  });
+
+  it('replays a consumed preview unchanged without creating a second plan', async () => {
+    const { transaction, prisma } = createTransaction({ preview: syntheticPreview });
+    const service = new StudyPlanApplyService(prisma as never, { isDacnDatabase: () => false } as never);
+    const request = { planPreviewRef: 'preview-ref' };
+    const original = await service.apply(student, request);
+    const consumed = transaction.temporaryContext.updateMany.mock.calls[0][0].data;
+    transaction.temporaryContext.findUnique.mockResolvedValue({
+      id: 'context-1', opaqueRef: 'preview-ref', ownerUserId: student.id, resourceKey: student.id,
+      contextType: 'STUDY_PLAN_PREVIEW', status: 'CONSUMED', payload: { preview: syntheticPreview },
+      expiresAt: new Date('2098-01-01T00:00:00.000Z'), requestFingerprint: consumed.requestFingerprint,
+      replayResult: consumed.replayResult,
+    });
+
+    const replay = await service.apply(student, request);
+    expect(replay).toMatchObject({ ...original, replayed: true });
+    expect(transaction.studyPlan.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a Phase 1 preview after its server-side opt-in is disabled', async () => {
+    const { transaction, prisma } = createTransaction({ preview: syntheticPreview, dacnPhase1Scope: 'PHASE1-DACN-2027' });
+    const service = new StudyPlanApplyService(prisma as never, {
+      isDacnDatabase: () => true, isDacnPhase1Enabled: () => false,
+    } as never);
+    await expect(service.apply(student, { planPreviewRef: 'preview-ref' }))
+      .rejects.toMatchObject({ response: { code: 'CONTEXT_INVALID_OR_EXPIRED' } });
+    expect(transaction.studyPlan.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a consumed Phase 1 preview outside the exact mode before replay', async () => {
+    const { transaction, prisma } = createTransaction({ preview: syntheticPreview, dacnPhase1Scope: 'PHASE1-DACN-2027' });
+    transaction.temporaryContext.findUnique.mockResolvedValue({
+      id: 'context-1', opaqueRef: 'preview-ref', ownerUserId: student.id, resourceKey: student.id,
+      contextType: 'STUDY_PLAN_PREVIEW', status: 'CONSUMED', payload: { preview: syntheticPreview, dacnPhase1Scope: 'PHASE1-DACN-2027' },
+      expiresAt: new Date('2098-01-01T00:00:00.000Z'), requestFingerprint: 'fingerprint', replayResult: { replayed: false },
+    });
+    const ai = { isDacnDatabase: () => false, isDacnPhase1Enabled: jest.fn(() => false) };
+    const service = new StudyPlanApplyService(prisma as never, ai as never);
+
+    await expect(service.apply(student, { planPreviewRef: 'preview-ref' })).rejects.toMatchObject({
+      response: { code: 'CONTEXT_INVALID_OR_EXPIRED' },
+    });
+    expect(ai.isDacnPhase1Enabled).toHaveBeenCalled();
+    expect(transaction.studyPlan.create).not.toHaveBeenCalled();
+    expect(transaction.temporaryContext.updateMany).not.toHaveBeenCalled();
+  });
+
   it('does not archive or overwrite the excluded non-seed current plan', async () => {
     const { transaction, prisma } = createTransaction({ preview: syntheticPreview, dacnSyntheticScope: 'CP-002-DACN-SYNTHETIC' },
       [

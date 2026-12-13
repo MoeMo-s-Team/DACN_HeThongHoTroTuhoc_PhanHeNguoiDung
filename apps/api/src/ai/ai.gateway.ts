@@ -28,6 +28,8 @@ export class AiGateway {
       throw aiAttemptError('AI_RUNTIME_FAILURE', 'AI_RUNTIME_TECHNICAL_FAILURE');
     }
 
+    if (response.status === 408 || response.status === 504) throw aiAttemptError('AI_TIMEOUT');
+
     let body: string;
     try {
       body = await response.text();

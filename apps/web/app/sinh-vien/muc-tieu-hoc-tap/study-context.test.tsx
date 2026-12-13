@@ -1,12 +1,15 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiRequest } from '../../auth/api';
+import { ApiError, apiRequest } from '../../auth/api';
 import { StudyContextForm } from './study-context-form';
 
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
-vi.mock('../../auth/api', () => ({ apiRequest: vi.fn() }));
+vi.mock('../../auth/api', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../auth/api')>(),
+  apiRequest: vi.fn(),
+}));
 
 function renderForm() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -46,6 +49,22 @@ describe('StudyContextForm', () => {
     expect(screen.getByText('Số giờ học mỗi tuần phải lớn hơn 0.')).toBeInTheDocument();
     expect(screen.getByText('Chọn thời hạn trong tương lai.')).toBeInTheDocument();
     expect(apiRequest).not.toHaveBeenCalledWith('/student/study-context/validate', expect.anything());
+  });
+
+  it.each(['0.001', String(2_147_483_648 / 60)])('maps the server range error for %s hours to the hours field', async (hours) => {
+    vi.mocked(apiRequest).mockImplementation((path) => path === '/student/study-plans/current'
+      ? Promise.resolve({ plan: null, tasks: [] }) as never
+      : Promise.reject(new ApiError(400, 'VALIDATION_ERROR', 'Dữ liệu đầu vào không hợp lệ.', [
+        'availableHoursPerWeek must normalize to between 1 and 2147483647 whole minutes',
+      ])) as never);
+    renderForm();
+    fireEvent.change(screen.getByLabelText('Mục tiêu học tập *'), { target: { value: 'Goal' } });
+    fireEvent.change(screen.getByLabelText('Số giờ có thể học / tuần *'), { target: { value: hours } });
+    fireEvent.change(screen.getByLabelText('Deadline mục tiêu *'), { target: { value: '2099-12-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận & tiếp tục' }));
+
+    expect(await screen.findByText('Số phút sau khi làm tròn phải từ 1 đến 2.147.483.647.')).toBeInTheDocument();
+    expect(apiRequest).toHaveBeenCalledWith('/student/study-context/validate', expect.objectContaining({ method: 'POST' }));
   });
 
   it('validates through the API, stores the normalized draft and continues', async () => {

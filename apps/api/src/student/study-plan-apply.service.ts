@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
 import { createDacnSyntheticEntityId, isApprovedDacnStudyPlanId } from '../ai/ai-synthetic-data-scope';
 import { ApplyStudyPlanRequestDto, StudyPlanTaskEditDto } from './study-plan-apply.dto';
+import { isValidAvailableMinutes } from './study-context.service';
 
 type PreviewTask = {
   previewTaskId: string; topic: { id: string; name: string }; title: string; goal: string;
@@ -15,6 +16,7 @@ type PreviewTask = {
 type StoredPreview = {
   preview: { planTitle: string; goal: string; availableMinutesPerWeek: number; targetDeadline: string; tasks: PreviewTask[] };
   dacnSyntheticScope?: 'CP-002-DACN-SYNTHETIC';
+  dacnPhase1Scope?: 'PHASE1-DACN-2027';
 };
 
 function contextInvalid() {
@@ -97,7 +99,10 @@ export class StudyPlanApplyService {
       if (!context || context.ownerUserId !== user.id || context.resourceKey !== user.id || context.contextType !== ContextType.STUDY_PLAN_PREVIEW) throw contextInvalid();
       await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "users" WHERE "id" = ${user.id}::uuid FOR UPDATE`;
       const payload = context.payload as unknown as StoredPreview;
-      if (this.ai.isDacnDatabase() && payload.dacnSyntheticScope !== 'CP-002-DACN-SYNTHETIC') throw contextInvalid();
+      if (payload.dacnPhase1Scope === 'PHASE1-DACN-2027' && !this.ai.isDacnPhase1Enabled()) throw contextInvalid();
+      if (this.ai.isDacnDatabase()
+        && payload.dacnSyntheticScope !== 'CP-002-DACN-SYNTHETIC'
+        && payload.dacnPhase1Scope !== 'PHASE1-DACN-2027') throw contextInvalid();
       if (payload.dacnSyntheticScope === 'CP-002-DACN-SYNTHETIC' && hasDacnTextEdits(payload.preview, request)) throw contextInvalid();
       const normalized = applyEdits(payload.preview, request, context.status === ContextStatus.CONSUMED ? new Date(0) : new Date());
       const requestFingerprint = fingerprint(normalized);
@@ -106,6 +111,8 @@ export class StudyPlanApplyService {
         if (context.requestFingerprint !== requestFingerprint || !context.replayResult) throw contextConsumed();
         return { ...(context.replayResult as Prisma.JsonObject), replayed: true };
       }
+      if (payload.dacnPhase1Scope === 'PHASE1-DACN-2027'
+        && !isValidAvailableMinutes(payload.preview.availableMinutesPerWeek)) throw contextInvalid();
       const applyTime = new Date();
       if (context.expiresAt <= applyTime) throw contextInvalid();
       const validated = applyEdits(payload.preview, request, applyTime);
@@ -114,7 +121,7 @@ export class StudyPlanApplyService {
       if (topics.length !== topicIds.length) throw stalePreview();
 
       let current: { id: string } | null;
-      if (this.ai.isDacnDatabase()) {
+      if (this.ai.isDacnDatabase() && payload.dacnSyntheticScope === 'CP-002-DACN-SYNTHETIC') {
         const currentPlans = await tx.studyPlan.findMany({
           where: { studentId: user.id, status: { in: [StudyPlanStatus.ACTIVE, StudyPlanStatus.COMPLETED] } },
           select: { id: true },
@@ -130,7 +137,6 @@ export class StudyPlanApplyService {
       if (current) await tx.studyPlan.update({ where: { id: current.id }, data: { status: StudyPlanStatus.ARCHIVED } });
 
       const now = new Date();
-      // shortcut: Prisma stores minutes as Int; remove after approved TP-001 decimal migration.
       const plan = await tx.studyPlan.create({
         data: {
           ...(payload.dacnSyntheticScope === 'CP-002-DACN-SYNTHETIC' ? { id: createDacnSyntheticEntityId('plan') } : {}),

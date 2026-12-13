@@ -68,6 +68,7 @@ export function StudyPlanAdjustment() {
       {adjustment && current.data?.plan && <section aria-labelledby="adjustment-preview-title" className="mt-6 max-w-3xl border border-ink bg-white p-5">
         <p className="text-sm font-bold uppercase tracking-widest">Đề xuất AI · Chưa áp dụng</p>
         <h2 id="adjustment-preview-title" className="mt-2 text-xl font-bold">Xem lại thay đổi</h2>
+        {adjustment.preview.changes.length === 0 && <p role="status" className="mt-4">Kế hoạch hiện tại không cần điều chỉnh.</p>}
         <ul className="mt-4 space-y-4">
           {adjustment.preview.changes.map((change) => {
             const oldTask = current.data!.tasks.find((task) => task.id === change.taskId);
@@ -82,7 +83,7 @@ export function StudyPlanAdjustment() {
         </ul>
         {apply.isError && <p role="alert" className="mt-4 border border-ink p-3">{errorText(apply.error)}</p>}
         <div className="mt-5 flex flex-wrap gap-3">
-          <button type="button" disabled={apply.isPending} className="min-h-11 border border-ink bg-accent px-4 py-2 font-semibold disabled:opacity-60" onClick={() => setConfirmOpen(true)}>Chấp nhận điều chỉnh</button>
+          {adjustment.preview.changes.length > 0 && <button type="button" disabled={apply.isPending} className="min-h-11 border border-ink bg-accent px-4 py-2 font-semibold disabled:opacity-60" onClick={() => setConfirmOpen(true)}>Chấp nhận điều chỉnh</button>}
           <button type="button" disabled={apply.isPending} className="min-h-11 border border-ink px-4 py-2" onClick={() => setAdjustment(null)}>Từ chối</button>
         </div>
       </section>}

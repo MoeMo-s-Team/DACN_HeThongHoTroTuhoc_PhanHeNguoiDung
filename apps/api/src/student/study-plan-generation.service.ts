@@ -30,7 +30,8 @@ export class StudyPlanGenerationService {
 
   async generate(user: AuthUser, request: GenerateStudyPlanRequestDto): Promise<GenerateStudyPlanResponseDto> {
     if (user.role !== 'STUDENT') throw forbidden();
-    const canonical = this.studyContext.validate(user, request);
+    const dacnPhase1 = this.ai.isDacnPhase1Enabled();
+    const canonical = this.studyContext.validate(user, request, new Date(), dacnPhase1);
     const planningStartAt = new Date();
     if (new Date(canonical.targetDeadline) <= planningStartAt) throw insufficientData();
 
@@ -76,8 +77,10 @@ export class StudyPlanGenerationService {
 
     const now = new Date();
     const waiverExpiresAt = this.ai.dacnDevelopmentScopeExpiresAt();
-    if (dacnSyntheticScope && now >= waiverExpiresAt) throw createAiRuntimeUnavailableError();
-    const expiresAt = new Date(Math.min(now.getTime() + previewLifetimeMs, dacnSyntheticScope ? waiverExpiresAt.getTime() : Infinity));
+    const phase1ExpiresAt = this.ai.dacnPhase1ExpiresAt();
+    if ((dacnPhase1 && now >= phase1ExpiresAt) || (!dacnPhase1 && dacnSyntheticScope && now >= waiverExpiresAt)) throw createAiRuntimeUnavailableError();
+    const expiresAt = new Date(Math.min(now.getTime() + previewLifetimeMs,
+      dacnPhase1 ? phase1ExpiresAt.getTime() : dacnSyntheticScope ? waiverExpiresAt.getTime() : Infinity));
     const planPreviewRef = randomUUID();
     await this.prisma.temporaryContext.create({ data: {
       opaqueRef: planPreviewRef,
@@ -87,12 +90,13 @@ export class StudyPlanGenerationService {
       payload: {
         preview: { ...preview, tasks: preview.tasks.map((task) => ({ ...task, topic: { ...task.topic } })) },
         planningStartAt: planningStartAt.toISOString(),
-        ...(dacnSyntheticScope ? { dacnSyntheticScope: 'CP-002-DACN-SYNTHETIC' } : {}),
+        ...(dacnPhase1 ? { dacnPhase1Scope: 'PHASE1-DACN-2027' }
+          : dacnSyntheticScope ? { dacnSyntheticScope: 'CP-002-DACN-SYNTHETIC' } : {}),
       },
       expiresAt,
       retentionUntil: expiresAt,
     } });
 
-    return { planPreviewRef, expiresAt: expiresAt.toISOString(), textEditsAllowed: !dacnSyntheticScope, preview };
+    return { planPreviewRef, expiresAt: expiresAt.toISOString(), textEditsAllowed: dacnPhase1 || !dacnSyntheticScope, preview };
   }
 }

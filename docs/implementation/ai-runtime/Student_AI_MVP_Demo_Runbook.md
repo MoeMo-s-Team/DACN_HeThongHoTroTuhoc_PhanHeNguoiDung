@@ -2,6 +2,14 @@
 
 This is an operator guide for the existing Student AI screens. The T4 candidate below changes the local model only; it does not certify capacity or authorize production deployment.
 
+## Phase 1 on the `dacn` development database
+
+The Project Owner approved [Student AI Functional Development Phase 1](../../proposals/change-requests/CR-Student-AI-Functional-Dacn-Development-Phase1-DRAFT.md) through 2027-01-31 23:59 Asia/Ho_Chi_Minh. This is a separate server-side mode for active, authenticated Students and their own development records. It permits custom goals, positive weekly study time, future deadlines, and valid Student-owned assessment, plan, and task rows. The CP-002 synthetic demo path below remains available under its own restrictions and expiry.
+
+After tests pass on `dacn_test`, confirm the development `dacn` records are permitted for processing, the NestJS process uses `NODE_ENV=development` and database `dacn`, and its private `AI_RUNTIME_BASE_URL` and `AI_RUNTIME_TOKEN` are configured. In the **private NestJS environment only**, set `STUDENT_AI_PHASE1_ENABLED=true` and restart NestJS. The setting defaults to `false` in `.env.example`; it cannot enable production, another database, or non-Student AI tasks. To disable new inference and Phase 1 Apply immediately, set the value to `false` or remove it and restart NestJS. No database reset or reseed is needed. The mode fails closed from 2027-02-01 00:00 Asia/Ho_Chi_Minh unless a new approval extends it.
+
+Use the three Student screens listed below with each Student's own data. Generation Preview allows the existing editable title/task fields and Apply persists the confirmed plan; refresh must read the saved plan. Adjustment displays an empty effective change set as “Kế hoạch hiện tại không cần điều chỉnh” without an Apply action. HTTP 504 remains `AI_TIMEOUT` with no automatic retry; cold-start 504 is a known development limitation. The 60-second timeout, model, prompts, runtime, and production capacity status are unchanged.
+
 ## Release gate before a live demo
 
 The Project Owner approved the narrowly scoped CP-002 development demo waiver on 2026-12-10; see [the approval record](../releases/CP-002/Project_Owner_Approval_Record_CP-002_2026-12-10.md) and [governance addendum](../releases/CP-002/Document_Governance_and_Traceability_Index_CP-002_addendum.md). This is an explicit downstream exception to the frozen AI Contract §§15.4/17, CR-002/XAI-001, and CR-005's fail-closed dispatch rule for this demo only. Those documents remain unchanged. The manifest still says `capacityCertification: NONE`; the waiver does not create or imply a certified capacity profile.
@@ -26,7 +34,7 @@ docker run --rm --entrypoint python dacn-ai-runtime-demo -c 'from pathlib import
 
 ## 1. Start the T4 runtime VM
 
-Use the Linux T4 VM and NVIDIA Container Toolkit configuration. The new 14B candidate has no passing T4 evidence yet; earlier 1.5B evidence cannot be transferred. Keep the VM's `.env` private. Pulling the new model preserves the old Ollama model in the existing volume.
+Use the Linux T4 VM and NVIDIA Container Toolkit configuration. The 14B candidate has the direct runtime smoke evidence recorded below; authenticated browser flows still need verification. Keep the VM's `.env` private. Pulling the new model preserves the old Ollama model in the existing volume.
 
 From the repository root on the VM:
 

@@ -86,4 +86,31 @@ describe('AiService', () => {
     await expect(service.infer(student, 'STUDENT_LEARNING_ANALYSIS', {})).resolves.toEqual({ ok: true });
     expect(scope.isAllowed).not.toHaveBeenCalled();
   });
+
+  it('dispatches an active non-fixture Student in Phase 1 without synthetic row checks', async () => {
+    const gateway = { infer: jest.fn().mockResolvedValue({ ok: true }) };
+    const requestLog = { runAttempt: jest.fn(({ dispatch }: { dispatch: () => Promise<unknown> }) => dispatch()) };
+    const scope = { isAllowed: jest.fn() };
+    const service = new AiService(gateway as never, requestLog as never, {
+      ...dacnConfig, dacnDevFlag: 'false', phase1Flag: 'true',
+    }, scope as never);
+    const personal = { ...student, id: 'different-student', email: 'different@example.test' };
+    const input = { goal: 'Mục tiêu riêng', availableMinutesPerWeek: 375, targetDeadline: '2027-01-30T12:00:00.000Z',
+      assessments: [{ topicId: 'non-seed-topic' }], topics: [{ topicId: 'non-seed-topic' }] };
+    await expect(service.infer(personal, 'STUDENT_STUDY_PLAN_GENERATION', input)).resolves.toEqual({ ok: true });
+    expect(gateway.infer).toHaveBeenCalledWith('STUDENT_STUDY_PLAN_GENERATION', expect.any(String), input);
+    expect(scope.isAllowed).not.toHaveBeenCalled();
+    expect(requestLog.runAttempt).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an inactive Student before dispatch in Phase 1', async () => {
+    const gateway = { infer: jest.fn() };
+    const requestLog = { runAttempt: jest.fn() };
+    const service = new AiService(gateway as never, requestLog as never, {
+      ...dacnConfig, dacnDevFlag: 'false', phase1Flag: 'true',
+    }, { isAllowed: jest.fn() } as never);
+    await expect(service.infer({ ...student, status: 'INACTIVE' } as unknown as AuthUser, 'STUDENT_LEARNING_ANALYSIS', {}))
+      .rejects.toMatchObject({ response: { code: 'AI_RUNTIME_FAILURE' } });
+    expect(requestLog.runAttempt).not.toHaveBeenCalled();
+  });
 });

@@ -41,4 +41,17 @@ describe('StudyPlanAdjustment', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
     expect(await screen.findByText('Điều chỉnh đã được áp dụng.')).toBeInTheDocument();
   });
+
+  it('shows a no-op result without offering Apply', async () => {
+    vi.mocked(apiRequest).mockImplementation(async (path) => {
+      if (path === '/student/study-plans/current') return { plan: { id: 'plan-1', title: 'Kế hoạch', goal: 'Học', endDate: '2098-12-01T00:00:00.000Z' }, tasks: [] } as never;
+      if (path === '/student/study-plan-adjustments/generate') return { adjustmentRef: 'no-op', expiresAt: '2098-01-01T00:00:00.000Z', preview: { planId: 'plan-1', changes: [] } } as never;
+      if (path == null) return {} as never;
+      throw new Error(`Unexpected path ${String(path)}`);
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Yêu cầu AI đề xuất điều chỉnh' }));
+    expect(await screen.findByText('Kế hoạch hiện tại không cần điều chỉnh.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Chấp nhận điều chỉnh' })).not.toBeInTheDocument();
+  });
 });

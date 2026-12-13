@@ -5,7 +5,7 @@ export type LoginInput = components['schemas']['LoginDto'];
 export type LoginResponse = components['schemas']['LoginResponseDto'];
 
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string) {
+  constructor(readonly status: number, readonly code: string, message: string, readonly details?: unknown) {
     super(message);
   }
 }
@@ -40,7 +40,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     if (path !== '/auth/login' && (response.status === 401 || body.code === 'ACCOUNT_DISABLED')) authFailureHandler?.();
-    throw new ApiError(response.status, body.code ?? 'REQUEST_FAILED', body.message ?? 'Không thể xử lý yêu cầu.');
+    throw new ApiError(response.status, body.code ?? 'REQUEST_FAILED', body.message ?? 'Không thể xử lý yêu cầu.', body.details);
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;

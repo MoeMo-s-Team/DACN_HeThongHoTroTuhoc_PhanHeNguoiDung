@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AuthUser } from '../auth/auth.service';
-import { assertAiCapacityProfileAvailable, createAiRuntimeUnavailableError, DACN_DEVELOPMENT_AI_EXPIRES_AT, isDacnDevelopmentEnabled } from './ai-capacity-preflight';
+import { assertAiCapacityProfileAvailable, createAiRuntimeUnavailableError, DACN_DEVELOPMENT_AI_EXPIRES_AT, DACN_PHASE1_AI_EXPIRES_AT, isDacnDevelopmentEnabled, isDacnPhase1Enabled } from './ai-capacity-preflight';
 import { AiRequestLogService } from './ai-request-log.service';
 import { AiTaskKey } from './ai-task.registry';
 import { AiGateway } from './ai.gateway';
@@ -13,6 +13,7 @@ type AiCapacityConfig = {
   nodeEnv: unknown;
   demoFlag: unknown;
   dacnDevFlag: unknown;
+  phase1Flag?: unknown;
   databaseName: string | null;
   runtimeAvailable: boolean;
 };
@@ -29,7 +30,8 @@ export class AiService {
   async infer(user: AuthUser, feature: AiTaskKey, input: unknown): Promise<Record<string, unknown>> {
     const preflightConfig = { ...this.capacityConfig };
     assertAiCapacityProfileAvailable(feature, preflightConfig);
-    if (this.capacityConfig.databaseName === 'dacn'
+    if (isDacnPhase1Enabled(preflightConfig) && (user.role !== 'STUDENT' || user.status !== 'ACTIVE')) throw createAiRuntimeUnavailableError();
+    if (this.capacityConfig.databaseName === 'dacn' && !isDacnPhase1Enabled(preflightConfig)
       && !await this.syntheticDataScope.isAllowed(user, feature, input)) throw createAiRuntimeUnavailableError();
     const requestId = randomUUID();
     return this.requestLog.runAttempt({
@@ -43,6 +45,14 @@ export class AiService {
 
   isDacnDevelopmentScopeEnabled(): boolean {
     return isDacnDevelopmentEnabled(this.capacityConfig);
+  }
+
+  isDacnPhase1Enabled(): boolean {
+    return isDacnPhase1Enabled(this.capacityConfig);
+  }
+
+  dacnPhase1ExpiresAt(): Date {
+    return new Date(DACN_PHASE1_AI_EXPIRES_AT);
   }
 
   isDacnDatabase(): boolean {

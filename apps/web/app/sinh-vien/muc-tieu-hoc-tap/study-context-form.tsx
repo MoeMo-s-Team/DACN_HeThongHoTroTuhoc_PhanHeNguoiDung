@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import type { components } from '@dacn/contracts';
-import { apiRequest } from '../../auth/api';
+import { ApiError, apiRequest } from '../../auth/api';
 import { setStudyContextDraft } from './study-context-draft';
 
 type FormValues = { goal: string; availableHoursPerWeek: string; targetDeadline: string };
@@ -32,7 +32,7 @@ export function StudyContextForm() {
     queryKey: ['student', 'study-plan-current'],
     queryFn: () => apiRequest<CurrentPlan>('/student/study-plans/current'),
   });
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormValues>({
+  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<FormValues>({
     defaultValues: { goal: '', availableHoursPerWeek: '8', targetDeadline: '' },
   });
 
@@ -52,7 +52,12 @@ export function StudyContextForm() {
       );
       setStudyContextDraft(draft);
       router.push('/sinh-vien/ke-hoach-hoc-tap');
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'VALIDATION_ERROR' && Array.isArray(error.details)
+        && error.details.some((detail) => detail === 'availableHoursPerWeek must normalize to between 1 and 2147483647 whole minutes')) {
+        setError('availableHoursPerWeek', { type: 'server', message: 'Số phút sau khi làm tròn phải từ 1 đến 2.147.483.647.' });
+        return;
+      }
       setServerError('Không thể xác nhận dữ liệu lúc này. Vui lòng thử lại.');
     }
   });
@@ -87,7 +92,10 @@ export function StudyContextForm() {
         <input id="availableHoursPerWeek" type="number" inputMode="decimal" step="any" min="0" aria-invalid={!!errors.availableHoursPerWeek}
           aria-describedby={errors.availableHoursPerWeek ? 'hours-error' : undefined}
           className="w-full border border-ink bg-white px-3 py-3 focus-visible:outline-2 focus-visible:outline-teal"
-          {...register('availableHoursPerWeek', { validate: (value) => Number.isFinite(Number(value)) && Number(value) > 0 || 'Số giờ học mỗi tuần phải lớn hơn 0.' })} />
+          {...register('availableHoursPerWeek', { validate: (value) => {
+            const hours = Number(value);
+            return (Number.isFinite(hours) && hours > 0) || 'Số giờ học mỗi tuần phải lớn hơn 0.';
+          } })} />
         <span>giờ</span>
       </div>
       {errors.availableHoursPerWeek && <p id="hours-error" className="mt-1 text-sm text-red-800">{errors.availableHoursPerWeek.message}</p>}

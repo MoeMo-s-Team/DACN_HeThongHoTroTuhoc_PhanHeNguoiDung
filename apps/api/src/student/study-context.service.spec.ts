@@ -1,4 +1,4 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { AuthUser } from '../auth/auth.service';
 import { StudyContextService } from './study-context.service';
 
@@ -23,6 +23,34 @@ describe('StudyContextService', () => {
       availableMinutesPerWeek: 450,
       targetDeadline: '2026-12-01T00:00:00.000Z',
     });
+  });
+
+  it('preserves fractional minutes outside Phase 1', () => {
+    expect(service.validate(student, {
+      goal: 'Goal', availableHoursPerWeek: 1.3333, targetDeadline: '2099-12-01T00:00:00.000Z',
+    }, new Date('2026-11-01T00:00:00.000Z')).availableMinutesPerWeek).toBe(1.3333 * 60);
+  });
+
+  it.each([
+    [1.3333, 80],
+    [1.025, 62],
+    [1.024999, 61],
+    [1.025001, 62],
+    [0.008333333333333335, 1],
+    [0.024999, 1],
+    [0.025, 2],
+    [0.025001, 2],
+    [2_147_483_647 / 60, 2_147_483_647],
+  ])('rounds Phase 1 input %s hours to %s whole minutes', (availableHoursPerWeek, availableMinutesPerWeek) => {
+    expect(service.validate(student, {
+      goal: 'Goal', availableHoursPerWeek, targetDeadline: '2099-12-01T00:00:00.000Z',
+    }, new Date('2026-11-01T00:00:00.000Z'), true).availableMinutesPerWeek).toBe(availableMinutesPerWeek);
+  });
+
+  it.each([0.001, 0.008333333333333333, 2_147_483_648 / 60])('rejects Phase 1 %s hours when normalized minutes are outside the stored range', (availableHoursPerWeek) => {
+    expect(() => service.validate(student, {
+      goal: 'Goal', availableHoursPerWeek, targetDeadline: '2099-12-01T00:00:00.000Z',
+    }, new Date('2026-11-01T00:00:00.000Z'), true)).toThrow(BadRequestException);
   });
 
   it('rejects a non-Student before processing the request', () => {

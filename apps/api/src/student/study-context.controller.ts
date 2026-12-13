@@ -11,13 +11,14 @@ import { ApiErrorResponseDto } from '../common/api-error-response.dto';
 import { AuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { AuthUser } from '../auth/auth.service';
+import { AiService } from '../ai/ai.service';
 import { ValidateStudyContextRequestDto, ValidateStudyContextResponseDto } from './study-context.dto';
 import { StudyContextService } from './study-context.service';
 
 @ApiTags('student')
 @Controller('student/study-context')
 export class StudyContextController {
-  constructor(private readonly studyContext: StudyContextService) {}
+  constructor(private readonly studyContext: StudyContextService, private readonly ai: AiService) {}
 
   @Post('validate')
   @HttpCode(200)
@@ -28,6 +29,6 @@ export class StudyContextController {
   @ApiUnauthorizedResponse({ type: ApiErrorResponseDto, example: { code: 'AUTH_REQUIRED', message: 'Yêu cầu đăng nhập hợp lệ.', details: null } })
   @ApiForbiddenResponse({ type: ApiErrorResponseDto, example: { code: 'FORBIDDEN_RESOURCE', message: 'Không có quyền truy cập tài nguyên này.', details: null } })
   validate(@CurrentUser() user: AuthUser, @Body() input: ValidateStudyContextRequestDto) {
-    return this.studyContext.validate(user, input);
+    return this.studyContext.validate(user, input, new Date(), this.ai.isDacnPhase1Enabled());
   }
 }

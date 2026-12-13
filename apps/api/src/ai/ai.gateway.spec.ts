@@ -62,6 +62,21 @@ describe('AiGateway', () => {
     }
   });
 
+  it.each(['', 'not json'])('maps HTTP 504 with body %j to AI_TIMEOUT without retry', async (body) => {
+    const originalFetch = global.fetch;
+    const request = jest.fn().mockResolvedValue({ ok: false, status: 504, text: async () => body });
+    global.fetch = request as unknown as typeof fetch;
+    const gateway = new AiGateway(loadAiConfig({ AI_RUNTIME_BASE_URL: 'http://localhost:8000', AI_RUNTIME_TOKEN: 'secret' }));
+    try {
+      await expect(gateway.infer('STUDENT_LEARNING_ANALYSIS', 'request-timeout', {})).rejects.toMatchObject({
+        publicCode: 'AI_TIMEOUT', status: 504,
+      });
+      expect(request).toHaveBeenCalledTimes(1);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
   it.each([
     [400, { code: 'INVALID_REQUEST' }, 'AI_RUNTIME_FAILURE', 'AI_RUNTIME_PROTOCOL_FAILURE'],
     [401, { code: 'AUTH_FAILED' }, 'AI_RUNTIME_FAILURE', 'AI_RUNTIME_AUTH_FAILURE'],

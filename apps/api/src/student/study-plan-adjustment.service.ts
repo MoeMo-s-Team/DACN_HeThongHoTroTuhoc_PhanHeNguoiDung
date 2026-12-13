@@ -3,6 +3,7 @@ import { ContextStatus, ContextType, Prisma, StudyPlanStatus, StudyTaskStatus } 
 import { createHash, randomUUID } from 'node:crypto';
 import { AuthUser } from '../auth/auth.service';
 import { AiService } from '../ai/ai.service';
+import { createAiRuntimeUnavailableError } from '../ai/ai-capacity-preflight';
 import { isApprovedDacnStudyPlanId, isApprovedDacnStudyTaskId } from '../ai/ai-synthetic-data-scope';
 import { PrismaService } from '../prisma/prisma.service';
 import { calculateProgress } from './student-dashboard.service';
@@ -10,7 +11,7 @@ import { ApplyStudyPlanAdjustmentRequestDto } from './study-plan-adjustment.dto'
 
 const contextLifetimeMs = 60 * 60 * 1000;
 type AdjustmentChange = { taskId: string; expectedMinutes?: number; dueDate?: string; priority?: 'LOW' | 'MEDIUM' | 'HIGH'; reason?: string };
-type StoredAdjustment = { planId: string; changes: AdjustmentChange[] };
+type StoredAdjustment = { planId: string; changes: AdjustmentChange[]; dacnPhase1Scope?: 'PHASE1-DACN-2027' };
 
 function forbidden() {
   return new ForbiddenException({ code: 'FORBIDDEN_RESOURCE', message: 'Không có quyền truy cập tài nguyên này.', details: null });
@@ -38,12 +39,13 @@ export class StudyPlanAdjustmentService {
     if (user.role !== 'STUDENT') throw forbidden();
     const now = new Date();
     const dacnScope = this.ai.isDacnDatabase();
+    const dacnPhase1 = this.ai.isDacnPhase1Enabled();
     const plans = await this.prisma.studyPlan.findMany({
       where: { studentId: user.id, status: { in: [StudyPlanStatus.ACTIVE, StudyPlanStatus.COMPLETED] } },
       include: { tasks: { orderBy: { dueDate: 'asc' } } },
       orderBy: { createdAt: 'desc' },
     });
-    const plan = plans.find((candidate) => !dacnScope
+    const plan = plans.find((candidate) => dacnPhase1 || !dacnScope
       || (isApprovedDacnStudyPlanId(candidate.id) && candidate.tasks.every((task) => isApprovedDacnStudyTaskId(task.id))));
     if (!plan) throw ineligible('NO_CURRENT_PLAN');
     if (now > plan.endDate) throw ineligible('PLAN_PAST_DEADLINE');
@@ -63,7 +65,14 @@ export class StudyPlanAdjustmentService {
     };
     const output = await this.ai.infer(user, 'STUDENT_STUDY_PLAN_ADJUSTMENT', input);
     const taskById = new Map(plan.tasks.map((task) => [task.id, task]));
-    const changes = (output.changes as AdjustmentChange[]).map((change) => {
+    const effectiveChanges = (output.changes as AdjustmentChange[]).filter((change) => {
+      if (!dacnPhase1) return true;
+      const task = taskById.get(change.taskId)!;
+      return (change.expectedMinutes !== undefined && change.expectedMinutes !== task.expectedMinutes)
+        || (change.dueDate !== undefined && Date.parse(change.dueDate) !== task.dueDate.getTime())
+        || (change.priority !== undefined && change.priority !== task.priority);
+    });
+    const changes = effectiveChanges.map((change) => {
       const task = taskById.get(change.taskId)!;
       return {
         taskId: task.id,
@@ -74,15 +83,17 @@ export class StudyPlanAdjustmentService {
         ...(change.reason ? { reason: change.reason } : {}),
       };
     });
-    const storedChanges = (output.changes as AdjustmentChange[]).map((change) => ({ ...change }));
-    const expiresAt = new Date(now.getTime() + contextLifetimeMs);
+    const storedChanges = effectiveChanges.map((change) => ({ ...change }));
+    const expiresAt = new Date(Math.min(now.getTime() + contextLifetimeMs,
+      dacnPhase1 ? this.ai.dacnPhase1ExpiresAt().getTime() : Infinity));
+    if (expiresAt <= new Date()) throw createAiRuntimeUnavailableError();
     const adjustmentRef = randomUUID();
     await this.prisma.temporaryContext.create({ data: {
       opaqueRef: adjustmentRef,
       contextType: ContextType.STUDY_PLAN_ADJUSTMENT,
       ownerUserId: user.id,
       resourceKey: plan.id,
-      payload: { planId: plan.id, changes: storedChanges },
+      payload: { planId: plan.id, changes: storedChanges, ...(dacnPhase1 ? { dacnPhase1Scope: 'PHASE1-DACN-2027' } : {}) },
       expiresAt,
       retentionUntil: expiresAt,
     } });
@@ -98,13 +109,14 @@ export class StudyPlanAdjustmentService {
       if (!context || context.ownerUserId !== user.id || context.contextType !== ContextType.STUDY_PLAN_ADJUSTMENT) throw invalidContext();
       await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "users" WHERE "id" = ${user.id}::uuid FOR UPDATE`;
       const payload = context.payload as unknown as StoredAdjustment;
+      if (payload.dacnPhase1Scope === 'PHASE1-DACN-2027' && !this.ai.isDacnPhase1Enabled()) throw invalidContext();
       if (context.status === ContextStatus.CONSUMED) {
         if (!context.replayResult) throw invalidContext();
         return { ...(context.replayResult as Prisma.JsonObject), replayed: true };
       }
       const now = new Date();
       if (context.expiresAt <= now) throw invalidContext();
-      if (this.ai.isDacnDatabase()
+      if (this.ai.isDacnDatabase() && payload.dacnPhase1Scope !== 'PHASE1-DACN-2027'
         && (!isApprovedDacnStudyPlanId(payload.planId)
           || !payload.changes.every((change) => isApprovedDacnStudyTaskId(change.taskId)))) throw invalidContext();
       const plan = await tx.studyPlan.findFirst({
@@ -112,7 +124,8 @@ export class StudyPlanAdjustmentService {
         include: { tasks: true },
       });
       if (!plan || plan.id !== context.resourceKey || now > plan.endDate) throw stalePlan();
-      if (this.ai.isDacnDatabase() && !plan.tasks.every((task) => isApprovedDacnStudyTaskId(task.id))) throw stalePlan();
+      if (this.ai.isDacnDatabase() && payload.dacnPhase1Scope !== 'PHASE1-DACN-2027'
+        && !plan.tasks.every((task) => isApprovedDacnStudyTaskId(task.id))) throw stalePlan();
       const taskById = new Map(plan.tasks.map((task) => [task.id, task]));
       const currentTasks = payload.changes.map((change) => {
         const task = taskById.get(change.taskId);

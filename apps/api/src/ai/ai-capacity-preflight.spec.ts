@@ -5,6 +5,7 @@ const dacnConfig = {
   nodeEnv: 'development',
   demoFlag: 'false',
   dacnDevFlag: 'true',
+  phase1Flag: 'false',
   databaseName: 'dacn',
   runtimeAvailable: true,
   now: new Date('2026-12-10T12:00:00.000Z'),
@@ -24,6 +25,24 @@ describe('AI capacity preflight', () => {
     const expired = { ...dacnConfig, now: new Date('2026-12-17T17:00:00.000Z') };
     expect(() => assertAiCapacityProfileAvailable('STUDENT_LEARNING_ANALYSIS', expired)).toThrow(HttpException);
     expect(isDacnDevelopmentEnabled(expired)).toBe(false);
+  });
+
+  it.each([
+    'STUDENT_LEARNING_ANALYSIS', 'STUDENT_STUDY_PLAN_GENERATION', 'STUDENT_STUDY_PLAN_ADJUSTMENT',
+  ] as const)('allows Phase 1 %s only until the approved cutoff', (task) => {
+    const phase1 = { ...dacnConfig, dacnDevFlag: 'false', phase1Flag: 'true', now: new Date('2027-01-31T16:59:59.999Z') };
+    expect(() => assertAiCapacityProfileAvailable(task, phase1)).not.toThrow();
+    expect(() => assertAiCapacityProfileAvailable(task, { ...phase1, now: new Date('2027-01-31T17:00:00.000Z') })).toThrow();
+  });
+
+  it.each([
+    { phase1Flag: 'false' }, { nodeEnv: 'production' }, { databaseName: 'other' },
+    { runtimeAvailable: false }, { task: 'TEACHER_CLASS_ANALYSIS' },
+  ])('keeps Phase 1 fail-closed outside its scope: %j', (overrides) => {
+    const { task = 'STUDENT_LEARNING_ANALYSIS', ...config } = overrides as { task?: string } & Partial<typeof dacnConfig>;
+    expect(() => assertAiCapacityProfileAvailable(task as never, {
+      ...dacnConfig, dacnDevFlag: 'false', phase1Flag: 'true', ...config,
+    })).toThrow();
   });
 
   it.each([
