@@ -5,14 +5,9 @@ import { useQuery } from '@tanstack/react-query';
 import type { components } from '@dacn/contracts';
 import { apiRequest } from '../../auth/api';
 import { StudentNavigation } from '../student-navigation';
+import { assessmentClassificationLabel } from '../student-labels';
 
 type Results = components['schemas']['StudentAssessmentResultsResponseDto'];
-
-const classificationLabel: Record<components['schemas']['AssessmentResultViewDto']['classification'], string> = {
-  GOOD: 'Tốt',
-  NEEDS_REINFORCEMENT: 'Cần củng cố',
-  PRIORITY: 'Cần ưu tiên',
-};
 
 function formatDate(value: string) {
   return new Date(value).toLocaleString('vi-VN');
@@ -57,7 +52,7 @@ export function StudentAssessmentResults() {
             <tbody>{query.data.items.map((result) => <tr key={result.topic.id} className="border-b border-ink/30">
               <th scope="row" className="py-3 pr-4 font-semibold">{result.topic.name}</th>
               <td className="py-3 pr-4">{result.score}</td>
-              <td className="py-3 pr-4"><span className="inline-block border border-ink px-2 py-1">{classificationLabel[result.classification]}</span></td>
+              <td className="py-3 pr-4"><span className="inline-block border border-ink px-2 py-1">{assessmentClassificationLabel[result.classification]}</span></td>
               <td className="whitespace-nowrap py-3">{formatDate(result.evaluatedAt)}</td>
             </tr>)}</tbody>
           </table>

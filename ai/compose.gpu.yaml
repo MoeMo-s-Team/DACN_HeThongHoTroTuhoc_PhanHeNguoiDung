@@ -1,5 +1,10 @@
 services:
   ollama:
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_FLASH_ATTENTION: "1"
+      OLLAMA_CONTEXT_LENGTH: "16384"
+      OLLAMA_KEEP_ALIVE: "-1"
     deploy:
       resources:
         reservations:
@@ -7,3 +12,8 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+  runtime:
+    environment:
+      AI_MODEL_MANIFEST: /app/model-manifest-t4.json
+    volumes:
+      - ../deployment/${AI_RUNTIME_MODEL_MANIFEST:-model-manifest-t4.json}:/app/model-manifest-t4.json:ro

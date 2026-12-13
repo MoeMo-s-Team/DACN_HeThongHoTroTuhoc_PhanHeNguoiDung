@@ -16,6 +16,14 @@ The runtime path is `Next.js → NestJS → FastAPI /v1/infer → Ollama`. CPU-l
 
 Readiness stays false unless Ollama reports the configured model name and full digest. Setup also rejects a pulled model whose reported digest prefix differs from the manifest. Do not edit the manifest to make an alternate model pass; another model/hardware combination needs separate evidence and approval.
 
+## T4 upgrade candidate
+
+The GPU Compose overlay selects `deployment/model-manifest-t4.json`: `qwen2.5:14b-instruct-q4_K_M` (Q4_K_M, Apache-2.0), `num_ctx=16384`, `num_predict=4096`, `temperature=0.2`, `top_p=0.9`, and one Ollama request at a time. Flash Attention is enabled. GPU setup preloads the model and keeps it resident to avoid a cold request exceeding the fixed 60-second attempt deadline. The 1.5B default manifest and Ollama model volume remain available for rollback. This candidate has no certified capacity profile; do not present it as production ready.
+
+On the GPU host, run `AI_RUNTIME_GPU=1 bash ./ai/scripts/setup.sh`, then `bash ./ai/scripts/smoke.sh`. Check `docker compose --env-file .env -f ai/compose.yaml -f ai/compose.gpu.yaml exec ollama ollama ps` for `100% GPU` and run `nvidia-smi` during inference. Follow [the T4 Student AI runbook](../docs/implementation/ai-runtime/Student_AI_MVP_Demo_Runbook.md) for live Student task checks and rollback. Do not infer VRAM, latency, or output quality from the manifest alone.
+
+On the tested T4 VM (2026-12-13), 18/18 warm FastAPI requests across the three Student tasks passed the output schema; one captured output per task passed NestJS semantic validation. Peak observed VRAM was 11,499 MiB, with 49/49 layers on GPU. Two first requests after a cold load/restart timed out at 60 seconds, including one after CLI preload. Keep the 60-second baseline limit and treat the candidate as unsuitable for unattended first-request use until this is resolved; see the runbook and timeout proposal.
+
 ## Install and run
 
 For Windows 11, use [the WSL2 + Docker Desktop setup guide](../docs/implementation/ai-runtime/AI_LOCAL_WINDOWS_SETUP.md) and its [installability checklist](../docs/implementation/ai-runtime/AI_LOCAL_WINDOWS_INSTALLABILITY_CHECKLIST.md). Run the Bash scripts below in Ubuntu/WSL2, not PowerShell.

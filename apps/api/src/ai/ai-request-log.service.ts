@@ -65,9 +65,27 @@ export class AiRequestLogService {
       const response = await dispatch();
       output = this.validateSuccessEnvelope(response, feature, requestId);
       const validation = this.outputValidator.validate(feature, input, output);
-      if (!validation.valid) throw new AiAttemptException(validation.code);
+      if (!validation.valid) {
+        const issue = validation.issues[0] ?? { path: '', keyword: 'unknown' };
+        throw new AiAttemptException(validation.code, undefined, {
+          errorCategory: validation.category,
+          validatorRule: issue.keyword,
+          validatorPath: issue.path,
+        });
+      }
     } catch (error: unknown) {
       failure = normalizeAiAttemptError(error);
+      if (failure.diagnostic) {
+        this.logger.warn(JSON.stringify({
+          code: 'AI_INFERENCE_DIAGNOSTIC',
+          requestId,
+          taskKey: feature,
+          errorCode: failure.publicCode,
+          errorCategory: failure.diagnostic.errorCategory,
+          validatorRule: failure.diagnostic.validatorRule.slice(0, 96),
+          validatorPath: failure.diagnostic.validatorPath.slice(0, 192),
+        }));
+      }
     }
 
     const terminalStatus = failure ? 'FAILED' : 'SUCCESS';
@@ -90,19 +108,21 @@ export class AiRequestLogService {
   }
 
   private validateSuccessEnvelope(response: unknown, feature: AiTaskKey, requestId: string): Record<string, unknown> {
-    if (!isJsonObject(response)
-      || !hasExactKeys(response, ['contractVersion', 'requestId', 'task', 'output', 'runtime'])
-      || response.contractVersion !== '1.0'
-      || typeof response.requestId !== 'string'
-      || response.requestId !== requestId
-      || response.task !== feature
-      || !isJsonObject(response.output)
-      || !isJsonObject(response.runtime)
-      || !hasExactKeys(response.runtime, ['modelId', 'promptVersion'])
-      || typeof response.runtime.modelId !== 'string' || response.runtime.modelId.length < 1
-      || typeof response.runtime.promptVersion !== 'string' || response.runtime.promptVersion.length < 1) {
-      throw new AiAttemptException('AI_INVALID_STRUCTURE');
-    }
+    const invalid = (validatorPath: string, validatorRule: string) => new AiAttemptException(
+      'AI_INVALID_STRUCTURE', undefined, { errorCategory: 'success_envelope', validatorRule, validatorPath },
+    );
+    if (!isJsonObject(response)) throw invalid('', 'type');
+    if (!hasExactKeys(response, ['contractVersion', 'requestId', 'task', 'output', 'runtime'])) throw invalid('', 'exact_keys');
+    if (response.contractVersion !== '1.0') throw invalid('/contractVersion', 'const');
+    if (response.requestId !== requestId) throw invalid('/requestId', 'const');
+    if (response.task !== feature) throw invalid('/task', 'const');
+    if (!isJsonObject(response.output)) throw invalid('/output', 'type');
+    if (!isJsonObject(response.runtime)) throw invalid('/runtime', 'type');
+    if (!hasExactKeys(response.runtime, ['modelId', 'promptVersion'])) throw invalid('/runtime', 'exact_keys');
+    if (typeof response.runtime.modelId !== 'string') throw invalid('/runtime/modelId', 'type');
+    if (response.runtime.modelId.length < 1) throw invalid('/runtime/modelId', 'minLength');
+    if (typeof response.runtime.promptVersion !== 'string') throw invalid('/runtime/promptVersion', 'type');
+    if (response.runtime.promptVersion.length < 1) throw invalid('/runtime/promptVersion', 'minLength');
     return response.output;
   }
 

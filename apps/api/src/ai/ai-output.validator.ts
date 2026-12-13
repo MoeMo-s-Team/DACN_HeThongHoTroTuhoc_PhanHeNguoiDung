@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
@@ -22,24 +22,25 @@ const RELEASED_SCHEMA_FILES = [
   'teacher-class-analysis.output.schema.json',
 ].sort();
 
-function defaultSchemaDirectory(): string {
-  const distDir = join(__dirname, 'schemas', 'release1');
-  if (existsSync(distDir)) return distDir;
-  const srcDir = join(__dirname, '..', '..', '..', 'src', 'ai', 'schemas', 'release1');
-  if (existsSync(srcDir)) return srcDir;
-  return distDir;
-}
-
 type ValidationIssue = { path: string; keyword: string };
 export type AiOutputValidation =
   | { valid: true }
-  | { valid: false; code: 'AI_INCOMPLETE_DATA' | 'AI_INVALID_STRUCTURE'; issues: ValidationIssue[]; reason?: string };
+  | { valid: false; code: 'AI_INCOMPLETE_DATA' | 'AI_INVALID_STRUCTURE'; category: 'input_schema' | 'output_schema' | 'semantic'; issues: ValidationIssue[]; reason?: string };
+
+function validationIssues(errors: NonNullable<ReturnType<Ajv2020['compile']>['errors']>): ValidationIssue[] {
+  return errors.map(({ instancePath, keyword, params }) => ({
+    path: keyword === 'required' && typeof params.missingProperty === 'string'
+      ? `${instancePath}/${params.missingProperty.replace(/~/g, '~0').replace(/\//g, '~1')}`
+      : instancePath,
+    keyword,
+  }));
+}
 
 export class AiOutputValidator {
   private readonly validators = new Map<string, ReturnType<Ajv2020['compile']>>();
   private readonly ajv: Ajv2020;
 
-  constructor(schemaDirectory = defaultSchemaDirectory()) {
+  constructor(schemaDirectory = join(__dirname, 'schemas', 'release1')) {
     this.ajv = new Ajv2020({
       strict: true,
       allErrors: true,
@@ -81,7 +82,8 @@ export class AiOutputValidator {
       return {
         valid: false,
         code: 'AI_INVALID_STRUCTURE',
-        issues: (validateInput.errors ?? []).map(({ instancePath, keyword }) => ({ path: instancePath, keyword })),
+        category: 'input_schema',
+        issues: validationIssues(validateInput.errors ?? []),
       };
     }
 
@@ -94,12 +96,20 @@ export class AiOutputValidator {
       return {
         valid: false,
         code: incomplete ? 'AI_INCOMPLETE_DATA' : 'AI_INVALID_STRUCTURE',
-        issues: errors.map(({ instancePath, keyword }) => ({ path: instancePath, keyword })),
+        category: 'output_schema',
+        issues: validationIssues(errors),
       };
     }
 
     const failure = definition.validateSemantics(input as Record<string, unknown>, output as Record<string, unknown>);
-    if (failure) return { valid: false, code: failure.code, issues: [], reason: failure.reason };
+    if (failure) return {
+      valid: false,
+      code: failure.code,
+      category: 'semantic',
+      issues: [{ path: failure.path, keyword: failure.rule }],
+      reason: failure.reason,
+    };
     return { valid: true };
   }
+
 }

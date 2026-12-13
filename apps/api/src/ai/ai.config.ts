@@ -4,6 +4,16 @@ export type AiConfig =
   | { available: true; baseUrl: string; token: string; timeoutMs: number }
   | { available: false; reason: 'missing_configuration' | 'invalid_configuration'; timeoutMs: number };
 
+export function getDatabaseName(databaseUrl: unknown): string | null {
+  if (typeof databaseUrl !== 'string') return null;
+  try {
+    const name = decodeURIComponent(new URL(databaseUrl).pathname.replace(/^\/+/, ''));
+    return name || null;
+  } catch {
+    return null;
+  }
+}
+
 export function loadAiConfig(config: Record<string, unknown>): AiConfig {
   const baseUrl = config.AI_RUNTIME_BASE_URL;
   const token = config.AI_RUNTIME_TOKEN;

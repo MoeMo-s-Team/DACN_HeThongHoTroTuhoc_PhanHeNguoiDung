@@ -5,7 +5,7 @@
     "deleteOutDir": true,
     "assets": [
       {
-        "include": "ai/schemas/**/*",
+        "include": "ai/schemas/**/*.json",
         "outDir": "dist/src"
       }
     ],

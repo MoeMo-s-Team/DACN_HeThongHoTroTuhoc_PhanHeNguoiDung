@@ -446,6 +446,16 @@
       "post": {
         "operationId": "StudyContextController_validate",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateStudyContextRequestDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -693,6 +703,344 @@
         ]
       }
     },
+    "/api/v1/student/study-plans/generate": {
+      "post": {
+        "operationId": "StudyPlanGenerationController_generate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateStudyPlanRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerateStudyPlanResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student"
+        ]
+      }
+    },
+    "/api/v1/student/study-plans/current": {
+      "get": {
+        "operationId": "StudyPlanApplyController_getCurrent",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentStudyPlanResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing access token."
+          },
+          "403": {
+            "description": "Student role or ownership check failed."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student"
+        ]
+      }
+    },
+    "/api/v1/student/study-plans/apply": {
+      "post": {
+        "operationId": "StudyPlanApplyController_apply",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyStudyPlanRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Idempotent replay of an earlier successful apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyStudyPlanResponseDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyStudyPlanResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing access token."
+          },
+          "403": {
+            "description": "Student role or ownership check failed."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student"
+        ]
+      }
+    },
+    "/api/v1/student/ai/learning-analysis": {
+      "post": {
+        "operationId": "StudentLearningAnalysisController_analyze",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentLearningAnalysisRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentLearningAnalysisResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student"
+        ]
+      }
+    },
+    "/api/v1/student/study-plan-adjustments/generate": {
+      "post": {
+        "operationId": "StudyPlanAdjustmentController_generate",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerateStudyPlanAdjustmentResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student"
+        ]
+      }
+    },
+    "/api/v1/student/study-plan-adjustments/apply": {
+      "post": {
+        "operationId": "StudyPlanAdjustmentController_apply",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyStudyPlanAdjustmentRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyStudyPlanAdjustmentResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student"
+        ]
+      }
+    },
     "/api/v1/teacher/classes": {
       "get": {
         "operationId": "TeacherController_getClasses",
@@ -904,7 +1252,7 @@
         "operationId": "TeacherController_getStudentDetail",
         "parameters": [
           {
-            "name": "studentId",
+            "name": "classId",
             "required": true,
             "in": "path",
             "schema": {
@@ -912,7 +1260,7 @@
             }
           },
           {
-            "name": "classId",
+            "name": "studentId",
             "required": true,
             "in": "path",
             "schema": {
@@ -987,6 +1335,14 @@
         "operationId": "TeacherController_listReports",
         "parameters": [
           {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -1005,14 +1361,6 @@
               "default": 20,
               "minimum": 1,
               "maximum": 100
-            }
-          },
-          {
-            "name": "classId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
             }
           }
         ],
@@ -1083,7 +1431,7 @@
         "operationId": "TeacherController_getReport",
         "parameters": [
           {
-            "name": "reportId",
+            "name": "classId",
             "required": true,
             "in": "path",
             "schema": {
@@ -1091,7 +1439,7 @@
             }
           },
           {
-            "name": "classId",
+            "name": "reportId",
             "required": true,
             "in": "path",
             "schema": {
@@ -1222,14 +1570,6 @@
         "operationId": "AdminController_listUsers",
         "parameters": [
           {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -1248,6 +1588,14 @@
               "default": 20,
               "minimum": 1,
               "maximum": 100
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1423,49 +1771,6 @@
         "operationId": "AdminController_listFeedback",
         "parameters": [
           {
-            "name": "tag",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "enum": [
-                "AI_PERFORMANCE",
-                "STUDY_PLAN",
-                "UI_UX",
-                "LEARNING_ANALYTICS",
-                "OTHER"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "name": "rating",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 5
-            }
-          },
-          {
-            "name": "toDate",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "fromDate",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -1484,6 +1789,49 @@
               "default": 20,
               "minimum": 1,
               "maximum": 100
+            }
+          },
+          {
+            "name": "fromDate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "toDate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "rating",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            }
+          },
+          {
+            "name": "tag",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "AI_PERFORMANCE",
+                "STUDY_PLAN",
+                "UI_UX",
+                "LEARNING_ANALYTICS",
+                "OTHER"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -2191,6 +2539,31 @@
           "items"
         ]
       },
+      "ValidateStudyContextRequestDto": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "type": "string",
+            "example": "Cải thiện kiến thức cấu trúc dữ liệu"
+          },
+          "availableHoursPerWeek": {
+            "type": "number",
+            "example": 7.5,
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "targetDeadline": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-30T16:59:59.000Z"
+          }
+        },
+        "required": [
+          "goal",
+          "availableHoursPerWeek",
+          "targetDeadline"
+        ]
+      },
       "ValidateStudyContextResponseDto": {
         "type": "object",
         "properties": {
@@ -2302,6 +2675,499 @@
         "required": [
           "task",
           "planStatus",
+          "progress"
+        ]
+      },
+      "GenerateStudyPlanRequestDto": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "type": "string",
+            "example": "Cải thiện kiến thức cấu trúc dữ liệu"
+          },
+          "availableHoursPerWeek": {
+            "type": "number",
+            "example": 7.5,
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "targetDeadline": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "goal",
+          "availableHoursPerWeek",
+          "targetDeadline"
+        ]
+      },
+      "StudyPlanPreviewTaskDto": {
+        "type": "object",
+        "properties": {
+          "previewTaskId": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "object"
+          },
+          "title": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "expectedMinutes": {
+            "type": "number"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "previewTaskId",
+          "topic",
+          "title",
+          "goal",
+          "expectedMinutes",
+          "dueDate",
+          "priority",
+          "reason"
+        ]
+      },
+      "StudyPlanPreviewDto": {
+        "type": "object",
+        "properties": {
+          "planTitle": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "availableMinutesPerWeek": {
+            "type": "number"
+          },
+          "targetDeadline": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudyPlanPreviewTaskDto"
+            }
+          }
+        },
+        "required": [
+          "planTitle",
+          "goal",
+          "availableMinutesPerWeek",
+          "targetDeadline",
+          "tasks"
+        ]
+      },
+      "GenerateStudyPlanResponseDto": {
+        "type": "object",
+        "properties": {
+          "planPreviewRef": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "textEditsAllowed": {
+            "type": "boolean",
+            "description": "Whether Student may edit free-text fields in this preview."
+          },
+          "preview": {
+            "$ref": "#/components/schemas/StudyPlanPreviewDto"
+          }
+        },
+        "required": [
+          "planPreviewRef",
+          "expiresAt",
+          "textEditsAllowed",
+          "preview"
+        ]
+      },
+      "CurrentStudyPlanDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "availableMinutesPerWeek": {
+            "type": "number"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "COMPLETED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "goal",
+          "availableMinutesPerWeek",
+          "startDate",
+          "endDate",
+          "status"
+        ]
+      },
+      "AppliedStudyTaskDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "object"
+          },
+          "title": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "expectedMinutes": {
+            "type": "number"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "TODO",
+              "COMPLETED"
+            ]
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "topic",
+          "title",
+          "goal",
+          "expectedMinutes",
+          "dueDate",
+          "priority",
+          "status",
+          "completedAt"
+        ]
+      },
+      "CurrentStudyPlanResponseDto": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrentStudyPlanDto"
+              }
+            ]
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppliedStudyTaskDto"
+            }
+          }
+        },
+        "required": [
+          "plan",
+          "tasks"
+        ]
+      },
+      "StudyPlanTaskEditDto": {
+        "type": "object",
+        "properties": {
+          "previewTaskId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "expectedMinutes": {
+            "type": "number",
+            "minimum": 1
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH"
+            ]
+          }
+        },
+        "required": [
+          "previewTaskId"
+        ]
+      },
+      "ApplyStudyPlanRequestDto": {
+        "type": "object",
+        "properties": {
+          "planPreviewRef": {
+            "type": "string"
+          },
+          "planTitle": {
+            "type": "string"
+          },
+          "taskEdits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudyPlanTaskEditDto"
+            }
+          }
+        },
+        "required": [
+          "planPreviewRef"
+        ]
+      },
+      "AppliedStudyPlanDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "availableMinutesPerWeek": {
+            "type": "number"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "COMPLETED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "goal",
+          "availableMinutesPerWeek",
+          "startDate",
+          "endDate",
+          "status",
+          "createdAt"
+        ]
+      },
+      "ApplyStudyPlanResponseDto": {
+        "type": "object",
+        "properties": {
+          "replayed": {
+            "type": "boolean"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/AppliedStudyPlanDto"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppliedStudyTaskDto"
+            }
+          }
+        },
+        "required": [
+          "replayed",
+          "plan",
+          "tasks"
+        ]
+      },
+      "StudentLearningAnalysisRequestDto": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "type": "string",
+            "example": "Cải thiện kiến thức cấu trúc dữ liệu"
+          }
+        }
+      },
+      "StudentPriorityTopicDto": {
+        "type": "object",
+        "properties": {
+          "topicId": {
+            "type": "string"
+          },
+          "topicName": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "topicId",
+          "topicName",
+          "reason"
+        ]
+      },
+      "StudentLearningAnalysisResponseDto": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "suggestions": {
+            "minItems": 1,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "strengths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "areasToImprove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "priorityTopics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentPriorityTopicDto"
+            }
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "summary",
+          "suggestions",
+          "strengths",
+          "areasToImprove",
+          "priorityTopics",
+          "reasons"
+        ]
+      },
+      "GenerateStudyPlanAdjustmentResponseDto": {
+        "type": "object",
+        "properties": {
+          "adjustmentRef": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "preview": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "adjustmentRef",
+          "expiresAt",
+          "preview"
+        ]
+      },
+      "ApplyStudyPlanAdjustmentRequestDto": {
+        "type": "object",
+        "properties": {
+          "adjustmentRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "adjustmentRef"
+        ]
+      },
+      "ApplyStudyPlanAdjustmentResponseDto": {
+        "type": "object",
+        "properties": {
+          "replayed": {
+            "type": "boolean"
+          },
+          "updatedTasks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "progress": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "replayed",
+          "updatedTasks",
           "progress"
         ]
       },

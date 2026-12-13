@@ -1,15 +1,26 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import type { components } from '@dacn/contracts';
-import { apiRequest } from '../../auth/api';
+import { ApiError, apiRequest } from '../../auth/api';
 import { setStudyContextDraft } from './study-context-draft';
 
 type FormValues = { goal: string; availableHoursPerWeek: string; targetDeadline: string };
+type CurrentPlan = { plan: { title: string; goal: string; availableMinutesPerWeek: number; endDate: string } | null };
+
+const approvedDacnSyntheticDeadline = new Date('2026-12-31T23:59:59.000Z');
+
+function localDateOf(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
 
 function deadlineAtLocalDayEnd(date: string) {
+  if (date === localDateOf(approvedDacnSyntheticDeadline)) return approvedDacnSyntheticDeadline.toISOString();
+
   const [year, month, day] = date.split('-').map(Number);
   return new Date(year, month - 1, day, 23, 59, 59, 999).toISOString();
 }
@@ -17,7 +28,11 @@ function deadlineAtLocalDayEnd(date: string) {
 export function StudyContextForm() {
   const router = useRouter();
   const [serverError, setServerError] = useState('');
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormValues>({
+  const current = useQuery({
+    queryKey: ['student', 'study-plan-current'],
+    queryFn: () => apiRequest<CurrentPlan>('/student/study-plans/current'),
+  });
+  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<FormValues>({
     defaultValues: { goal: '', availableHoursPerWeek: '8', targetDeadline: '' },
   });
 
@@ -37,7 +52,12 @@ export function StudyContextForm() {
       );
       setStudyContextDraft(draft);
       router.push('/sinh-vien/ke-hoach-hoc-tap');
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'VALIDATION_ERROR' && Array.isArray(error.details)
+        && error.details.some((detail) => detail === 'availableHoursPerWeek must normalize to between 1 and 2147483647 whole minutes')) {
+        setError('availableHoursPerWeek', { type: 'server', message: 'Số phút sau khi làm tròn phải từ 1 đến 2.147.483.647.' });
+        return;
+      }
       setServerError('Không thể xác nhận dữ liệu lúc này. Vui lòng thử lại.');
     }
   });
@@ -45,7 +65,20 @@ export function StudyContextForm() {
   const today = new Date();
   const minDeadline = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
-  return <form className="mt-6 max-w-2xl space-y-5" onSubmit={submit} noValidate>
+  return <>
+    {current.isPending && <p role="status" className="mt-6 border border-ink bg-white p-4">Đang tải mục tiêu hiện tại…</p>}
+    {current.isError && <p role="alert" className="mt-6 border border-ink bg-white p-4">Không thể tải mục tiêu hiện tại. Bạn vẫn có thể tạo mục tiêu mới.</p>}
+    {current.data?.plan && <section aria-label="Mục tiêu hiện tại" className="mt-6 max-w-2xl border border-ink bg-white p-5">
+      <h2 className="text-xl font-bold">Mục tiêu hiện tại</h2>
+      <p className="mt-3 font-semibold">{current.data.plan.title}</p>
+      <p className="mt-2">{current.data.plan.goal}</p>
+      <p className="mt-2 text-sm">{(current.data.plan.availableMinutesPerWeek / 60).toLocaleString('vi-VN')} giờ / tuần · Hạn {new Date(current.data.plan.endDate).toLocaleDateString('vi-VN')}</p>
+      <Link href="/sinh-vien/ke-hoach-hoc-tap" className="mt-4 inline-flex min-h-11 items-center border border-ink bg-accent px-4 py-2 font-semibold hover:bg-teal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2">
+        Đi tới kế hoạch học tập
+      </Link>
+    </section>}
+    <form className="mt-6 max-w-2xl space-y-5" onSubmit={submit} noValidate>
+    <h2 className="text-xl font-bold">Tạo mục tiêu mới</h2>
     <div>
       <label className="mb-2 block text-sm font-semibold" htmlFor="goal">Mục tiêu học tập *</label>
       <textarea id="goal" rows={4} aria-invalid={!!errors.goal} aria-describedby={errors.goal ? 'goal-error' : undefined}
@@ -59,7 +92,10 @@ export function StudyContextForm() {
         <input id="availableHoursPerWeek" type="number" inputMode="decimal" step="any" min="0" aria-invalid={!!errors.availableHoursPerWeek}
           aria-describedby={errors.availableHoursPerWeek ? 'hours-error' : undefined}
           className="w-full border border-ink bg-white px-3 py-3 focus-visible:outline-2 focus-visible:outline-teal"
-          {...register('availableHoursPerWeek', { validate: (value) => Number.isFinite(Number(value)) && Number(value) > 0 || 'Số giờ học mỗi tuần phải lớn hơn 0.' })} />
+          {...register('availableHoursPerWeek', { validate: (value) => {
+            const hours = Number(value);
+            return (Number.isFinite(hours) && hours > 0) || 'Số giờ học mỗi tuần phải lớn hơn 0.';
+          } })} />
         <span>giờ</span>
       </div>
       {errors.availableHoursPerWeek && <p id="hours-error" className="mt-1 text-sm text-red-800">{errors.availableHoursPerWeek.message}</p>}
@@ -80,5 +116,6 @@ export function StudyContextForm() {
       className="min-h-11 border border-ink bg-accent px-5 py-3 font-semibold shadow-[2px_2px_0_#000] hover:bg-teal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
       {isSubmitting ? 'Đang xác nhận…' : 'Xác nhận & tiếp tục'}
     </button>
-  </form>;
+    </form>
+  </>;
 }

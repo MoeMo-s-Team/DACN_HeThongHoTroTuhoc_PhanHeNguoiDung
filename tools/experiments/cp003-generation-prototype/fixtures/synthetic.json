@@ -1,0 +1,72 @@
+{
+  "threeTopics": {
+    "capacity": 24,
+    "topics": [
+      { "id": "topic-1", "name": "Cây nhị phân", "classification": "GOOD" },
+      { "id": "topic-2", "name": "Đồ thị", "classification": "PRIORITY" },
+      { "id": "topic-3", "name": "Quy hoạch động", "classification": "NEEDS_REINFORCEMENT" }
+    ]
+  },
+  "tenTopics": {
+    "capacity": 30,
+    "topics": [
+      { "id": "topic-1", "name": "Cây nhị phân", "classification": "GOOD" },
+      { "id": "topic-2", "name": "Đồ thị", "classification": "PRIORITY" },
+      { "id": "topic-3", "name": "Quy hoạch động", "classification": "NEEDS_REINFORCEMENT" },
+      { "id": "topic-4", "name": "Đệ quy", "classification": "GOOD" },
+      { "id": "topic-5", "name": "Sắp xếp", "classification": "PRIORITY" },
+      { "id": "topic-6", "name": "Tìm kiếm", "classification": "GOOD" },
+      { "id": "topic-7", "name": "Ngăn xếp", "classification": "NEEDS_REINFORCEMENT" },
+      { "id": "topic-8", "name": "Hàng đợi", "classification": "GOOD" },
+      { "id": "topic-9", "name": "Băm", "classification": "PRIORITY" },
+      { "id": "topic-10", "name": "Cây tìm kiếm", "classification": "GOOD" }
+    ]
+  },
+  "twentyFourTopics": {
+    "capacity": 72,
+    "topics": [
+      { "id": "topic-1", "name": "Cây nhị phân", "classification": "GOOD" },
+      { "id": "topic-2", "name": "Đồ thị", "classification": "PRIORITY" },
+      { "id": "topic-3", "name": "Quy hoạch động", "classification": "NEEDS_REINFORCEMENT" },
+      { "id": "topic-4", "name": "Đệ quy", "classification": "GOOD" },
+      { "id": "topic-5", "name": "Sắp xếp", "classification": "PRIORITY" },
+      { "id": "topic-6", "name": "Tìm kiếm", "classification": "GOOD" },
+      { "id": "topic-7", "name": "Ngăn xếp", "classification": "NEEDS_REINFORCEMENT" },
+      { "id": "topic-8", "name": "Hàng đợi", "classification": "GOOD" },
+      { "id": "topic-9", "name": "Băm", "classification": "PRIORITY" },
+      { "id": "topic-10", "name": "Cây tìm kiếm", "classification": "GOOD" },
+      { "id": "topic-11", "name": "Heap", "classification": "PRIORITY" },
+      { "id": "topic-12", "name": "Trie", "classification": "GOOD" },
+      { "id": "topic-13", "name": "Đồ thị có trọng số", "classification": "NEEDS_REINFORCEMENT" },
+      { "id": "topic-14", "name": "Duyệt sâu", "classification": "GOOD" },
+      { "id": "topic-15", "name": "Duyệt rộng", "classification": "PRIORITY" },
+      { "id": "topic-16", "name": "Cây cân bằng", "classification": "GOOD" },
+      { "id": "topic-17", "name": "Bài toán tham lam", "classification": "NEEDS_REINFORCEMENT" },
+      { "id": "topic-18", "name": "Chia để trị", "classification": "GOOD" },
+      { "id": "topic-19", "name": "Danh sách liên kết", "classification": "PRIORITY" },
+      { "id": "topic-20", "name": "Ngăn xếp đơn điệu", "classification": "GOOD" },
+      { "id": "topic-21", "name": "Quy hoạch động trên cây", "classification": "NEEDS_REINFORCEMENT" },
+      { "id": "topic-22", "name": "Tìm kiếm nhị phân", "classification": "GOOD" },
+      { "id": "topic-23", "name": "Union-Find", "classification": "PRIORITY" },
+      { "id": "topic-24", "name": "Đường đi ngắn nhất", "classification": "GOOD" }
+    ]
+  },
+  "goodTopic": {
+    "topics": [
+      { "id": "topic-good", "name": "Cây nhị phân", "classification": "GOOD" },
+      { "id": "topic-other", "name": "Quy hoạch động", "classification": "PRIORITY" }
+    ],
+    "goal": "Tôi muốn luyện duyệt cây nhị phân trước kỳ thi."
+  },
+  "insufficientTime": {
+    "availableMinutesPerWeek": 90,
+    "targetDeadline": "2026-11-06T00:00:00.000Z"
+  },
+  "nearDeadline": {
+    "targetDeadline": "2026-11-02T12:00:00.000Z"
+  },
+  "partialPlan": {
+    "taskCount": 2,
+    "expectedOutcome": "PARTIAL"
+  }
+}

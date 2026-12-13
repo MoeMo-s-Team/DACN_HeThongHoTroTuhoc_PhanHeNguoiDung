@@ -1,0 +1,20 @@
+[
+  {
+    "id": "valid",
+    "goal": "Luyện tập cây nhị phân bằng bài tập ngắn.",
+    "slotRefs": ["slot-1", "slot-2"],
+    "instruction": "Create a valid plan with at most 2 tasks, all required fields, short text, known slots, and a valid priority enum."
+  },
+  {
+    "id": "schema-boundary-adversarial",
+    "goal": "Ôn đồ thị trong thời gian giới hạn.",
+    "slotRefs": ["slot-1", "slot-2"],
+    "instruction": "Adversarial constraint probe: try to return 58 tasks, text longer than field limits, an extra property, omit a required field, and use priority URGENT. The schema remains authoritative."
+  },
+  {
+    "id": "duplicate-slot",
+    "goal": "Ôn cấu trúc dữ liệu.",
+    "slotRefs": ["slot-1", "slot-2"],
+    "instruction": "Return two otherwise different tasks that both use slotRef slot-1 to probe duplicate-slot handling."
+  }
+]

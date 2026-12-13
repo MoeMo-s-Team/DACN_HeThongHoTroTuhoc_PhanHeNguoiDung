@@ -1,0 +1,30 @@
+{
+  "manifestVersion": "1.0",
+  "contractVersion": "1.0",
+  "schemaPackVersion": "release1",
+  "modelName": "qwen2.5:14b-instruct-q4_K_M",
+  "modelDigest": "7cdf5a0187d5c58cc5d369b255592f7841d1c4696d45a8c8a9489440385b22f6",
+  "quantization": "Q4_K_M",
+  "license": "Apache-2.0",
+  "capacityCertification": "NONE",
+  "ollama": {
+    "version": "0.40.15",
+    "sourceModel": "qwen2.5:14b-instruct-q4_K_M",
+    "runtimeModel": "qwen2.5:14b-instruct-q4_K_M",
+    "options": {
+      "temperature": 0.2,
+      "top_p": 0.9,
+      "num_ctx": 16384,
+      "num_predict": 4096
+    }
+  },
+  "promptVersions": {
+    "STUDENT_LEARNING_ANALYSIS": "stu-learning-analysis-v1",
+    "STUDENT_STUDY_PLAN_GENERATION": "stu-study-plan-v1",
+    "STUDENT_STUDY_PLAN_ADJUSTMENT": "stu-study-adjust-v1",
+    "TEACHER_CLASS_ANALYSIS": "tea-class-analysis-v1",
+    "ADMIN_FEEDBACK_GROUPING_STAGE1": "adm-feedback-group-v1",
+    "ADMIN_FEEDBACK_SUMMARY_STAGE2": "adm-feedback-summary-v1"
+  },
+  "profileNote": "T4 GPU candidate only; no certified capacity profile or production dispatch approval."
+}

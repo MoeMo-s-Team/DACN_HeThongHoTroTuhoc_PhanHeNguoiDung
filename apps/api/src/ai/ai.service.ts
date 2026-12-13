@@ -1,0 +1,65 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { AuthUser } from '../auth/auth.service';
+import { assertAiCapacityProfileAvailable, createAiRuntimeUnavailableError, DACN_DEVELOPMENT_AI_EXPIRES_AT, DACN_PHASE1_AI_EXPIRES_AT, isDacnDevelopmentEnabled, isDacnPhase1Enabled } from './ai-capacity-preflight';
+import { AiRequestLogService } from './ai-request-log.service';
+import { AiTaskKey } from './ai-task.registry';
+import { AiGateway } from './ai.gateway';
+import { AiSyntheticDataScopeService } from './ai-synthetic-data-scope';
+
+export const AI_CAPACITY_CONFIG = 'AI_CAPACITY_CONFIG';
+
+type AiCapacityConfig = {
+  nodeEnv: unknown;
+  demoFlag: unknown;
+  dacnDevFlag: unknown;
+  phase1Flag?: unknown;
+  databaseName: string | null;
+  runtimeAvailable: boolean;
+};
+
+@Injectable()
+export class AiService {
+  constructor(
+    private readonly gateway: AiGateway,
+    private readonly requestLog: AiRequestLogService,
+    @Inject(AI_CAPACITY_CONFIG) private readonly capacityConfig: AiCapacityConfig,
+    private readonly syntheticDataScope: AiSyntheticDataScopeService,
+  ) {}
+
+  async infer(user: AuthUser, feature: AiTaskKey, input: unknown): Promise<Record<string, unknown>> {
+    const preflightConfig = { ...this.capacityConfig };
+    assertAiCapacityProfileAvailable(feature, preflightConfig);
+    if (isDacnPhase1Enabled(preflightConfig) && (user.role !== 'STUDENT' || user.status !== 'ACTIVE')) throw createAiRuntimeUnavailableError();
+    if (this.capacityConfig.databaseName === 'dacn' && !isDacnPhase1Enabled(preflightConfig)
+      && !await this.syntheticDataScope.isAllowed(user, feature, input)) throw createAiRuntimeUnavailableError();
+    const requestId = randomUUID();
+    return this.requestLog.runAttempt({
+      userId: user.id,
+      feature,
+      requestId,
+      input,
+      dispatch: () => this.gateway.infer(feature, requestId, input),
+    });
+  }
+
+  isDacnDevelopmentScopeEnabled(): boolean {
+    return isDacnDevelopmentEnabled(this.capacityConfig);
+  }
+
+  isDacnPhase1Enabled(): boolean {
+    return isDacnPhase1Enabled(this.capacityConfig);
+  }
+
+  dacnPhase1ExpiresAt(): Date {
+    return new Date(DACN_PHASE1_AI_EXPIRES_AT);
+  }
+
+  isDacnDatabase(): boolean {
+    return this.capacityConfig.databaseName === 'dacn';
+  }
+
+  dacnDevelopmentScopeExpiresAt(): Date {
+    return new Date(DACN_DEVELOPMENT_AI_EXPIRES_AT);
+  }
+}
