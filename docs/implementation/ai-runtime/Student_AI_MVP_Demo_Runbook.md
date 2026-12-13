@@ -1,6 +1,6 @@
 # Student AI MVP Demo Runbook (Linux + NVIDIA T4)
 
-This is an operator guide for the existing Student AI screens. It does not certify capacity, change the model or prompt, or authorize production deployment.
+This is an operator guide for the existing Student AI screens. The T4 candidate below changes the local model only; it does not certify capacity or authorize production deployment.
 
 ## Release gate before a live demo
 
@@ -15,7 +15,7 @@ Keep the demo on a private development setup and synthetic data. Stop if any har
 - `ai/Dockerfile` copies the complete `ai/app` tree into the FastAPI image. This includes the task prompt registry, Release 1 schemas, and the MVP Learning Analysis schema under `ai/app/schemas/demo/`.
 - `apps/api` owns the DTOs, final output validation, Student-to-runtime mapping, and persistence. `apps/api/scripts/copy-ai-schemas.mjs` copies the API schema pack into the NestJS build output.
 - `apps/web` contains the Student screens and calls NestJS using `NEXT_PUBLIC_API_BASE_URL`. The browser does not call FastAPI or Ollama.
-- The Ollama model identity and runtime options remain pinned by `deployment/model-manifest.json`; do not edit it for a demo.
+- The CPU/rollback model is pinned by `deployment/model-manifest.json`. The GPU overlay selects `deployment/model-manifest-t4.json`; keep both manifests intact.
 
 Optional packaging check from the repository root (no inference):
 
@@ -26,24 +26,34 @@ docker run --rm --entrypoint python dacn-ai-runtime-demo -c 'from pathlib import
 
 ## 1. Start the T4 runtime VM
 
-Use the approved Linux VM and NVIDIA Container Toolkit configuration. On the VM, use the same repository revision, manifest digest, prompt/schema source, and FastAPI runtime image that were used for the passing T4 checks. Keep the VM's `.env` private.
+Use the Linux T4 VM and NVIDIA Container Toolkit configuration. The new 14B candidate has no passing T4 evidence yet; earlier 1.5B evidence cannot be transferred. Keep the VM's `.env` private. Pulling the new model preserves the old Ollama model in the existing volume.
 
 From the repository root on the VM:
 
 ```bash
-docker compose -p ai -f ai/compose.yaml -f ai/compose.gpu.yaml up -d --wait ollama
-docker exec ai-ollama-1 ollama pull qwen2.5:1.5b
+AI_RUNTIME_GPU=1 bash ./ai/scripts/setup.sh
 docker exec ai-ollama-1 ollama --version
-docker compose -p ai -f ai/compose.yaml -f ai/compose.gpu.yaml up -d --wait runtime
 docker exec ai-ollama-1 ollama ps
 nvidia-smi
 ```
 
-Record the approved VM instance identity and operator access path. Check the model digest against `deployment/model-manifest.json`, confirm `ollama ps` shows the model loaded, and confirm GPU memory/use in `nvidia-smi`. Verify the VM runs the same approved checkout/image and manifest-bound model used for the T4 evidence. Stop if readiness fails, the digest differs, source/runtime binding cannot be confirmed, or inference is falling back to CPU. A VM readiness check is:
+Check the model digest against `deployment/model-manifest-t4.json`, confirm `ollama ps` shows `100% GPU` during inference, and record VRAM with `nvidia-smi`. Stop if readiness fails, the digest differs, or layers fall back to CPU. A VM readiness check is:
 
 ```bash
 curl --fail --silent http://127.0.0.1:8001/health/ready
 ```
+
+The candidate uses 16,384 context tokens, up to 4,096 output tokens, temperature 0.2, top P 0.9, one parallel Ollama request, and Flash Attention. GPU setup preloads the model and keeps it resident (`OLLAMA_KEEP_ALIVE=-1`). The 60-second NestJS/FastAPI deadline remains fixed by the approved architecture. Input plus prompt/schema overhead plus output must fit within `num_ctx`; do not truncate input. If 16K causes OOM, first test `OLLAMA_KV_CACHE_TYPE=q8_0` on the Ollama service and recheck quality. Then try 12,288 and 8,192 `num_ctx` in the candidate manifest in that order, rebuilding the runtime each time. Record the exact tested manifest and results; do not claim a new capacity profile without the required tokenizer-bound review. If 4,096 output tokens exceeds the deadline, measure each Student task before reducing its limit; the current manifest has one shared limit.
+
+Run each of the three Student UI flows below with Vietnamese and long representative input, repeated at least twice. Record schema validity, JSON truncation, latency, and peak VRAM; compare with a separate 1.5B run using the rollback procedure. The inference engine uses JSON Schema for Learning Analysis and JSON mode for the other tasks; NestJS remains the final output validator. Qwen2.5 is not a thinking model, so no thinking toggle is required.
+
+### Measured T4 candidate result, 2026-12-13
+
+On `dacn-test-ai-local` (Tesla T4 15,360 MiB, 7.3 GiB host RAM), the 14B tag/digest matched the candidate manifest. Ollama 0.40.15 reported context 16,384, Flash Attention enabled, 49/49 layers offloaded and `100% GPU`; peak sampled VRAM was 11,499 MiB. Both containers were healthy. After model load, six requests per Student task (one normal and one long Vietnamese fixture, each repeated three times) returned HTTP 200 and passed the runtime output schema. Latency ranges: Learning Analysis 6.53–13.25 s, Study Plan Generation 30.87–43.30 s, Adjustment 24.26–30.21 s. One captured output per task also passed the NestJS `AiOutputValidator` semantic check. JSON hashes differed between repeats, so wording was not byte-identical.
+
+Two first Learning Analysis requests after cold load/restart returned HTTP 504 at 60.08 s and 60.06 s. The second occurred despite CLI preload: the first real prompt took about 46.5 s to process before output generation. This is an unresolved first-request failure, not an OOM; a following request succeeded in 7.01 s. A brief same-input 1.5B comparison on the same VM returned Learning Analysis in 8.65 s and Adjustment in 3.28 s, both schema-valid; its Study Plan Generation timed out at 60.04 s. The 14B runtime was restored afterward. These were direct FastAPI checks with repository synthetic fixtures. Full authenticated NestJS/UI Preview/Apply flows, long inputs near the 16K budget and production capacity have not been verified. The fixed 60-second limit comes from SRS v1.6; a 300-second change requires the separate change request in `docs/proposals/change-requests/`.
+
+Rollback on T4: run `AI_RUNTIME_GPU=1 AI_RUNTIME_MODEL_MANIFEST=model-manifest.json bash ./ai/scripts/start.sh` to select the unchanged 1.5B manifest and model. To restore the candidate, run `AI_RUNTIME_GPU=1 bash ./ai/scripts/start.sh`. The rollback and restore health checks were verified on the VM. Do not delete either model blob. Disable the development demo flag before leaving the VM.
 
 The FastAPI port is bound to VM loopback; Ollama is not published to the host.
 
