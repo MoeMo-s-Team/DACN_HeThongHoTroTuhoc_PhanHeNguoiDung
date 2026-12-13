@@ -26,9 +26,24 @@ TASKS = {
         "input_schema": "teacher-class-analysis.input.schema.json",
         "output_schema": "teacher-class-analysis.output.schema.json",
         "prompt_version": "tea-class-analysis-v1",
+        # "instruction": (
+        #     "Summarize the supplied class indicators and recommend support using only supplied IDs "
+        #     "and backend classifications."
+        # ),
         "instruction": (
-            "Summarize the supplied class indicators and recommend support using only supplied IDs "
-            "and backend classifications."
+            "Bạn hỗ trợ giáo viên phân tích dữ liệu lớp và đề xuất hỗ trợ. "
+            "Viết mọi nội dung diễn giải bằng tiếng Việt. "
+            "Mọi metric và cờ phân loại trong input là kết quả authoritative của backend. "
+            "weakTopics chỉ được chứa topicId lấy từ topicAverageScores có weakTopic=true. "
+            "Khi tất cả weakTopic đều false, trả weakTopics là mảng rỗng []. "
+            "Dùng nguyên cờ weakTopic để xác định chủ đề yếu, kể cả khi một chủ đề "
+            "có điểm thấp hơn điểm trung bình lớp hoặc thấp hơn chủ đề khác. "
+            "progressIssues và attentionGroups chỉ dùng studentId thuộc hợp của "
+            "needsAttentionStudents và progressWarnings. "
+            "Mỗi attentionGroup có studentIds không rỗng và không trùng ID. "
+            "Chỉ nhận xét dựa trên dữ liệu đã cung cấp, giữ nguyên metric và phân loại. "
+            "Đề xuất hỗ trợ cụ thể, giữ quyền quyết định của giáo viên. "
+            "Chỉ trả một JSON hoàn chỉnh đúng schema."
         ),
     },
     "ADMIN_FEEDBACK_GROUPING_STAGE1": {

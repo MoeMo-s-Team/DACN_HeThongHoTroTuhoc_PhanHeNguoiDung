@@ -16,6 +16,41 @@ API_AI = ROOT / "apps/api/src/ai"
 VALID = API_AI / "__fixtures__/release1/valid"
 
 
+@pytest.mark.parametrize(
+    ("weak_flags", "allowed_ids"),
+    [
+        ([True, False], ["topic_1"]),
+        ([False, False], []),
+        ([True, True], ["topic_1", "topic_2"]),
+    ],
+)
+def test_teacher_prompt_exposes_only_backend_marked_weak_topic_ids(weak_flags, allowed_ids) -> None:
+    class CheckingEngine(FakeEngine):
+        async def generate(self, task: str, prompt: str, output_schema: dict) -> str:
+            marker = "Allowed weakTopics topicId values:\n"
+            assert marker in prompt
+            assert json.loads(prompt.split(marker, 1)[1].splitlines()[0]) == allowed_ids
+            input_text = prompt.split("Input data:\n", 1)[1].splitlines()[0]
+            assert json.loads(input_text) == request["input"]
+            return await super().generate(task, prompt, output_schema)
+
+    request = payload("TEACHER_CLASS_ANALYSIS")
+    request["input"]["topicAverageScores"] = [
+        {
+            "topic": {"id": f"topic_{index}", "name": f"Topic {index}"},
+            "averageScore": 50,
+            "weakTopic": weak,
+        }
+        for index, weak in enumerate(weak_flags, start=1)
+    ]
+    app, engine = client(CheckingEngine())
+    response = app.post("/v1/infer", json=request, headers={"Authorization": "Bearer test-runtime-secret"})
+
+    assert response.status_code == 200
+    assert engine.calls == 1
+    assert response.json()["output"] == json.loads((VALID / "teacher-class-analysis.output.json").read_text())
+
+
 class FakeEngine:
     def __init__(self, generated: str | Exception | None = None, available: bool = True):
         self.generated = generated
