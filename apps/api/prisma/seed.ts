@@ -28,11 +28,69 @@ const ids = {
     [fixedId('20000000', 9), 'API'],
     [fixedId('20000000', 10), 'Git'],
   ] as const,
+  lessons: [fixedId('21000000', 1), fixedId('21000000', 2), fixedId('21000000', 3)],
+  quizzes: [fixedId('22000000', 1), fixedId('22000000', 2), fixedId('22000000', 3)],
   classOne: fixedId('30000000', 1),
   classTwo: fixedId('30000000', 2),
   classThree: fixedId('30000000', 3),
   emptyTasksPlan: fixedId('40000000', 9),
 } as const;
+
+const lessonExamples = [
+  {
+    id: ids.lessons[0], topicId: ids.topics[1][0], title: 'Câu lệnh SELECT', description: 'Chọn các cột và bản ghi cần đọc từ một bảng.', expectedMinutes: 20,
+    theoryContent: 'SELECT xác định cột cần lấy; FROM xác định bảng nguồn. Nên gọi tên các cột cần dùng để kết quả rõ ràng và tránh đọc dữ liệu không cần thiết.',
+    exampleContent: 'SELECT name, email\nFROM students;', practiceGuide: 'Thử viết truy vấn lấy tên và email của sinh viên; sau đó đổi danh sách cột và quan sát kết quả.',
+    questions: [
+      ['Mệnh đề nào chỉ định bảng nguồn?', 'FROM', 'WHERE', 'FROM chỉ định bảng được đọc.'],
+      ['SELECT name, email trả về gì?', 'Hai cột name và email', 'Mọi cột trong bảng', 'Danh sách cột sau SELECT quyết định cột đầu ra.'],
+      ['Ký hiệu nào thường chọn tất cả cột?', '*', '#', 'SELECT * chọn toàn bộ cột của bảng.'],
+    ],
+  },
+  {
+    id: ids.lessons[1], topicId: ids.topics[1][0], title: 'Mệnh đề WHERE', description: 'Lọc các bản ghi theo điều kiện.', expectedMinutes: 20,
+    theoryContent: 'WHERE lọc từng hàng theo điều kiện Boolean. Điều kiện thường dùng so sánh như =, <, > và có thể kết hợp bằng AND hoặc OR.',
+    exampleContent: "SELECT name\nFROM students\nWHERE status = 'active';", practiceGuide: 'Thử lọc sinh viên theo một giá trị trạng thái có trong dữ liệu của bạn; kiểm tra trường hợp điều kiện không khớp.',
+    questions: [
+      ['WHERE dùng để làm gì?', 'Lọc các hàng', 'Đổi tên bảng', 'WHERE giới hạn các hàng thỏa điều kiện.'],
+      ['Điều kiện nào kiểm tra tuổi lớn hơn 18?', 'age > 18', 'age = 18', 'Toán tử > biểu thị lớn hơn.'],
+      ['AND giữa hai điều kiện yêu cầu gì?', 'Cả hai điều kiện đúng', 'Ít nhất một điều kiện đúng', 'AND chỉ đúng khi mọi điều kiện thành phần đều đúng.'],
+    ],
+  },
+  {
+    id: ids.lessons[2], topicId: ids.topics[1][0], title: 'INNER JOIN và LEFT JOIN', description: 'Kết hợp hàng từ hai bảng qua khóa liên quan.', expectedMinutes: 25,
+    theoryContent: 'INNER JOIN chỉ giữ hàng có khóa khớp ở cả hai bảng. LEFT JOIN giữ mọi hàng từ bảng bên trái; cột bên phải là NULL nếu không tìm thấy hàng khớp.',
+    exampleContent: 'SELECT students.name, enrollments.course_id\nFROM students\nLEFT JOIN enrollments ON enrollments.student_id = students.id;',
+    practiceGuide: 'So sánh cùng một truy vấn dùng INNER JOIN và LEFT JOIN, rồi đếm xem hàng không có bản ghi liên quan xuất hiện ra sao.',
+    questions: [
+      ['INNER JOIN giữ hàng nào?', 'Hàng có khóa khớp ở cả hai bảng', 'Mọi hàng bên trái', 'INNER JOIN chỉ giữ các hàng khớp.'],
+      ['LEFT JOIN luôn giữ hàng từ bảng nào?', 'Bảng bên trái', 'Bảng bên phải', 'LEFT JOIN giữ mọi hàng đầu vào từ bảng trái.'],
+      ['Cột bảng phải có giá trị gì khi LEFT JOIN không khớp?', 'NULL', '0 luôn luôn', 'Các cột từ hàng không tồn tại ở bảng phải là NULL.'],
+    ],
+  },
+] as const;
+
+async function seedLessons() {
+  for (const [index, lesson] of lessonExamples.entries()) {
+    const { questions, ...lessonData } = lesson;
+    await prisma.lesson.upsert({ where: { id: lesson.id }, create: lessonData, update: lessonData });
+    const quizId = ids.quizzes[index];
+    await prisma.quiz.upsert({ where: { lessonId: lesson.id }, create: { id: quizId, lessonId: lesson.id, title: `Quiz: ${lesson.title}` }, update: { title: `Quiz: ${lesson.title}` } });
+    for (const [position, [prompt, correct, wrong, explanation]] of questions.entries()) {
+      const id = fixedId('23000000', index * 10 + position + 1);
+      const correctFirst = (index + position) % 2 === 0;
+      const options = correctFirst
+        ? [{ id: 'option-a', label: correct }, { id: 'option-b', label: wrong }]
+        : [{ id: 'option-a', label: wrong }, { id: 'option-b', label: correct }];
+      await prisma.quizQuestion.upsert({
+        where: { quizId_position: { quizId, position } },
+        create: { id, quizId, prompt, options, correctOptionId: correctFirst ? 'option-a' : 'option-b', explanation, position },
+        update: { prompt, options, correctOptionId: correctFirst ? 'option-a' : 'option-b', explanation },
+      });
+    }
+  }
+  await prisma.studyTask.updateMany({ where: { id: fixedId('60000000', 2) }, data: { lessonId: ids.lessons[2] } });
+}
 
 type SeedData = {
   users: Prisma.UserCreateManyInput[];
@@ -445,7 +503,10 @@ async function seed() {
   const seedNow = new Date();
   const data = buildSeedData(seedNow, 'seed-password-placeholder');
   const complete = await preflight(data, seedNow);
-  if (complete) return;
+  if (complete) {
+    await seedLessons();
+    return;
+  }
 
   const passwordHash = await argon2.hash(password, {
     type: argon2.argon2id,
@@ -465,6 +526,7 @@ async function seed() {
     await tx.studyTask.createMany({ data: data.tasks, skipDuplicates: true });
     await tx.feedback.createMany({ data: data.feedback, skipDuplicates: true });
   });
+  await seedLessons();
 }
 
 seed()

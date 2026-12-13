@@ -5,11 +5,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MVP_COURSE_ID } from '../common/mvp-course';
 import { AssessmentResultViewDto, ProgressViewDto, StudentAssessmentResultsResponseDto, StudentDashboardResponseDto, StudentProgressResponseDto, StudyTaskViewDto } from './student-dashboard.dto';
 
-type DashboardTask = StudyTaskViewDto;
+type DashboardTask = Omit<StudyTaskViewDto, 'lessonId' | 'lessonTitle'> & { lesson: { id: string; title: string } | null };
 
 function toTaskView(task: DashboardTask): StudyTaskViewDto {
-  const { id, topic, title, goal, expectedMinutes, dueDate, priority, status, completedAt } = task;
-  return { id, topic, title, goal, expectedMinutes, dueDate, priority, status, completedAt };
+  const { id, topic, lesson, title, goal, expectedMinutes, dueDate, priority, status, completedAt } = task;
+  return { id, topic, lessonId: lesson?.id ?? null, lessonTitle: lesson?.title ?? null, title, goal, expectedMinutes, dueDate, priority, status, completedAt };
 }
 
 export function classifyAssessmentScore(score: Prisma.Decimal | number): 'GOOD' | 'NEEDS_REINFORCEMENT' | 'PRIORITY' {
@@ -129,7 +129,7 @@ export class StudentDashboardService {
         include: {
           tasks: {
             orderBy: { dueDate: 'asc' },
-            include: { topic: { select: { id: true, name: true } } },
+            include: { topic: { select: { id: true, name: true } }, lesson: { select: { id: true, title: true } } },
           },
         },
       }),

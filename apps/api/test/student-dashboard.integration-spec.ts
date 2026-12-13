@@ -202,6 +202,8 @@ describe('Student dashboard API (PostgreSQL)', () => {
     expect(response.body.nearDueTasks).toEqual([{
       id: ids.taskNearDue,
       topic: { id: ids.topicDatabases, name: 'Databases' },
+      lessonId: null,
+      lessonTitle: null,
       title: 'Near due',
       goal: 'Practice',
       expectedMinutes: 45,
@@ -213,6 +215,8 @@ describe('Student dashboard API (PostgreSQL)', () => {
     expect(response.body.overdueTaskItems).toEqual([{
       id: ids.taskOverdue,
       topic: { id: ids.topicAlgorithms, name: 'Algorithms' },
+      lessonId: null,
+      lessonTitle: null,
       title: 'Overdue',
       goal: 'Review',
       expectedMinutes: 30,

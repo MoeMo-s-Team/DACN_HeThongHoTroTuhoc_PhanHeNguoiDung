@@ -48,6 +48,8 @@ const response: DashboardResponse = {
   nearDueTasks: [{
     id: 'task-near',
     topic: { id: 'topic-1', name: 'Algorithms' },
+    lessonId: null,
+    lessonTitle: null,
     title: 'Practice trees',
     goal: 'Understand binary trees',
     expectedMinutes: 45,
@@ -59,6 +61,8 @@ const response: DashboardResponse = {
   overdueTaskItems: [{
     id: 'task-overdue',
     topic: { id: 'topic-1', name: 'Algorithms' },
+    lessonId: null,
+    lessonTitle: null,
     title: 'Review sorting',
     goal: 'Compare sorting algorithms',
     expectedMinutes: 30,

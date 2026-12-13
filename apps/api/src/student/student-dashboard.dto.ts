@@ -21,6 +21,8 @@ export class StudentAssessmentResultsResponseDto {
 export class StudyTaskViewDto {
   @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ type: () => TopicViewDto }) topic!: TopicViewDto;
+  @ApiProperty({ type: String, nullable: true }) lessonId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) lessonTitle!: string | null;
   @ApiProperty({ type: String }) title!: string;
   @ApiProperty({ type: String }) goal!: string;
   @ApiProperty({ type: Number }) expectedMinutes!: number;

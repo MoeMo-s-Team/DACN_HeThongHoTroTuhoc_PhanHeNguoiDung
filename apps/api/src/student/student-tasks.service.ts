@@ -41,6 +41,7 @@ export class StudentTasksService {
           select: {
             id: true,
             topic: { select: { id: true, name: true } },
+            lesson: { select: { id: true, title: true } },
             title: true,
             goal: true,
             expectedMinutes: true,
@@ -57,7 +58,9 @@ export class StudentTasksService {
     if (plan.status !== 'ACTIVE' && plan.status !== 'COMPLETED') {
       throw new Error('Current StudyPlan query returned a non-current plan.');
     }
-    return { planId: plan.id, planStatus: plan.status, items: plan.tasks };
+    return { planId: plan.id, planStatus: plan.status, items: plan.tasks.map(({ lesson, ...task }) => ({
+      ...task, lessonId: lesson?.id ?? null, lessonTitle: lesson?.title ?? null,
+    })) };
   }
 
   async updateStatus(user: AuthUser, taskId: string, status: StudyTaskStatus): Promise<UpdateStudyTaskStatusResponseDto> {
