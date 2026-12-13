@@ -446,6 +446,16 @@
       "post": {
         "operationId": "StudyContextController_validate",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateStudyContextRequestDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -697,6 +707,16 @@
       "post": {
         "operationId": "StudyPlanGenerationController_generate",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateStudyPlanRequestDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -795,6 +815,16 @@
       "post": {
         "operationId": "StudyPlanApplyController_apply",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyStudyPlanRequestDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Idempotent replay of an earlier successful apply.",
@@ -837,6 +867,16 @@
       "post": {
         "operationId": "StudentLearningAnalysisController_analyze",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentLearningAnalysisRequestDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -949,6 +989,16 @@
       "post": {
         "operationId": "StudyPlanAdjustmentController_apply",
         "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyStudyPlanAdjustmentRequestDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -988,6 +1038,474 @@
         ],
         "tags": [
           "student"
+        ]
+      }
+    },
+    "/api/v1/teacher/classes": {
+      "get": {
+        "operationId": "TeacherController_getClasses",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherClassesResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher"
+        ]
+      }
+    },
+    "/api/v1/teacher/classes/{classId}/dashboard": {
+      "get": {
+        "operationId": "TeacherController_getDashboard",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassDashboardResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher"
+        ]
+      }
+    },
+    "/api/v1/teacher/classes/{classId}/students": {
+      "get": {
+        "operationId": "TeacherController_getStudents",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassStudentsResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher"
+        ]
+      }
+    },
+    "/api/v1/teacher/classes/{classId}/students/{studentId}": {
+      "get": {
+        "operationId": "TeacherController_getStudentDetail",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "studentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentDetailResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher"
+        ]
+      }
+    },
+    "/api/v1/teacher/classes/{classId}/analysis-reports": {
+      "get": {
+        "operationId": "TeacherController_listReports",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherHistoryResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher"
+        ]
+      }
+    },
+    "/api/v1/teacher/classes/{classId}/analysis-reports/{reportId}": {
+      "get": {
+        "operationId": "TeacherController_getReport",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "reportId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherHistoryDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher"
         ]
       }
     },
@@ -1052,14 +1570,6 @@
         "operationId": "AdminController_listUsers",
         "parameters": [
           {
-            "name": "q",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -1078,6 +1588,14 @@
               "default": 20,
               "minimum": 1,
               "maximum": 100
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1253,49 +1771,6 @@
         "operationId": "AdminController_listFeedback",
         "parameters": [
           {
-            "name": "tag",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "enum": [
-                "AI_PERFORMANCE",
-                "STUDY_PLAN",
-                "UI_UX",
-                "LEARNING_ANALYTICS",
-                "OTHER"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "name": "rating",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 5
-            }
-          },
-          {
-            "name": "toDate",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "name": "fromDate",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -1314,6 +1789,49 @@
               "default": 20,
               "minimum": 1,
               "maximum": 100
+            }
+          },
+          {
+            "name": "fromDate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "toDate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "rating",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            }
+          },
+          {
+            "name": "tag",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "AI_PERFORMANCE",
+                "STUDY_PLAN",
+                "UI_UX",
+                "LEARNING_ANALYTICS",
+                "OTHER"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -2021,6 +2539,31 @@
           "items"
         ]
       },
+      "ValidateStudyContextRequestDto": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "type": "string",
+            "example": "Cải thiện kiến thức cấu trúc dữ liệu"
+          },
+          "availableHoursPerWeek": {
+            "type": "number",
+            "example": 7.5,
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "targetDeadline": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-30T16:59:59.000Z"
+          }
+        },
+        "required": [
+          "goal",
+          "availableHoursPerWeek",
+          "targetDeadline"
+        ]
+      },
       "ValidateStudyContextResponseDto": {
         "type": "object",
         "properties": {
@@ -2135,6 +2678,30 @@
           "progress"
         ]
       },
+      "GenerateStudyPlanRequestDto": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "type": "string",
+            "example": "Cải thiện kiến thức cấu trúc dữ liệu"
+          },
+          "availableHoursPerWeek": {
+            "type": "number",
+            "example": 7.5,
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "targetDeadline": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "goal",
+          "availableHoursPerWeek",
+          "targetDeadline"
+        ]
+      },
       "StudyPlanPreviewTaskDto": {
         "type": "object",
         "properties": {
@@ -2222,6 +2789,10 @@
             "type": "string",
             "format": "date-time"
           },
+          "textEditsAllowed": {
+            "type": "boolean",
+            "description": "Whether Student may edit free-text fields in this preview."
+          },
           "preview": {
             "$ref": "#/components/schemas/StudyPlanPreviewDto"
           }
@@ -2229,6 +2800,7 @@
         "required": [
           "planPreviewRef",
           "expiresAt",
+          "textEditsAllowed",
           "preview"
         ]
       },
@@ -2352,6 +2924,56 @@
           "tasks"
         ]
       },
+      "StudyPlanTaskEditDto": {
+        "type": "object",
+        "properties": {
+          "previewTaskId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "expectedMinutes": {
+            "type": "number",
+            "minimum": 1
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH"
+            ]
+          }
+        },
+        "required": [
+          "previewTaskId"
+        ]
+      },
+      "ApplyStudyPlanRequestDto": {
+        "type": "object",
+        "properties": {
+          "planPreviewRef": {
+            "type": "string"
+          },
+          "planTitle": {
+            "type": "string"
+          },
+          "taskEdits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudyPlanTaskEditDto"
+            }
+          }
+        },
+        "required": [
+          "planPreviewRef"
+        ]
+      },
       "AppliedStudyPlanDto": {
         "type": "object",
         "properties": {
@@ -2420,6 +3042,15 @@
           "tasks"
         ]
       },
+      "StudentLearningAnalysisRequestDto": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "type": "string",
+            "example": "Cải thiện kiến thức cấu trúc dữ liệu"
+          }
+        }
+      },
       "StudentPriorityTopicDto": {
         "type": "object",
         "properties": {
@@ -2442,6 +3073,17 @@
       "StudentLearningAnalysisResponseDto": {
         "type": "object",
         "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "suggestions": {
+            "minItems": 1,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "strengths": {
             "type": "array",
             "items": {
@@ -2468,6 +3110,8 @@
           }
         },
         "required": [
+          "summary",
+          "suggestions",
           "strengths",
           "areasToImprove",
           "priorityTopics",
@@ -2494,6 +3138,17 @@
           "preview"
         ]
       },
+      "ApplyStudyPlanAdjustmentRequestDto": {
+        "type": "object",
+        "properties": {
+          "adjustmentRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "adjustmentRef"
+        ]
+      },
       "ApplyStudyPlanAdjustmentResponseDto": {
         "type": "object",
         "properties": {
@@ -2514,6 +3169,423 @@
           "replayed",
           "updatedTasks",
           "progress"
+        ]
+      },
+      "TeacherClassItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "TeacherClassesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeacherClassItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ClassBriefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "TopicBriefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "TopicAverageScoreDto": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "$ref": "#/components/schemas/TopicBriefDto"
+          },
+          "averageScore": {
+            "type": "number"
+          },
+          "weakTopic": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "topic",
+          "averageScore",
+          "weakTopic"
+        ]
+      },
+      "NeedsAttentionStudentDto": {
+        "type": "object",
+        "properties": {
+          "studentId": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "reasons": {
+            "example": [
+              "AVERAGE_SCORE_BELOW_60",
+              "OVERDUE_TASKS_AT_LEAST_2"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "studentId",
+          "fullName",
+          "reasons"
+        ]
+      },
+      "ProgressWarningStudentDto": {
+        "type": "object",
+        "properties": {
+          "studentId": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "actualProgress": {
+            "type": "number",
+            "example": 40
+          },
+          "expectedProgress": {
+            "type": "number",
+            "example": 70
+          }
+        },
+        "required": [
+          "studentId",
+          "fullName",
+          "actualProgress",
+          "expectedProgress"
+        ]
+      },
+      "ClassDashboardResponseDto": {
+        "type": "object",
+        "properties": {
+          "class": {
+            "$ref": "#/components/schemas/ClassBriefDto"
+          },
+          "studentCount": {
+            "type": "number"
+          },
+          "classAverageScore": {
+            "type": "number",
+            "nullable": true
+          },
+          "topicAverageScores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TopicAverageScoreDto"
+            }
+          },
+          "classCompletionRate": {
+            "type": "number",
+            "nullable": true
+          },
+          "overdueTaskCount": {
+            "type": "number"
+          },
+          "needsAttentionStudents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeedsAttentionStudentDto"
+            }
+          },
+          "progressWarnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProgressWarningStudentDto"
+            }
+          }
+        },
+        "required": [
+          "class",
+          "studentCount",
+          "classAverageScore",
+          "topicAverageScores",
+          "classCompletionRate",
+          "overdueTaskCount",
+          "needsAttentionStudents",
+          "progressWarnings"
+        ]
+      },
+      "StudentBriefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "fullName"
+        ]
+      },
+      "ClassStudentItemDto": {
+        "type": "object",
+        "properties": {
+          "student": {
+            "$ref": "#/components/schemas/StudentBriefDto"
+          },
+          "averageScore": {
+            "type": "number",
+            "nullable": true
+          },
+          "completionRate": {
+            "type": "number",
+            "nullable": true
+          },
+          "overdueTaskCount": {
+            "type": "number"
+          },
+          "needsAttention": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "student",
+          "averageScore",
+          "completionRate",
+          "overdueTaskCount",
+          "needsAttention"
+        ]
+      },
+      "ClassStudentsResponseDto": {
+        "type": "object",
+        "properties": {
+          "class": {
+            "$ref": "#/components/schemas/ClassBriefDto"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClassStudentItemDto"
+            }
+          }
+        },
+        "required": [
+          "class",
+          "items"
+        ]
+      },
+      "StudentAssessmentResultItemDto": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "$ref": "#/components/schemas/TopicBriefDto"
+          },
+          "score": {
+            "type": "number"
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "GOOD",
+              "NEEDS_REINFORCEMENT",
+              "PRIORITY"
+            ]
+          },
+          "evaluatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "topic",
+          "score",
+          "classification",
+          "evaluatedAt"
+        ]
+      },
+      "StudentMetricsDto": {
+        "type": "object",
+        "properties": {
+          "averageScore": {
+            "type": "number",
+            "nullable": true
+          },
+          "completionRate": {
+            "type": "number",
+            "nullable": true
+          },
+          "overdueTaskCount": {
+            "type": "number"
+          },
+          "actualProgress": {
+            "type": "number",
+            "nullable": true
+          },
+          "expectedProgress": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "averageScore",
+          "completionRate",
+          "overdueTaskCount",
+          "actualProgress",
+          "expectedProgress"
+        ]
+      },
+      "StudentDetailResponseDto": {
+        "type": "object",
+        "properties": {
+          "student": {
+            "$ref": "#/components/schemas/StudentBriefDto"
+          },
+          "assessmentResults": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentAssessmentResultItemDto"
+            }
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/StudentMetricsDto"
+          }
+        },
+        "required": [
+          "student",
+          "assessmentResults",
+          "metrics"
+        ]
+      },
+      "TeacherHistoryItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "classId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "classId",
+          "createdAt",
+          "summary"
+        ]
+      },
+      "PaginationMetaDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "page",
+          "limit",
+          "total",
+          "totalPages"
+        ]
+      },
+      "TeacherHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeacherHistoryItemDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "items",
+          "meta"
+        ]
+      },
+      "TeacherHistoryDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "classId": {
+            "type": "string"
+          },
+          "inputSnapshot": {
+            "type": "object"
+          },
+          "analysisResult": {
+            "type": "object"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "classId",
+          "inputSnapshot",
+          "analysisResult",
+          "createdAt"
         ]
       },
       "UsersByRoleDto": {
@@ -2596,29 +3668,6 @@
           "email",
           "role",
           "status"
-        ]
-      },
-      "PaginationMetaDto": {
-        "type": "object",
-        "properties": {
-          "page": {
-            "type": "number"
-          },
-          "limit": {
-            "type": "number"
-          },
-          "total": {
-            "type": "number"
-          },
-          "totalPages": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "page",
-          "limit",
-          "total",
-          "totalPages"
         ]
       },
       "AdminUsersResponseDto": {
