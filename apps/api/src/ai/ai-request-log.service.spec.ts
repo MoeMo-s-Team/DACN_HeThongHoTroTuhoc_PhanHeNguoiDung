@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { AI_TASK_KEYS, AiTaskKey } from './ai-task.registry';
+import { AI_TASK_KEYS, AiTaskKey, getAiTaskDefinition } from './ai-task.registry';
 import { AiOutputValidator } from './ai-output.validator';
 import { AiRequestLogService } from './ai-request-log.service';
 import { aiAttemptError } from './ai-errors';
@@ -23,11 +23,11 @@ const fixture = (task: AiTaskKey, kind: 'input' | 'output') => JSON.parse(readFi
 ), 'utf8')) as Record<string, unknown>;
 const learningAnalysisMvpOutput = {
   strengths: [], areasToImprove: [], priorityTopics: [],
-  reasons: ['Dựa trên kết quả học tập gần đây.', 'Ôn lại Data structures bằng ví dụ nhỏ.'],
+  reasons: ['Dựa trên kết quả học tập gần đây.', 'Hãy luyện thêm ví dụ và giải thích từng bước.'],
 };
 const validEnvelope = (feature: AiTaskKey, output: Record<string, unknown>, id = requestId) => ({
   contractVersion: '1.0', requestId: id, task: feature, output,
-  runtime: { modelId: 'test-model', promptVersion: 'test-prompt' },
+  runtime: { modelId: 'test-model', promptVersion: getAiTaskDefinition(feature)!.promptVersion },
 });
 
 describe('AiRequestLogService', () => {
@@ -180,6 +180,20 @@ describe('AiRequestLogService', () => {
     expect(JSON.parse(String(diagnosticLogger.mock.calls[0][0]))).toMatchObject({
       code: 'AI_INFERENCE_DIAGNOSTIC', requestId, taskKey: feature,
       errorCategory: 'success_envelope', validatorRule: 'const', validatorPath,
+    });
+  });
+
+  it('rejects a successful envelope from a stale prompt version', async () => {
+    const feature = 'STUDENT_LEARNING_ANALYSIS';
+    const response = validEnvelope(feature, learningAnalysisMvpOutput);
+    response.runtime.promptVersion = 'stu-learning-analysis-v2';
+
+    await expect(service.runAttempt({
+      userId, feature, requestId, input: fixture(feature, 'input'), dispatch: async () => response,
+    })).rejects.toMatchObject({ response: { code: 'AI_INVALID_STRUCTURE' } });
+
+    expect(JSON.parse(String(diagnosticLogger.mock.calls[0][0]))).toMatchObject({
+      errorCategory: 'success_envelope', validatorRule: 'const', validatorPath: '/runtime/promptVersion',
     });
   });
 

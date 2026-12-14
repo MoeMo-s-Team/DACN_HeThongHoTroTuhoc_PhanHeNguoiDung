@@ -8,6 +8,7 @@ import { AuthUser } from '../auth/auth.service';
 import { StudentDashboardService } from './student-dashboard.service';
 import { GenerateStudyPlanRequestDto, GenerateStudyPlanResponseDto, StudyPlanPreviewDto } from './study-plan-generation.dto';
 import { StudyContextService } from './study-context.service';
+import { inferStudyTaskTopic } from './study-plan-topic-matcher';
 
 const previewLifetimeMs = 60 * 60 * 1000;
 
@@ -37,7 +38,9 @@ export class StudyPlanGenerationService {
 
     const [assessmentResult, topics] = await Promise.all([
       this.dashboard.getAssessmentResults(user),
-      this.prisma.topic.findMany({ where: { courseId: MVP_COURSE_ID }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+      this.prisma.topic.findMany({ where: { courseId: MVP_COURSE_ID }, select: {
+        id: true, name: true, lessons: { where: { isPublished: true }, select: { title: true, description: true } },
+      }, orderBy: { name: 'asc' } }),
     ]);
     if (!assessmentResult.items.length || !topics.length) throw insufficientData();
 
@@ -54,14 +57,15 @@ export class StudyPlanGenerationService {
     };
     const dacnSyntheticScope = this.ai.isDacnDevelopmentScopeEnabled();
     const output = await this.ai.infer(user, 'STUDENT_STUDY_PLAN_GENERATION', input);
-    const topicById = new Map(topics.map((topic) => [topic.id, topic]));
     const preview: StudyPlanPreviewDto = {
       planTitle: String(output.planTitle).trim(),
       goal: canonical.goal,
       availableMinutesPerWeek: canonical.availableMinutesPerWeek,
       targetDeadline: canonical.targetDeadline,
       tasks: (output.tasks as Array<Record<string, unknown>>).map((task) => {
-        const topic = topicById.get(String(task.topicId))!;
+        const inferredTopic = inferStudyTaskTopic({ title: String(task.title), goal: String(task.goal) }, topics);
+        if (!inferredTopic) throw new UnprocessableEntityException({ code: 'AI_INVALID_STRUCTURE', message: 'AI đề xuất chủ đề không đủ căn cứ để xác nhận.', details: null });
+        const topic = inferredTopic;
         return {
           previewTaskId: randomUUID(),
           topic: { id: topic.id, name: topic.name },

@@ -10,7 +10,17 @@
       "type": "array",
       "minItems": 2,
       "maxItems": 4,
-      "items": { "type": "string", "minLength": 1 }
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "Kết quả đánh giá đã được tổng hợp để bạn theo dõi việc học.",
+          "Hãy bắt đầu với những nội dung cần luyện tập thêm đang hiển thị.",
+          "Luyện thêm bài tập thực hành và tự giải thích từng bước giải.",
+          "Ôn lại kiến thức theo từng phần nhỏ để dễ ghi nhớ.",
+          "Sau mỗi buổi học, hãy tự kiểm tra kiến thức bằng một bài tập ngắn."
+        ]
+      }
     }
   },
   "additionalProperties": false,

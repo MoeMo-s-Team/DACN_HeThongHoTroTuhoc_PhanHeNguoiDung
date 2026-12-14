@@ -21,6 +21,16 @@ describe('calculateTopicMastery', () => {
     expect(result).toMatchObject({ completedLessons: 2, totalLessons: 3 });
   });
 
+  it('calculates 82 from AssessmentResult 40 and Quiz average 100', () => {
+    const [result] = calculateTopicMastery([topic], [assessment('40', '2026-01-02T00:00:00Z')], [
+      attempt('lesson-1', '100', '2026-01-02T00:00:00Z', 'latest'),
+    ]);
+
+    expect(result.score.equals(new Prisma.Decimal('82'))).toBe(true);
+    expect(result.assessmentScore?.equals(new Prisma.Decimal('40'))).toBe(true);
+    expect(result.quizAverageScore?.equals(new Prisma.Decimal('100'))).toBe(true);
+  });
+
   it('uses either available source and leaves missing Topics unassessed', () => {
     const topics = [topic, { ...topic, id: 'topic-b', name: 'Algorithms', publishedLessonCount: 1 }, { ...topic, id: 'topic-c', name: 'Testing' }];
     const results = calculateTopicMastery(topics, [assessment('61.25', '2026-01-01T00:00:00Z')], [

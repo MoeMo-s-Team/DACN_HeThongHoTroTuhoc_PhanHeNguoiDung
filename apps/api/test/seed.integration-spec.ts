@@ -218,8 +218,11 @@ describe('development seed (PostgreSQL)', () => {
       expect(firstRun.status).toBe(0);
       const afterFirstRun = await snapshot(prisma);
       for (const [table, rows] of Object.entries(before)) {
+        if (table === 'topics') continue;
         for (const [key, digest] of Object.entries(rows)) expect(afterFirstRun[table][key]).toBe(digest);
       }
+      expect(await prisma.topic.count({ where: { courseId: MVP_COURSE_ID } })).toBe(9);
+      expect(await prisma.topic.findFirst({ where: { courseId: MVP_COURSE_ID, name: 'Databases' } })).toBeNull();
       await verifyScenarios(prisma);
 
       const secondRun = run('pnpm', ['exec', 'tsx', 'prisma/seed.ts'], databaseUrl);
@@ -227,6 +230,114 @@ describe('development seed (PostgreSQL)', () => {
       if (secondRun.status !== 0) throw new Error(`Second seed run failed: ${secondRun.output}`);
       expect(secondRun.status).toBe(0);
       expect(await snapshot(prisma)).toEqual(afterFirstRun);
+    });
+  });
+
+  it('merges legacy Database references without changing learning history and keeps seed idempotent', async () => {
+    await withIsolatedDatabase(async (prisma, databaseUrl) => {
+      const initialSeed = run('pnpm', ['exec', 'tsx', 'prisma/seed.ts'], databaseUrl);
+      if (initialSeed.status !== 0) throw new Error(`Initial seed failed: ${initialSeed.output}`);
+
+      const preservedLessonId = '21000000-0000-4000-8000-000000000001';
+      const preservedContent = 'Student-authored lesson content';
+      await prisma.lesson.update({ where: { id: preservedLessonId }, data: { theoryContent: preservedContent } });
+      const legacyTopicId = '20000000-0000-4000-8000-000000000003';
+      const keeperTopicId = '20000000-0000-4000-8000-000000000007';
+      const lessonId = '21000000-0000-4000-8000-000000000099';
+      const quizId = '22000000-0000-4000-8000-000000000099';
+      const questionId = '23000000-0000-4000-8000-000000000099';
+      const attemptId = '24000000-0000-4000-8000-000000000099';
+      const assessmentId = '80000000-0000-4000-8000-000000000099';
+      const taskId = '60000000-0000-4000-8000-000000000099';
+      const existingClassResultId = '80000000-0000-4000-8000-000000000098';
+      await prisma.assessmentResult.create({ data: {
+        id: existingClassResultId, studentId: ids.students[6], topicId: ids.algorithms,
+        score: 51, evaluatedAt: new Date('2026-12-02T00:00:00.000Z'),
+      } });
+      await prisma.topic.create({ data: { id: legacyTopicId, courseId: MVP_COURSE_ID, name: 'Databases' } });
+      await prisma.lesson.create({ data: {
+        id: lessonId, topicId: legacyTopicId, title: 'Legacy database lesson', description: 'preserve',
+        theoryContent: 'preserve', exampleContent: 'preserve',
+      } });
+      await prisma.quiz.create({ data: { id: quizId, lessonId, title: 'Legacy quiz' } });
+      await prisma.quizQuestion.create({ data: {
+        id: questionId, quizId, prompt: 'Legacy question', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }],
+        correctOptionId: 'a', explanation: 'preserve', position: 0,
+      } });
+      await prisma.quizAttempt.create({ data: {
+        id: attemptId, studentId: ids.studentOne, quizId, correctAnswers: 1, totalQuestions: 1,
+        score: 100, review: [], submittedAt: new Date('2026-12-01T00:00:00.000Z'),
+      } });
+      await prisma.assessmentResult.create({ data: {
+        id: assessmentId, studentId: ids.studentOne, topicId: legacyTopicId,
+        score: 42, evaluatedAt: new Date('2026-12-02T00:00:00.000Z'),
+      } });
+      await prisma.studyTask.create({ data: {
+        id: taskId, studyPlanId: ids.activePlan, topicId: legacyTopicId, lessonId, title: 'Legacy task',
+        goal: 'preserve', expectedMinutes: 25, dueDate: new Date('2026-12-15T00:00:00.000Z'),
+        priority: 'MEDIUM', status: 'COMPLETED', completedAt: new Date('2026-12-10T00:00:00.000Z'),
+      } });
+      const contextId = '90000000-0000-4000-8000-000000000099';
+      await prisma.temporaryContext.create({ data: {
+        id: contextId, opaqueRef: 'legacy-topic-preview-test', contextType: 'STUDY_PLAN_PREVIEW',
+        ownerUserId: ids.studentOne, resourceKey: ids.activePlan,
+        payload: { preview: { tasks: [{ topic: { id: legacyTopicId, name: 'Databases' } }] } },
+        expiresAt: new Date('2027-01-01T00:00:00.000Z'), retentionUntil: new Date('2027-01-02T00:00:00.000Z'),
+      } });
+      const before = {
+        attempts: await prisma.quizAttempt.count(),
+        assessments: await prisma.assessmentResult.count(),
+        plans: await prisma.studyPlan.count(),
+        tasks: await prisma.studyTask.count(),
+        questions: await prisma.quizQuestion.count(),
+      };
+
+      for (let runIndex = 0; runIndex < 2; runIndex++) {
+        const mergedSeed = run('pnpm', ['exec', 'tsx', 'prisma/seed.ts'], databaseUrl);
+        if (mergedSeed.status !== 0) throw new Error(`Merge seed failed: ${mergedSeed.output}`);
+        expect(mergedSeed.status).toBe(0);
+      }
+
+      expect(await prisma.topic.count({ where: { courseId: MVP_COURSE_ID } })).toBe(9);
+      expect(await prisma.topic.findUnique({ where: { id: legacyTopicId } })).toBeNull();
+      expect(await prisma.lesson.findUnique({ where: { id: lessonId }, select: { topicId: true } })).toEqual({ topicId: keeperTopicId });
+      expect(await prisma.lesson.findUnique({ where: { id: preservedLessonId }, select: { theoryContent: true } }))
+        .toEqual({ theoryContent: preservedContent });
+      expect(await prisma.quiz.findUnique({ where: { id: quizId }, select: { lessonId: true } })).toEqual({ lessonId });
+      expect(await prisma.quizQuestion.findUnique({ where: { id: questionId }, select: { quizId: true } })).toEqual({ quizId });
+      const preservedAttempt = await prisma.quizAttempt.findUnique({ where: { id: attemptId }, select: { id: true, quizId: true, score: true } });
+      expect(preservedAttempt?.id).toBe(attemptId);
+      expect(preservedAttempt?.quizId).toBe(quizId);
+      expect(Number(preservedAttempt?.score)).toBe(100);
+      const preservedAssessment = await prisma.assessmentResult.findUnique({ where: { id: assessmentId }, select: { topicId: true, score: true } });
+      expect(preservedAssessment?.topicId).toBe(keeperTopicId);
+      expect(Number(preservedAssessment?.score)).toBe(42);
+      expect(await prisma.studyTask.findUnique({ where: { id: taskId }, select: { topicId: true, lessonId: true, status: true } }))
+        .toEqual({ topicId: keeperTopicId, lessonId, status: 'COMPLETED' });
+      expect(await prisma.temporaryContext.findUnique({ where: { id: contextId }, select: { payload: true } }))
+        .toEqual({ payload: { preview: { tasks: [{ topic: { id: keeperTopicId, name: 'Database' } }] } } });
+      expect(await prisma.quizAttempt.count()).toBe(before.attempts);
+      expect(await prisma.assessmentResult.count()).toBe(before.assessments);
+      expect(Number((await prisma.assessmentResult.findUnique({ where: { id: existingClassResultId }, select: { score: true } }))?.score)).toBe(51);
+      expect(await prisma.studyPlan.count()).toBe(before.plans);
+      expect(await prisma.studyTask.count()).toBe(before.tasks);
+      expect(await prisma.quizQuestion.count()).toBe(before.questions);
+      expect(await prisma.lesson.count({ where: { topicId: keeperTopicId } })).toBe(5);
+      const operatingSystemsId = '20000000-0000-4000-8000-000000000011';
+      expect(await prisma.lesson.count({ where: { topicId: operatingSystemsId } })).toBe(3);
+      expect(await prisma.quiz.count({ where: { lesson: { topicId: operatingSystemsId } } })).toBe(3);
+      const operatingSystemsQuestions = await prisma.quizQuestion.findMany({
+        where: { quiz: { lesson: { topicId: operatingSystemsId } } },
+      });
+      expect(operatingSystemsQuestions).toHaveLength(15);
+      for (const question of operatingSystemsQuestions) {
+        expect(Array.isArray(question.options) ? question.options : []).toHaveLength(4);
+        const options = Array.isArray(question.options) ? question.options as Array<{ id: string }> : [];
+        expect(options.filter(({ id }) => id === question.correctOptionId)).toHaveLength(1);
+        expect(question.explanation.length).toBeGreaterThan(0);
+      }
+      expect(await prisma.lesson.findUnique({ where: { id: '21000000-0000-4000-8000-000000000012' }, select: { theoryContent: true } }))
+        .toMatchObject({ theoryContent: expect.stringContaining('Chủ đề cung cấp kiến thức nền tảng') });
     });
   });
 

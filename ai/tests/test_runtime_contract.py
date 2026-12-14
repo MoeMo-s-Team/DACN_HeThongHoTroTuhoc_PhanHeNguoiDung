@@ -92,6 +92,26 @@ def test_each_released_task_returns_correlated_object_with_registered_prompt(tas
     assert engine.calls == 1
 
 
+def test_adjustment_accepts_release2_topic_mastery_payload() -> None:
+    app, engine = client()
+    request = payload("STUDENT_STUDY_PLAN_ADJUSTMENT")
+    request["input"]["todoTasks"][0]["topicId"] = "topic-db"
+    request["input"]["topicMastery"] = [{
+        "topicId": "topic-db",
+        "topicName": "Databases",
+        "score": 74,
+        "classification": "NEEDS_REINFORCEMENT",
+        "quizzedLessons": 1,
+        "totalLessons": 3,
+    }]
+
+    response = app.post("/v1/infer", json=request, headers={"Authorization": "Bearer test-runtime-secret"})
+
+    assert response.status_code == 200
+    assert engine.calls == 1
+    assert "topicMastery" in engine.prompts[0]
+
+
 def test_runtime_registry_contains_exactly_the_six_contract_keys() -> None:
     assert set(TASKS) == {
         "STUDENT_LEARNING_ANALYSIS",
@@ -113,6 +133,13 @@ def test_runtime_prompt_versions_match_nestjs_task_registry() -> None:
         assert definition["prompt_version"] == match.group(1)
 
 
+def test_learning_analysis_prompt_revision_matches_the_runtime_manifest() -> None:
+    manifest = json.loads((ROOT / "deployment/model-manifest.json").read_text())
+
+    assert TASKS["STUDENT_LEARNING_ANALYSIS"]["prompt_version"] == "stu-learning-analysis-v3"
+    assert manifest["promptVersions"]["STUDENT_LEARNING_ANALYSIS"] == "stu-learning-analysis-v3"
+
+
 def test_learning_analysis_prompt_requests_commentary_only() -> None:
     app, engine = client()
 
@@ -127,6 +154,9 @@ def test_learning_analysis_prompt_requests_commentary_only() -> None:
     assert "Do not classify topics" in prompt
     assert "Return one brief overall comment and 1 to 3 practical suggestions" in prompt
     assert "Set strengths, areasToImprove, and priorityTopics to empty arrays" in prompt
+    assert "Do not mention topic names, scores, mastery classifications" in prompt
+    assert "Do not include numeric claims" in prompt
+    assert "Never write Chinese or another language" in prompt
     assert "avoid digits" not in prompt
     assert "under 240 characters" not in prompt
     output_schema = engine.output_schemas[0]
@@ -140,6 +170,14 @@ def test_learning_analysis_prompt_requests_commentary_only() -> None:
     )
     assert output_schema["properties"]["reasons"]["minItems"] == 2
     assert output_schema["properties"]["reasons"]["maxItems"] == 4
+    assert output_schema["properties"]["reasons"]["uniqueItems"] is True
+    assert output_schema["properties"]["reasons"]["items"]["enum"] == [
+        "Kết quả đánh giá đã được tổng hợp để bạn theo dõi việc học.",
+        "Hãy bắt đầu với những nội dung cần luyện tập thêm đang hiển thị.",
+        "Luyện thêm bài tập thực hành và tự giải thích từng bước giải.",
+        "Ôn lại kiến thức theo từng phần nhỏ để dễ ghi nhớ.",
+        "Sau mỗi buổi học, hãy tự kiểm tra kiến thức bằng một bài tập ngắn.",
+    ]
 
 
 def test_runtime_schema_bytes_match_nestjs_release1_assets() -> None:

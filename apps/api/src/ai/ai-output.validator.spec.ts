@@ -21,7 +21,7 @@ describe('AiOutputValidator', () => {
   it.each(AI_TASK_KEYS)('accepts a valid output for %s', (task) => {
     const input = fixture('valid', `${stem[task]}.input`);
     const output = task === 'STUDENT_LEARNING_ANALYSIS'
-      ? { strengths: [], areasToImprove: [], priorityTopics: [], reasons: ['Dựa trên kết quả học tập.', 'Ôn lại Data structures bằng ví dụ.'] }
+      ? { strengths: [], areasToImprove: [], priorityTopics: [], reasons: ['Dựa trên kết quả học tập.', 'Hãy luyện thêm ví dụ thực tế và giải thích từng bước.'] }
       : fixture('valid', `${stem[task]}.output`);
     expect(new AiOutputValidator().validate(task, input, output)).toEqual({ valid: true });
   });
@@ -100,7 +100,7 @@ describe('AiOutputValidator', () => {
 
     expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
       strengths: [], areasToImprove: [], priorityTopics: [],
-      reasons: ['Bạn đang tiến bộ dựa trên kết quả đã có.', 'Thử giải thêm 3 bài tập về chủ đề đang học.'],
+      reasons: ['Bạn đang tiến bộ dựa trên kết quả đã có.', 'Thử giải thêm bài tập về chủ đề đang học.'],
     })).toEqual({ valid: true });
 
     expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
@@ -126,8 +126,25 @@ describe('AiOutputValidator', () => {
 
     expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
       strengths: [], areasToImprove: [], priorityTopics: [],
-      reasons: ['Kết quả hiện tại cho thấy bạn có thể tiếp tục rèn luyện.', 'Hãy thử thêm 3 bài tập mới và xem lại lời giải để củng cố cách suy luận.'],
+      reasons: ['Kết quả hiện tại cho thấy bạn có thể tiếp tục rèn luyện.', 'Hãy thử thêm bài tập mới và xem lại lời giải để củng cố cách suy luận.'],
     })).toEqual({ valid: true });
+  });
+
+  it('rejects non-Vietnamese or topic-classifying analysis commentary', () => {
+    const input = fixture('valid', 'student-learning-analysis.input');
+    const validator = new AiOutputValidator();
+    expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
+      strengths: [], areasToImprove: [], priorityTopics: [], reasons: ['所有主题都很好。', '继续学习并复习内容。'],
+    })).toMatchObject({ valid: false, category: 'semantic' });
+    expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
+      strengths: [], areasToImprove: [], priorityTopics: [], reasons: ['根据 kết quả đã có tiếp tục luyện tập.', 'Hãy luyện thêm ví dụ thực tế.'],
+    })).toMatchObject({ valid: false, category: 'semantic' });
+    expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
+      strengths: [], areasToImprove: [], priorityTopics: [], reasons: ['Mọi chủ đề đều tốt.', 'Tiếp tục học theo kế hoạch hiện tại.'],
+    })).toMatchObject({ valid: false, category: 'semantic' });
+    expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
+      strengths: [], areasToImprove: [], priorityTopics: [], reasons: ['Dựa trên dữ liệu đã có.', 'Bạn đạt 90 điểm ở các chủ đề đã học.'],
+    })).toMatchObject({ valid: false, category: 'semantic' });
   });
 
   it('accepts an output valid under the exact Ollama MVP schema', () => {
@@ -136,7 +153,7 @@ describe('AiOutputValidator', () => {
       strengths: [],
       areasToImprove: [],
       priorityTopics: [],
-      reasons: ['Kết quả hiện tại cho thấy bạn đã có nền tảng để tiếp tục.', 'Hãy luyện thêm vài bài tập và xem lại các bước giải.'],
+      reasons: ['Kết quả đánh giá đã được tổng hợp để bạn theo dõi việc học.', 'Luyện thêm bài tập thực hành và tự giải thích từng bước giải.'],
     };
     const demoSchemaValidator = new Ajv2020({ allErrors: true }).compile(schema);
     const input = fixture('valid', 'student-learning-analysis.input');

@@ -19,7 +19,7 @@ const ids = {
   course: MVP_COURSE_ID,
   topics: [
     [fixedId('20000000', 2), 'Algorithms'],
-    [fixedId('20000000', 3), 'Databases'],
+    [fixedId('20000000', 7), 'Database'],
     [fixedId('20000000', 4), 'Networking'],
     [fixedId('20000000', 5), 'Cấu trúc dữ liệu'],
     [fixedId('20000000', 6), 'JavaScript'],
@@ -29,12 +29,18 @@ const ids = {
     [fixedId('20000000', 10), 'Git'],
   ] as const,
   lessons: Array.from({ length: 11 }, (_, index) => fixedId('21000000', index + 1)),
-  quizzes: Array.from({ length: 11 }, (_, index) => fixedId('22000000', index + 1)),
+  operatingSystemsTopic: fixedId('20000000', 11),
+  quizzes: Array.from({ length: 14 }, (_, index) => fixedId('22000000', index + 1)),
   classOne: fixedId('30000000', 1),
   classTwo: fixedId('30000000', 2),
   classThree: fixedId('30000000', 3),
   emptyTasksPlan: fixedId('40000000', 9),
 } as const;
+const duplicateDatabaseTopicId = fixedId('20000000', 3);
+const canonicalTopics = [...new Map(ids.topics.map(([id, name]) => [id, { id, name }])).values(), {
+  id: ids.operatingSystemsTopic,
+  name: 'Operating Systems',
+}];
 
 const lessonExamples = [
   {
@@ -124,10 +130,55 @@ const lessonExamples = [
   },
 ] as const;
 
+const operatingSystemsLessons = [
+  {
+    id: fixedId('21000000', 12), topicId: ids.operatingSystemsTopic, title: 'Tổng quan về hệ điều hành',
+    description: 'Vai trò của hệ điều hành, kernel, system call và quản lý tài nguyên.', expectedMinutes: 35,
+    theoryContent: `Chủ đề cung cấp kiến thức nền tảng về hệ điều hành, bao gồm quản lý tiến trình, luồng, lập lịch CPU, quản lý bộ nhớ và tài nguyên hệ thống.\n\n## Mục tiêu học tập\nGiải thích được hệ điều hành làm gì, phân biệt Kernel Mode với User Mode và nêu được vai trò của system call.\n\n## Lý thuyết\nHệ điều hành (Operating System, OS) quản lý phần cứng và cung cấp các dịch vụ nhất quán cho chương trình. Nó phân bổ CPU, bộ nhớ, thiết bị vào/ra và lưu trữ; cô lập tiến trình; kiểm soát quyền truy cập; tổ chức hệ thống tập tin.\n\nKernel là phần lõi chạy với quyền cao, quản lý tài nguyên và thực thi các thao tác đặc quyền. Ứng dụng thông thường chạy ở User Mode với quyền hạn chế. Khi cần đọc tệp hoặc tạo tiến trình, ứng dụng gọi System Call để yêu cầu kernel kiểm tra quyền và thực hiện thao tác. Việc chuyển chế độ không đồng nghĩa với chuyển sang một tiến trình khác.\n\nLinux và Windows đều có kernel, quản lý tiến trình, bộ nhớ, thiết bị và hệ thống tập tin; giao diện, API và chi tiết triển khai khác nhau. OS không tự bảo đảm mọi chương trình đều an toàn: chương trình và quyền truy cập vẫn cần được thiết kế đúng.\n\n## Tóm tắt\nOS là lớp quản lý tài nguyên; kernel thực hiện phần việc đặc quyền; system call là ranh giới có kiểm soát giữa ứng dụng và dịch vụ kernel.`,
+    exampleContent: `## Ví dụ minh họa\nMột chương trình cần lưu báo cáo vào tệp. Thay vì ghi trực tiếp lên thiết bị lưu trữ, chương trình gọi API thư viện, API phát sinh system call ghi tệp, kernel kiểm tra quyền và yêu cầu hệ thống tập tin/driver thực hiện.\n\nLinux: tiến trình có thể dùng open/read/write/close. Windows cung cấp các API tương ứng qua Win32 và kernel. Tên API khác nhau nhưng ý tưởng là ứng dụng yêu cầu dịch vụ qua ranh giới được kiểm soát.\n\n## Giải thích\nỨng dụng không được tự truy cập tùy ý vào đĩa. Kernel dùng quyền của tiến trình, kiểm tra đường dẫn/quyền và trả kết quả hoặc lỗi. Nhờ vậy nhiều ứng dụng dùng chung thiết bị mà không tự phá dữ liệu của nhau.`,
+    practiceGuide: `## Thực hành\nTrên Linux, chạy pwd, ls -l và xem quyền một tệp bằng stat. Trên Windows, xem thuộc tính và quyền của một thư mục. Ghi lại thao tác nào do shell/API yêu cầu OS thực hiện.\n\n## Dễ nhầm\n- Kernel không phải toàn bộ hệ điều hành; hệ điều hành còn có thư viện, tiện ích và dịch vụ.\n- User Mode không có nghĩa là không được dùng tài nguyên; ứng dụng yêu cầu qua API/system call.\n- System call không phải lời gọi hàm thông thường trong cùng ứng dụng.`,
+    questions: [
+      { prompt: 'Một ứng dụng cần đọc tệp được bảo vệ. Thành phần nào kiểm tra quyền truy cập ở mức hệ thống?', options: ['Kernel sau yêu cầu system call', 'Màn hình terminal', 'Bộ xử lý tự chọn tệp', 'Trình soạn thảo mã nguồn'], correctOptionId: 'a', explanation: 'Ứng dụng yêu cầu dịch vụ; kernel kiểm tra quyền và thực hiện thao tác hệ thống tập tin.' },
+      { prompt: 'Điểm khác chính giữa User Mode và Kernel Mode là gì?', options: ['Kernel Mode có quyền thực hiện thao tác đặc quyền', 'User Mode luôn chạy nhanh hơn', 'Kernel Mode chỉ dùng cho trình duyệt', 'User Mode không thể yêu cầu dịch vụ OS'], correctOptionId: 'a', explanation: 'Kernel Mode được cấp quyền đặc biệt; ứng dụng User Mode vẫn yêu cầu dịch vụ qua giao diện hệ thống.' },
+      { prompt: 'Vai trò phù hợp nhất của system call là gì?', options: ['Cung cấp lối yêu cầu dịch vụ kernel có kiểm soát', 'Biên dịch mã nguồn thành chương trình', 'Mã hóa mọi tệp tự động', 'Thay thế hệ thống tập tin'], correctOptionId: 'a', explanation: 'System call là ranh giới để chương trình yêu cầu các dịch vụ do kernel quản lý.' },
+      { prompt: 'Khi hai ứng dụng cùng cần dùng máy in, OS chủ yếu giúp gì?', options: ['Điều phối truy cập thiết bị và chuyển yêu cầu đến driver', 'Tạo thêm một máy in vật lý', 'Gộp hai chương trình thành một', 'Bỏ qua mọi quyền truy cập'], correctOptionId: 'a', explanation: 'OS điều phối thiết bị dùng chung và cung cấp giao diện/driver thích hợp.' },
+      { prompt: 'Phát biểu nào đúng về Linux và Windows?', options: ['Cả hai đều quản lý tiến trình, bộ nhớ và thiết bị dù chi tiết khác nhau', 'Chỉ Linux có kernel', 'Windows không có hệ thống tập tin', 'Cả hai chạy mọi ứng dụng trực tiếp trong Kernel Mode'], correctOptionId: 'a', explanation: 'Các OS hiện đại có cùng nhóm trách nhiệm nền tảng nhưng khác API và triển khai.' },
+    ],
+  },
+  {
+    id: fixedId('21000000', 13), topicId: ids.operatingSystemsTopic, title: 'Tiến trình, luồng và lập lịch CPU',
+    description: 'Phân biệt process/thread và mô phỏng các thuật toán lập lịch CPU.', expectedMinutes: 40,
+    theoryContent: `## Mục tiêu học tập\nPhân biệt process với thread, mô tả trạng thái tiến trình, tính thời gian chờ cơ bản của FCFS và Round Robin.\n\n## Lý thuyết\nProcess là chương trình đang chạy cùng không gian địa chỉ và tài nguyên được OS quản lý. Thread là luồng thực thi bên trong process; các thread cùng process thường chia sẻ bộ nhớ, nhưng mỗi thread có trạng thái thực thi riêng. Tiến trình có thể ở trạng thái New, Ready, Running, Waiting/Blocked hoặc Terminated.\n\nContext switching lưu trạng thái tác vụ đang chạy và khôi phục tác vụ khác. Nó cho phép chia sẻ CPU nhưng có chi phí thời gian. FCFS phục vụ theo thứ tự đến, đơn giản nhưng một tác vụ dài phía trước có thể làm các tác vụ ngắn chờ lâu. Round Robin cấp mỗi tác vụ một quantum rồi đưa tác vụ chưa xong về cuối hàng đợi. Quantum quá lớn gần FCFS; quá nhỏ làm tăng chi phí chuyển ngữ cảnh.\n\nDeadlock là tình trạng nhóm tiến trình chờ tài nguyên do nhau giữ. Bốn điều kiện kinh điển gồm loại trừ lẫn nhau, giữ và chờ, không thu hồi, chờ vòng tròn; chỉ cần phá một điều kiện thì ngăn được deadlock theo mô hình này.\n\n## Tóm tắt\nProcess sở hữu tài nguyên; thread là đơn vị thực thi; scheduler chọn tác vụ dùng CPU. FCFS ưu tiên thứ tự đến, Round Robin chia lát CPU; context switch có chi phí.`,
+    exampleContent: `## Ví dụ lập lịch\nHai tiến trình cùng đến lúc 0: P1 cần 5 ms, P2 cần 3 ms.\n- FCFS theo thứ tự P1, P2: P1 chạy 0–5, P2 chạy 5–8. Thời gian chờ: P1 = 0 ms, P2 = 5 ms.\n- Round Robin với quantum 2 ms: P1 chạy 0–2, P2 chạy 2–4, P1 chạy 4–6, P2 chạy 6–7, P1 chạy 7–8.\n\n## Giải thích\nCả hai hoàn thành ở mốc 8 ms, nhưng thứ tự chia CPU và thời gian phản hồi khác nhau. Ví dụ bỏ qua chi phí context switch để phép tính dễ theo dõi; hệ thống thật có thêm chi phí đó.`,
+    practiceGuide: `## Thực hành\nTính thời gian hoàn thành và chờ cho P1=4 ms, P2=2 ms cùng đến lúc 0 với FCFS, sau đó thử Round Robin quantum 1 ms. Vẽ hàng đợi sau mỗi lát.\n\n## Dễ nhầm\n- Thread không đồng nghĩa với process và không luôn có không gian địa chỉ riêng.\n- Waiting thường chờ sự kiện/I/O; Ready đã sẵn sàng nhưng chờ CPU.\n- Round Robin không làm công việc biến mất; tiến trình chưa xong quay lại hàng đợi.\n- Deadlock khác starvation: starvation là chờ quá lâu do chính sách cấp phát.`,
+    questions: [
+      { prompt: 'Hai thread trong cùng một process thường chia sẻ gì?', options: ['Không gian địa chỉ của process', 'Mỗi thread một máy tính riêng', 'Mỗi thread một bản sao độc lập của toàn bộ OS', 'Không có tài nguyên nào'], correctOptionId: 'a', explanation: 'Các thread cùng process thường dùng chung không gian địa chỉ và tài nguyên process.' },
+      { prompt: 'Tiến trình đã sẵn sàng chạy nhưng chưa được cấp CPU ở trạng thái nào?', options: ['Ready', 'Terminated', 'New', 'Running'], correctOptionId: 'a', explanation: 'Ready biểu thị tiến trình có thể chạy và đang chờ scheduler cấp CPU.' },
+      { prompt: 'P1 cần 5 ms, P2 cần 3 ms; cả hai đến cùng lúc, FCFS chạy P1 trước. Thời gian chờ P2 là bao nhiêu?', options: ['5 ms', '3 ms', '8 ms', '0 ms'], correctOptionId: 'a', explanation: 'P2 chờ toàn bộ 5 ms chạy của P1 trước khi nhận CPU.' },
+      { prompt: 'Round Robin dùng quantum 2 ms; tác vụ cần 5 ms sau một lát thì được xử lý thế nào?', options: ['Đưa về cuối hàng đợi nếu vẫn còn thời gian CPU', 'Đánh dấu hoàn tất ngay', 'Chờ I/O dù không yêu cầu', 'Bị xóa khỏi hệ thống'], correctOptionId: 'a', explanation: 'Tác vụ chưa xong bị ngắt tại quantum và quay về hàng đợi sẵn sàng.' },
+      { prompt: 'Phát biểu nào mô tả đúng context switching?', options: ['Lưu trạng thái tác vụ hiện tại và khôi phục tác vụ khác, có chi phí', 'Tăng tốc CPU vật lý', 'Xóa bộ nhớ của tiến trình đang chạy', 'Chuyển mọi thread thành process mới'], correctOptionId: 'a', explanation: 'Chuyển ngữ cảnh cho phép đổi tác vụ trên CPU nhưng tiêu tốn thời gian xử lý.' },
+    ],
+  },
+  {
+    id: fixedId('21000000', 14), topicId: ids.operatingSystemsTopic, title: 'Quản lý bộ nhớ và bộ nhớ ảo',
+    description: 'Tìm hiểu không gian địa chỉ, paging, page fault và swapping.', expectedMinutes: 40,
+    theoryContent: `## Mục tiêu học tập\nMô tả không gian địa chỉ, paging, page fault và phân biệt page fault với lỗi chương trình.\n\n## Lý thuyết\nRAM lưu dữ liệu và lệnh đang được sử dụng. Mỗi process nhìn thấy không gian địa chỉ ảo riêng; đơn vị quản lý bộ nhớ của OS và MMU ánh xạ địa chỉ ảo sang khung trang (frame) vật lý. Paging chia không gian địa chỉ thành page có kích thước cố định và RAM thành frame tương ứng, giảm phân mảnh ngoài nhưng vẫn có thể có phân mảnh trong.\n\nBộ nhớ ảo cho phép tiến trình có không gian địa chỉ thuận tiện và hỗ trợ chỉ nạp các trang cần thiết. Nếu truy cập một trang chưa ở RAM, phần cứng gây page fault để OS xử lý: trang có thể được nạp từ lưu trữ hoặc truy cập có thể bị từ chối nếu không hợp lệ. Page fault hợp lệ không nhất thiết là lỗi ứng dụng. Swapping là chuyển dữ liệu/trang giữa RAM và lưu trữ; lưu trữ chậm hơn RAM nhiều nên thiếu RAM kéo dài làm hệ thống chậm.\n\n## Tóm tắt\nĐịa chỉ ảo được ánh xạ sang RAM; page fault kích hoạt xử lý khi ánh xạ/trang chưa sẵn có; swapping hỗ trợ bộ nhớ nhưng có chi phí I/O lớn.`,
+    exampleContent: `## Ví dụ minh họa\nGiả sử kích thước page là 4 KiB, một biến nằm tại địa chỉ ảo thuộc page số 5. Bảng trang ánh xạ page 5 sang frame 12; địa chỉ vật lý được tạo từ vị trí đầu frame 12 cộng độ lệch bên trong page.\n\nNếu page 5 chưa có trong RAM nhưng hợp lệ, OS nạp page từ lưu trữ vào một frame, cập nhật bảng trang rồi cho lệnh truy cập chạy lại. Nếu địa chỉ không thuộc vùng hợp lệ của process, OS báo lỗi truy cập thay vì nạp một trang bất kỳ.\n\n## Giải thích\nProcess dùng địa chỉ ảo nên không cần biết frame vật lý cụ thể. Bảng trang và quyền truy cập giúp cô lập process. Nạp trang từ lưu trữ gây độ trễ đáng kể so với truy cập RAM.`,
+    practiceGuide: `## Thực hành\nVới page 4 KiB, địa chỉ ảo 0x5123 thuộc page nào và có offset bao nhiêu? Chia địa chỉ cho 4096: page 5, offset 0x123. Sau đó mô tả các bước OS xử lý khi page chưa ở RAM.\n\n## Dễ nhầm\n- Page là đơn vị không gian ảo; frame là khung tương ứng trong RAM.\n- Page fault là sự kiện cần xử lý, không luôn là truy cập bất hợp lệ.\n- Swapping không làm RAM nhanh hơn; nó đánh đổi dung lượng lấy độ trễ lưu trữ.\n- Bộ nhớ ảo không đồng nghĩa RAM vật lý được mở rộng với cùng tốc độ.`,
+    questions: [
+      { prompt: 'MMU và bảng trang thường dùng để làm gì?', options: ['Ánh xạ địa chỉ ảo sang frame vật lý', 'Lập lịch tiến trình theo FCFS', 'Mã hóa nội dung ổ đĩa', 'Tạo thread mới'], correctOptionId: 'a', explanation: 'Bảng trang mô tả ánh xạ page ảo tới frame vật lý và quyền truy cập.' },
+      { prompt: 'Page và frame khác nhau thế nào?', options: ['Page thuộc không gian địa chỉ ảo, frame là khối trong RAM', 'Page luôn nằm trong CPU, frame nằm trong ổ đĩa', 'Hai từ luôn chỉ cùng một miền địa chỉ', 'Frame chỉ dùng cho hệ thống tập tin'], correctOptionId: 'a', explanation: 'Paging chia địa chỉ ảo thành page và RAM thành frame cùng kích thước.' },
+      { prompt: 'Page fault xảy ra với một địa chỉ hợp lệ nhưng trang chưa ở RAM. OS thường làm gì?', options: ['Nạp trang, cập nhật ánh xạ rồi tiếp tục lệnh', 'Xóa toàn bộ process', 'Bỏ qua mọi quyền bảo vệ', 'Đổi địa chỉ sang một process khác'], correctOptionId: 'a', explanation: 'OS có thể nạp trang hợp lệ vào RAM và tiếp tục thao tác gây fault.' },
+      { prompt: 'Page 4 KiB chứa địa chỉ 0x5123 có page number và offset nào?', options: ['Page 5, offset 0x123', 'Page 4, offset 0x123', 'Page 5, offset 0x5123', 'Page 0x123, offset 5'], correctOptionId: 'a', explanation: '0x5123 = 5 × 0x1000 + 0x123, nên page 5 có offset 0x123.' },
+      { prompt: 'Vì sao swapping quá thường xuyên làm hệ thống chậm?', options: ['Lưu trữ có độ trễ cao hơn RAM nên trao đổi trang tốn thời gian', 'Swapping làm CPU mất khả năng thực thi lệnh', 'Page table bị xóa vĩnh viễn', 'Mọi thread bị chuyển thành kernel'], correctOptionId: 'a', explanation: 'Đọc/ghi trang từ lưu trữ chậm hơn RAM nhiều, tạo áp lực I/O.' },
+    ],
+  },
+] as const;
+
 async function seedLessons() {
   for (const [index, lesson] of lessonExamples.entries()) {
     const { questions, ...lessonData } = lesson;
-    await prisma.lesson.upsert({ where: { id: lesson.id }, create: lessonData, update: lessonData });
+    await prisma.lesson.upsert({ where: { id: lesson.id }, create: lessonData, update: {} });
     const quizId = ids.quizzes[index];
     await prisma.quiz.upsert({ where: { lessonId: lesson.id }, create: { id: quizId, lessonId: lesson.id, title: `Quiz: ${lesson.title}` }, update: { title: `Quiz: ${lesson.title}` } });
     for (const [position, [prompt, correct, wrong, explanation]] of questions.entries()) {
@@ -139,6 +190,21 @@ async function seedLessons() {
       await prisma.quizQuestion.upsert({
         where: { quizId_position: { quizId, position } },
         create: { id, quizId, prompt, options, correctOptionId: correctFirst ? 'option-a' : 'option-b', explanation, position },
+        update: {},
+      });
+    }
+  }
+  for (const [index, lesson] of operatingSystemsLessons.entries()) {
+    const { questions, ...lessonData } = lesson;
+    await prisma.lesson.upsert({ where: { id: lesson.id }, create: lessonData, update: {} });
+    const lessonIndex = lessonExamples.length + index;
+    const quizId = ids.quizzes[lessonIndex];
+    await prisma.quiz.upsert({ where: { lessonId: lesson.id }, create: { id: quizId, lessonId: lesson.id, title: `Quiz: ${lesson.title}` }, update: { title: `Quiz: ${lesson.title}` } });
+    for (const [position, question] of questions.entries()) {
+      const options = question.options.map((label, optionIndex) => ({ id: ['a', 'b', 'c', 'd'][optionIndex], label }));
+      await prisma.quizQuestion.upsert({
+        where: { quizId_position: { quizId, position } },
+        create: { id: fixedId('23000000', lessonIndex * 10 + position + 1), quizId, ...question, options, position },
         update: {},
       });
     }
@@ -179,7 +245,7 @@ function buildSeedData(seedNow: Date, passwordHash: string): SeedData {
   ];
   const users: Prisma.UserCreateManyInput[] = studentRows;
   const courses: Prisma.CourseCreateManyInput[] = [{ id: ids.course, name: 'Computer Science Foundations', description: 'Seed course for local development.' }];
-  const topics: Prisma.TopicCreateManyInput[] = ids.topics.map(([id, name]) => ({ id, courseId: ids.course, name }));
+  const topics: Prisma.TopicCreateManyInput[] = canonicalTopics.map(({ id, name }) => ({ id, courseId: ids.course, name }));
   const classes: Prisma.ClassCreateManyInput[] = [
     { id: ids.classOne, name: 'Class A', teacherId: fixedId('10000000', 3) },
     { id: ids.classTwo, name: 'Class B', teacherId: fixedId('10000000', 3) },
@@ -230,6 +296,10 @@ function buildSeedData(seedNow: Date, passwordHash: string): SeedData {
   ];
   strongFinalScores.forEach((scores, studentIndex) => scores.forEach((score, topicIndex) => {
     const history = strongHistories[studentIndex];
+    if (topicIndex === 1) {
+      assessmentNumber += history.offsets.length;
+      return;
+    }
     addHistory(ids.students[studentIndex], ids.topics[topicIndex][0], score, history.offsets, history.shifts);
   }));
 
@@ -325,12 +395,77 @@ function failPreflight(reason: string): never {
   throw new Error(`Seed preflight failed: ${reason}`);
 }
 
-async function allFixtureRowsExist(data: SeedData, excludedPlanIds: string[] = []): Promise<boolean> {
+function canonicalizeLegacyTopic(value: unknown): unknown {
+  if (value === duplicateDatabaseTopicId) return ids.topics[5][0];
+  if (Array.isArray(value)) return value.map(canonicalizeLegacyTopic);
+  if (!value || typeof value !== 'object') return value;
+  const result = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, canonicalizeLegacyTopic(item)]));
+  if ((value as Record<string, unknown>).id === duplicateDatabaseTopicId) {
+    result.id = ids.topics[5][0];
+    if ((value as Record<string, unknown>).name === 'Databases') result.name = 'Database';
+  }
+  return result;
+}
+
+async function consolidateTopics(tx: Prisma.TransactionClient) {
+  const keeper = await tx.topic.findUnique({ where: { id: ids.topics[5][0] } });
+  if (!keeper || keeper.courseId !== ids.course || keeper.name !== 'Database') {
+    throw new Error('Topic consolidation requires the existing Database Topic ID to be intact');
+  }
+  const duplicate = await tx.topic.findUnique({ where: { id: duplicateDatabaseTopicId } });
+  if (duplicate) {
+    if (duplicate.courseId !== ids.course || duplicate.name !== 'Databases') {
+      throw new Error('Refusing to merge an unexpected Topic occupying the legacy Databases ID');
+    }
+    const [otherDatabaseNames, snapshotRefs] = await Promise.all([
+      tx.topic.count({ where: { courseId: ids.course, name: { in: ['Database', 'Databases'] }, id: { notIn: [keeper.id, duplicate.id] } } }),
+      tx.$queryRawUnsafe<Array<{ count: number }>>(
+        "SELECT ((SELECT count(*) FROM class_analysis_reports WHERE input_snapshot::text LIKE '%' || $1 || '%' OR analysis_result::text LIKE '%' || $1 || '%') + (SELECT count(*) FROM feedback_analyses WHERE input_snapshot::text LIKE '%' || $1 || '%' OR analysis_result::text LIKE '%' || $1 || '%'))::int AS count",
+        duplicateDatabaseTopicId,
+      ),
+    ]);
+    if (otherDatabaseNames || snapshotRefs[0]?.count) {
+      throw new Error('Topic merge stopped: duplicate names or immutable analysis snapshots reference the legacy Topic');
+    }
+    await tx.lesson.updateMany({ where: { topicId: duplicate.id }, data: { topicId: keeper.id } });
+    await tx.assessmentResult.updateMany({ where: { topicId: duplicate.id }, data: { topicId: keeper.id } });
+    await tx.studyTask.updateMany({ where: { topicId: duplicate.id }, data: { topicId: keeper.id } });
+    const contexts = await tx.temporaryContext.findMany({ select: { id: true, payload: true, replayResult: true } });
+    for (const context of contexts) {
+      const payload = canonicalizeLegacyTopic(context.payload) as Prisma.InputJsonValue;
+      const replayResult = context.replayResult === null ? null : canonicalizeLegacyTopic(context.replayResult) as Prisma.InputJsonValue;
+      if (JSON.stringify(payload) !== JSON.stringify(context.payload) || JSON.stringify(replayResult) !== JSON.stringify(context.replayResult)) {
+        await tx.temporaryContext.update({ where: { id: context.id }, data: { payload, replayResult: replayResult ?? Prisma.DbNull } });
+      }
+    }
+    await tx.topic.delete({ where: { id: duplicate.id } });
+  }
+
+  const databaseNames = await tx.topic.findMany({ where: { courseId: ids.course, name: { in: ['Database', 'Databases'] } }, select: { id: true, name: true } });
+  if (databaseNames.length !== 1 || databaseNames[0].id !== keeper.id || databaseNames[0].name !== 'Database') {
+    throw new Error('Topic merge stopped because Database/Databases are duplicated or the canonical Topic is missing');
+  }
+
+  const operatingSystems = await tx.topic.findUnique({ where: { id: ids.operatingSystemsTopic } });
+  const sameName = await tx.topic.findMany({ where: { courseId: ids.course, name: 'Operating Systems' } });
+  if (operatingSystems && (operatingSystems.courseId !== ids.course || operatingSystems.name !== 'Operating Systems')) {
+    throw new Error('Operating Systems Topic ID is already used by different data');
+  }
+  if (sameName.some(({ id }) => id !== ids.operatingSystemsTopic)) throw new Error('Operating Systems Topic already exists with an unexpected ID');
+  if (!operatingSystems) await tx.topic.create({ data: {
+    id: ids.operatingSystemsTopic,
+    courseId: ids.course,
+    name: 'Operating Systems',
+  } });
+}
+
+async function allFixtureRowsExist(data: SeedData, excludedPlanIds: string[] = [], excludedTopicIds: string[] = []): Promise<boolean> {
   const planIds = data.plans.map(({ id }) => id!).filter((id) => !excludedPlanIds.includes(id));
+  const topicIds = data.topics.map(({ id }) => id!).filter((id) => !excludedTopicIds.includes(id));
   const [users, courses, topics, classes, members, assessments, plans, tasks, feedback] = await Promise.all([
     prisma.user.count({ where: { id: { in: data.users.map(({ id }) => id!) } } }),
     prisma.course.count({ where: { id: { in: data.courses.map(({ id }) => id!) } } }),
-    prisma.topic.count({ where: { id: { in: data.topics.map(({ id }) => id!) } } }),
+    prisma.topic.count({ where: { id: { in: topicIds } } }),
     prisma.class.count({ where: { id: { in: data.classes.map(({ id }) => id!) } } }),
     prisma.classMember.count({ where: { OR: data.members.map(({ classId, studentId }) => ({ classId, studentId })) } }),
     prisma.assessmentResult.count({ where: { id: { in: data.assessments.map(({ id }) => id!) } } }),
@@ -340,7 +475,7 @@ async function allFixtureRowsExist(data: SeedData, excludedPlanIds: string[] = [
   ]);
   return users === data.users.length
     && courses === data.courses.length
-    && topics === data.topics.length
+    && topics === topicIds.length
     && classes === data.classes.length
     && members === data.members.length
     && assessments === data.assessments.length
@@ -377,7 +512,8 @@ async function preflight(data: SeedData, seedNow: Date): Promise<boolean> {
   if (existingNewClass && existingNewClass.teacherId !== ids.teacherTwo) failPreflight('the new Class ID belongs to another Teacher');
   if (existingAssessments.some((row) => {
     const expected = data.assessments.find(({ id }) => id === row.id)!;
-    return row.studentId !== expected.studentId || row.topicId !== expected.topicId;
+    return row.studentId !== expected.studentId || (row.topicId !== expected.topicId
+      && !(row.topicId === duplicateDatabaseTopicId && expected.topicId === ids.topics[5][0]));
   })) failPreflight('an AssessmentResult ID belongs to another Student or Topic');
   if (existingPlans.some((row) => {
     const expected = data.plans.find(({ id }) => id === row.id)!;
@@ -385,7 +521,8 @@ async function preflight(data: SeedData, seedNow: Date): Promise<boolean> {
   })) failPreflight('a StudyPlan ID belongs to another Student');
   if (existingTasks.some((row) => {
     const expected = data.tasks.find(({ id }) => id === row.id)!;
-    return row.studyPlanId !== expected.studyPlanId || row.topicId !== expected.topicId;
+    return row.studyPlanId !== expected.studyPlanId || (row.topicId !== expected.topicId
+      && !(row.topicId === duplicateDatabaseTopicId && expected.topicId === ids.topics[5][0]));
   })) failPreflight('a StudyTask ID belongs to another StudyPlan or Topic');
   if (existingFeedback.some((row) => {
     const expected = data.feedback.find(({ id }) => id === row.id)!;
@@ -394,6 +531,7 @@ async function preflight(data: SeedData, seedNow: Date): Promise<boolean> {
 
   const isComplete = await allFixtureRowsExist(data);
   if (isComplete) return true;
+  if (await allFixtureRowsExist(data, [], [ids.operatingSystemsTopic])) return true;
 
   if (await allFixtureRowsExist(data, [ids.emptyTasksPlan])) {
     const student = await prisma.user.findUnique({ where: { id: ids.students[6] }, select: { role: true, status: true } });
@@ -408,6 +546,7 @@ async function preflight(data: SeedData, seedNow: Date): Promise<boolean> {
 
   const currentPlanSeeds = data.plans.filter(({ status }) => status === StudyPlanStatus.ACTIVE || status === StudyPlanStatus.COMPLETED);
   const currentByStudent = new Map<string, Set<string>>();
+  const existingSeedPlanIds = new Set(existingPlans.map(({ id }) => id));
   const existingCurrentPlans = await prisma.studyPlan.findMany({
     where: { studentId: { in: currentPlanSeeds.map(({ studentId }) => studentId) }, status: { in: [StudyPlanStatus.ACTIVE, StudyPlanStatus.COMPLETED] } },
     select: { id: true, studentId: true },
@@ -417,7 +556,9 @@ async function preflight(data: SeedData, seedNow: Date): Promise<boolean> {
   }
   for (const plan of currentPlanSeeds) {
     const existingIds = currentByStudent.get(plan.studentId) ?? new Set<string>();
-    if ([...existingIds].some((id) => id !== plan.id)) failPreflight('a Student already has a different current plan');
+    if (!existingSeedPlanIds.has(plan.id!) && [...existingIds].some((id) => id !== plan.id)) {
+      failPreflight('a Student already has a different current plan');
+    }
     existingIds.add(plan.id!);
     currentByStudent.set(plan.studentId, existingIds);
   }
@@ -448,7 +589,10 @@ async function preflight(data: SeedData, seedNow: Date): Promise<boolean> {
     prisma.assessmentResult.findMany({ where: { studentId: { in: classStudentIds } }, select: { studentId: true } }),
     prisma.studyPlan.findMany({ where: { studentId: { in: classStudentIds } }, include: { tasks: true } }),
   ]);
-  const resultsById = new Map(existingClassResults.map((result) => [result.id, result]));
+  const resultsById = new Map(existingClassResults.map((result) => [result.id, {
+    ...result,
+    topicId: result.topicId === duplicateDatabaseTopicId ? ids.topics[5][0] : result.topicId,
+  }]));
   for (const result of data.assessments) if (!resultsById.has(result.id!)) {
     resultsById.set(result.id!, result as typeof existingClassResults[number]);
   }
@@ -467,7 +611,7 @@ async function preflight(data: SeedData, seedNow: Date): Promise<boolean> {
     return [...scoresByTopic.values()].map((scores) => scores.reduce((sum, score) => sum + score, 0) / scores.length);
   };
   const classAverages = averagesForClass(ids.classOne);
-  if (classAverages.length !== data.topics.length || classAverages.some((average) => average < 60)) {
+  if (classAverages.length !== data.topics.length - 1 || classAverages.some((average) => average < 60)) {
     failPreflight('Class A cannot meet the no-Weak-Topic scenario without changing existing results');
   }
   if (!averagesForClass(ids.classTwo).some((average) => average < 60)) failPreflight('Class B cannot meet the Weak Topic scenario without changing existing results');
@@ -544,10 +688,13 @@ async function preflight(data: SeedData, seedNow: Date): Promise<boolean> {
   for (const [studentIndex, topicIndexes] of [[0, ids.topics.map((_, index) => index)], [1, ids.topics.map((_, index) => index)], [2, ids.topics.map((_, index) => index)], [3, ids.topics.map((_, index) => index)], [4, [3, 4, 5, 6, 7]], [5, [3, 4, 5, 6, 7]]] as const) {
     for (const topicIndex of topicIndexes) {
       const count = [...resultsById.values()].filter((result) => result.studentId === ids.students[studentIndex] && result.topicId === ids.topics[topicIndex][0]).length;
-      if (count < 2 || count > 4) failPreflight('a seeded assessment history does not contain 2–4 attempts');
+      if (count < 2) failPreflight('a seeded assessment history does not contain at least two attempts');
     }
   }
-  if (existingPlansForScenarios.some((plan) => (currentByStudent.get(plan.studentId)?.size ?? 0) > 1)) failPreflight('a Student would have more than one current StudyPlan');
+  if (currentPlanSeeds.some((plan) => !existingPlansForScenarios.some(({ id }) => id === plan.id)
+    && [...(currentByStudent.get(plan.studentId) ?? [])].some((id) => id !== plan.id))) {
+    failPreflight('a Student would have more than one current StudyPlan');
+  }
   return false;
 }
 
@@ -557,28 +704,30 @@ async function seed() {
   const seedNow = new Date();
   const data = buildSeedData(seedNow, 'seed-password-placeholder');
   const complete = await preflight(data, seedNow);
-  if (complete) {
-    await seedLessons();
-    return;
+  if (!complete) {
+    const passwordHash = await argon2.hash(password, {
+      type: argon2.argon2id,
+      memoryCost: 19456,
+      timeCost: 2,
+      parallelism: 1,
+    });
+    data.users = data.users.map((user) => ({ ...user, passwordHash }));
   }
-
-  const passwordHash = await argon2.hash(password, {
-    type: argon2.argon2id,
-    memoryCost: 19456,
-    timeCost: 2,
-    parallelism: 1,
-  });
-  data.users = data.users.map((user) => ({ ...user, passwordHash }));
   await prisma.$transaction(async (tx) => {
-    await tx.user.createMany({ data: data.users, skipDuplicates: true });
-    await tx.course.createMany({ data: data.courses, skipDuplicates: true });
-    await tx.topic.createMany({ data: data.topics, skipDuplicates: true });
-    await tx.class.createMany({ data: data.classes, skipDuplicates: true });
-    await tx.classMember.createMany({ data: data.members, skipDuplicates: true });
-    await tx.assessmentResult.createMany({ data: data.assessments, skipDuplicates: true });
-    await tx.studyPlan.createMany({ data: data.plans, skipDuplicates: true });
-    await tx.studyTask.createMany({ data: data.tasks, skipDuplicates: true });
-    await tx.feedback.createMany({ data: data.feedback, skipDuplicates: true });
+    if (!complete) {
+      await tx.user.createMany({ data: data.users, skipDuplicates: true });
+      await tx.course.createMany({ data: data.courses, skipDuplicates: true });
+      await tx.topic.createMany({ data: data.topics, skipDuplicates: true });
+    }
+    await consolidateTopics(tx);
+    if (!complete) {
+      await tx.class.createMany({ data: data.classes, skipDuplicates: true });
+      await tx.classMember.createMany({ data: data.members, skipDuplicates: true });
+      await tx.assessmentResult.createMany({ data: data.assessments, skipDuplicates: true });
+      await tx.studyPlan.createMany({ data: data.plans, skipDuplicates: true });
+      await tx.studyTask.createMany({ data: data.tasks, skipDuplicates: true });
+      await tx.feedback.createMany({ data: data.feedback, skipDuplicates: true });
+    }
   });
   await seedLessons();
 }
