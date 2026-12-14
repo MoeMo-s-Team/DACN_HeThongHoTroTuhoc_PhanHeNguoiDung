@@ -1,6 +1,7 @@
 import { readFileSync, mkdtempSync, cpSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Ajv2020 from 'ajv/dist/2020';
 import { AI_TASK_KEYS } from './ai-task.registry';
 import { AiOutputValidator } from './ai-output.validator';
 
@@ -17,9 +18,11 @@ const stem = {
 const fixture = (kind: 'valid' | 'invalid', name: string) => JSON.parse(readFileSync(join(fixtures, kind, `${name}.json`), 'utf8'));
 
 describe('AiOutputValidator', () => {
-  it.each(AI_TASK_KEYS)('accepts the official valid output fixture for %s', (task) => {
+  it.each(AI_TASK_KEYS)('accepts a valid output for %s', (task) => {
     const input = fixture('valid', `${stem[task]}.input`);
-    const output = fixture('valid', `${stem[task]}.output`);
+    const output = task === 'STUDENT_LEARNING_ANALYSIS'
+      ? { strengths: [], areasToImprove: [], priorityTopics: [], reasons: ['Dựa trên kết quả học tập.', 'Ôn lại Data structures bằng ví dụ.'] }
+      : fixture('valid', `${stem[task]}.output`);
     expect(new AiOutputValidator().validate(task, input, output)).toEqual({ valid: true });
   });
 
@@ -89,6 +92,57 @@ describe('AiOutputValidator', () => {
     expect(validator.validate('ADMIN_FEEDBACK_GROUPING_STAGE1', grouping, {
       issueGroups: [{ title: 'First', summary: 'Summary', feedbackIds: ['foreign'] }],
     })).toMatchObject({ valid: false, code: 'AI_INVALID_STRUCTURE' });
+  });
+
+  it('accepts simple Vietnamese MVP commentary and rejects AI-generated classifications', () => {
+    const input = fixture('valid', 'student-learning-analysis.input');
+    const validator = new AiOutputValidator();
+
+    expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
+      strengths: [], areasToImprove: [], priorityTopics: [],
+      reasons: ['Bạn đang tiến bộ dựa trên kết quả đã có.', 'Thử giải thêm 3 bài tập về chủ đề đang học.'],
+    })).toEqual({ valid: true });
+
+    expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
+      strengths: ['Data structures is a strength'],
+      areasToImprove: [],
+      priorityTopics: [],
+      reasons: ['Bạn có nền tảng ban đầu.', 'Ôn lại một ví dụ.'],
+    })).toMatchObject({ valid: false, code: 'AI_INVALID_STRUCTURE' });
+
+    expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
+      strengths: [],
+      areasToImprove: [],
+      priorityTopics: [],
+      reasons: ['Bạn có nền tảng ban đầu.'],
+    })).toMatchObject({ valid: false, code: 'AI_INCOMPLETE_DATA' });
+
+    expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
+      strengths: [],
+      areasToImprove: [],
+      priorityTopics: [],
+      reasons: ['Bạn có nền tảng ban đầu.', 'Gợi ý một.', 'Gợi ý hai.', 'Gợi ý ba.', 'Gợi ý bốn.'],
+    })).toMatchObject({ valid: false, code: 'AI_INVALID_STRUCTURE' });
+
+    expect(validator.validate('STUDENT_LEARNING_ANALYSIS', input, {
+      strengths: [], areasToImprove: [], priorityTopics: [],
+      reasons: ['Kết quả hiện tại cho thấy bạn có thể tiếp tục rèn luyện.', 'Hãy thử thêm 3 bài tập mới và xem lại lời giải để củng cố cách suy luận.'],
+    })).toEqual({ valid: true });
+  });
+
+  it('accepts an output valid under the exact Ollama MVP schema', () => {
+    const schema = JSON.parse(readFileSync(join(__dirname, '../../../../ai/app/schemas/demo/student-learning-analysis.mvp.output.schema.json'), 'utf8'));
+    const output = {
+      strengths: [],
+      areasToImprove: [],
+      priorityTopics: [],
+      reasons: ['Kết quả hiện tại cho thấy bạn đã có nền tảng để tiếp tục.', 'Hãy luyện thêm vài bài tập và xem lại các bước giải.'],
+    };
+    const demoSchemaValidator = new Ajv2020({ allErrors: true }).compile(schema);
+    const input = fixture('valid', 'student-learning-analysis.input');
+
+    expect(demoSchemaValidator(output)).toBe(true);
+    expect(new AiOutputValidator().validate('STUDENT_LEARNING_ANALYSIS', input, output)).toEqual({ valid: true });
   });
 
   it('classifies empty plan content and blank nested required text as incomplete', () => {

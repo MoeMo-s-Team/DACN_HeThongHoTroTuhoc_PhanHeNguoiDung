@@ -76,7 +76,7 @@ test.describe('Administrator Phase 1', () => {
     await page.getByRole('combobox', { name: 'Tag', exact: true }).selectOption('UI_UX');
     await page.getByRole('button', { name: 'Áp dụng bộ lọc', exact: true }).click();
     await expect(page).toHaveURL(/rating=2/);
-    await expect(page.getByRole('button', { name: 'Phân tích tập phản hồi này bằng AI' })).toBeDisabled();
+    await expect(page.getByRole('link', { name: 'Phân tích tập phản hồi này bằng AI' })).toHaveAttribute('href', '/quan-tri/phan-hoi/phan-tich-ai?rating=2&tag=UI_UX');
     await page.reload();
     await expect(page.getByRole('combobox', { name: 'Tag', exact: true })).toHaveValue('UI_UX');
     await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
@@ -137,7 +137,7 @@ test.describe('Administrator Phase 1', () => {
       await page.getByRole('button', { name: 'Áp dụng bộ lọc', exact: true }).click();
       await expect.poll(() => new URL(page.url()).searchParams.get('fromDate')).toBe('2026-09-30T17:00:00.000Z');
       expect(new URL(page.url()).searchParams.get('toDate')).toBe('2026-10-02T16:59:59.999Z');
-      await expect(page.getByRole('button', { name: 'Phân tích tập phản hồi này bằng AI' })).toBeDisabled();
+      await expect(page.getByRole('link', { name: 'Phân tích tập phản hồi này bằng AI' })).toHaveAttribute('href', /phan-tich-ai\?fromDate=/);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath('administrator-feedback-mobile.png'), fullPage: true });
       await page.getByRole('link', { name: 'Lịch sử phân tích', exact: true }).click();

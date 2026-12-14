@@ -30,14 +30,22 @@ if [[ "${AI_RUNTIME_GPU:-0}" == "1" ]]; then
   COMPOSE+=(-f ai/compose.gpu.yaml)
 fi
 
-SOURCE_MODEL="$(python3 -c 'import json; print(json.load(open("deployment/model-manifest.json"))["ollama"]["sourceModel"])')"
-EXPECTED_DIGEST="$(python3 -c 'import json; print(json.load(open("deployment/model-manifest.json"))["modelDigest"])')"
+MANIFEST=deployment/model-manifest.json
+if [[ "${AI_RUNTIME_GPU:-0}" == "1" ]]; then
+  MANIFEST="deployment/${AI_RUNTIME_MODEL_MANIFEST:-model-manifest-t4.json}"
+fi
+SOURCE_MODEL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["ollama"]["sourceModel"])' "$MANIFEST")"
+EXPECTED_DIGEST="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["modelDigest"])' "$MANIFEST")"
 "${COMPOSE[@]}" up -d --wait ollama
 "${COMPOSE[@]}" exec -T ollama ollama pull "$SOURCE_MODEL"
 ACTUAL_PREFIX="$("${COMPOSE[@]}" exec -T ollama ollama list | awk -v model="$SOURCE_MODEL" '$1 == model {print $2}')"
 if [[ "$ACTUAL_PREFIX" != "${EXPECTED_DIGEST:0:12}" ]]; then
-  echo "Downloaded model digest does not match deployment/model-manifest.json; runtime will remain unavailable." >&2
+  echo "Downloaded model digest does not match $MANIFEST; runtime will remain unavailable." >&2
   exit 1
+fi
+
+if [[ "${AI_RUNTIME_GPU:-0}" == "1" ]]; then
+  "${COMPOSE[@]}" exec -T ollama ollama run "$SOURCE_MODEL" "" >/dev/null
 fi
 
 "${COMPOSE[@]}" up --build -d --wait runtime

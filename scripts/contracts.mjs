@@ -18,7 +18,7 @@ if (!['generate', 'check'].includes(mode)) {
 function generate(directory) {
   const openapi = join(directory, 'openapi.json');
   const types = join(directory, 'openapi.ts');
-  execFileSync('pnpm', ['--filter', '@dacn/api', 'exec', 'tsx', 'scripts/generate-openapi.ts', openapi], {
+  execFileSync('pnpm', ['--filter', '@dacn/api', 'exec', 'ts-node', 'scripts/generate-openapi.ts', openapi], {
     cwd: root,
     stdio: 'inherit',
     shell: true,
