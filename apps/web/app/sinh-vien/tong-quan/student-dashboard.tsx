@@ -147,12 +147,14 @@ export function StudentDashboard() {
                 <th scope="col" className="py-3 pr-4">Chủ đề</th>
                 <th scope="col" className="py-3 pr-4">Điểm</th>
                 <th scope="col" className="py-3 pr-4">Trạng thái</th>
+                <th scope="col" className="py-3 pr-4">Độ bao phủ Quiz</th>
                 <th scope="col" className="py-3">Ngày đánh giá</th>
               </tr></thead>
               <tbody>{data.assessmentResults.map((result) => <tr key={result.topic.id} className="border-b border-ink/30">
                 <td className="py-3 pr-4 font-semibold">{result.topic.name}</td>
                 <td className="py-3 pr-4">{result.score}</td>
                 <td className="py-3 pr-4">{assessmentClassificationLabel[result.classification]}</td>
+                <td className="py-3 pr-4">{result.quizzedLessons == null ? '—' : `${result.quizzedLessons}/${result.totalLessons}`}</td>
                 <td className="py-3">{formatDate(result.evaluatedAt)}</td>
               </tr>)}</tbody>
             </table>

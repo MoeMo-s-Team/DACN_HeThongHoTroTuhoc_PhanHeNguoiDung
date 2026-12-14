@@ -8,6 +8,7 @@ import { AiService } from '../ai/ai.service';
 import { createDacnSyntheticEntityId, isApprovedDacnStudyPlanId } from '../ai/ai-synthetic-data-scope';
 import { ApplyStudyPlanRequestDto, StudyPlanTaskEditDto } from './study-plan-apply.dto';
 import { isValidAvailableMinutes } from './study-context.service';
+import { matchStudyTaskLesson } from './study-task-lesson-matcher';
 
 type PreviewTask = {
   previewTaskId: string; topic: { id: string; name: string }; title: string; goal: string;
@@ -77,7 +78,7 @@ export class StudyPlanApplyService {
     if (user.role !== 'STUDENT') throw new ForbiddenException({ code: 'FORBIDDEN_RESOURCE', message: 'Không có quyền truy cập tài nguyên này.', details: null });
     const plan = await this.prisma.studyPlan.findFirst({
       where: { studentId: user.id, status: { in: [StudyPlanStatus.ACTIVE, StudyPlanStatus.COMPLETED] } },
-      include: { tasks: { include: { topic: { select: { id: true, name: true } } }, orderBy: { dueDate: 'asc' } } },
+      include: { tasks: { include: { topic: { select: { id: true, name: true } }, lesson: { select: { id: true, title: true } } }, orderBy: { dueDate: 'asc' } } },
     });
     if (!plan) return { plan: null, tasks: [] };
     return {
@@ -85,7 +86,8 @@ export class StudyPlanApplyService {
         startDate: plan.startDate.toISOString(), endDate: plan.endDate.toISOString(), status: plan.status },
       tasks: plan.tasks.map((task) => ({ id: task.id, topic: task.topic, title: task.title, goal: task.goal,
         expectedMinutes: task.expectedMinutes, dueDate: task.dueDate.toISOString(), priority: task.priority,
-        status: task.status, completedAt: task.completedAt?.toISOString() ?? null })),
+        status: task.status, completedAt: task.completedAt?.toISOString() ?? null,
+        lessonId: task.lesson?.id ?? null, lessonTitle: task.lesson?.title ?? null })),
     };
   }
 
@@ -119,6 +121,11 @@ export class StudyPlanApplyService {
       const topicIds = [...new Set(validated.tasks.map((task) => task.topicId))];
       const topics = await tx.topic.findMany({ where: { id: { in: topicIds }, courseId: MVP_COURSE_ID }, select: { id: true } });
       if (topics.length !== topicIds.length) throw stalePreview();
+      const lessons = await tx.lesson.findMany({
+        where: { topicId: { in: topicIds }, isPublished: true },
+        select: { id: true, topicId: true, title: true, description: true, isPublished: true },
+      });
+      const tasksWithLessons = validated.tasks.map((task) => ({ ...task, lesson: matchStudyTaskLesson(task, lessons) }));
 
       let current: { id: string } | null;
       if (this.ai.isDacnDatabase() && payload.dacnSyntheticScope === 'CP-002-DACN-SYNTHETIC') {
@@ -147,12 +154,12 @@ export class StudyPlanApplyService {
           startDate: now,
           endDate: validated.targetDeadline,
           status: StudyPlanStatus.ACTIVE,
-          tasks: { create: validated.tasks.map(({ topicId, title, goal, expectedMinutes, dueDate, priority }) => ({
+          tasks: { create: tasksWithLessons.map(({ topicId, title, goal, expectedMinutes, dueDate, priority, lesson }) => ({
             ...(payload.dacnSyntheticScope === 'CP-002-DACN-SYNTHETIC' ? { id: createDacnSyntheticEntityId('task') } : {}),
-            topicId, title, goal, expectedMinutes, dueDate: new Date(dueDate), priority,
+            topicId, lessonId: lesson?.id ?? null, title, goal, expectedMinutes, dueDate: new Date(dueDate), priority,
           })) },
         },
-        include: { tasks: { include: { topic: { select: { id: true, name: true } } }, orderBy: { dueDate: 'asc' } } },
+        include: { tasks: { include: { topic: { select: { id: true, name: true } }, lesson: { select: { id: true, title: true } } }, orderBy: { dueDate: 'asc' } } },
       });
       const result = {
         replayed: false,
@@ -160,7 +167,8 @@ export class StudyPlanApplyService {
           startDate: plan.startDate.toISOString(), endDate: plan.endDate.toISOString(), status: plan.status, createdAt: plan.createdAt.toISOString() },
         tasks: plan.tasks.map((task) => ({ id: task.id, topic: task.topic, title: task.title, goal: task.goal,
           expectedMinutes: task.expectedMinutes, dueDate: task.dueDate.toISOString(), priority: task.priority,
-          status: task.status, completedAt: task.completedAt?.toISOString() ?? null })),
+          status: task.status, completedAt: task.completedAt?.toISOString() ?? null,
+          lessonId: task.lesson?.id ?? null, lessonTitle: task.lesson?.title ?? null })),
       };
       const consumedAt = new Date();
       const updated = await tx.temporaryContext.updateMany({

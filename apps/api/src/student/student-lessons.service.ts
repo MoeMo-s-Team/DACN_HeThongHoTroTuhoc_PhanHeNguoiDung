@@ -1,6 +1,9 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { AuthUser } from '../auth/auth.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { getStudentTopicMastery } from './student-topic-mastery.service';
+import { masteryResultView } from './student-dashboard.service';
 
 type Answer = { questionId: string; optionId: string };
 type Option = { id: string; label: string };
@@ -88,7 +91,7 @@ export class StudentLessonsService {
     this.assertStudent(user);
     const quiz = await this.prisma.quiz.findUnique({
       where: { id: quizId },
-      include: { lesson: { select: { isPublished: true } }, questions: { orderBy: { position: 'asc' } } },
+      include: { lesson: { select: { isPublished: true, topic: { select: { id: true } } } }, questions: { orderBy: { position: 'asc' } } },
     });
     if (!quiz || !quiz.lesson.isPublished || !quiz.questions.length) throw notFound();
     const answerByQuestion = new Map(answers.map((answer) => [answer.questionId, answer.optionId]));
@@ -116,26 +119,37 @@ export class StudentLessonsService {
     });
     const correctAnswers = review.filter((item) => item.isCorrect).length;
     const score = Math.round(correctAnswers / review.length * 10000) / 100;
-    const attempt = await this.prisma.quizAttempt.create({
-      data: { studentId: user.id, quizId, correctAnswers, totalQuestions: review.length, score, review },
-    });
-    return {
-      id: attempt.id,
-      totalQuestions: attempt.totalQuestions,
-      correctAnswers: attempt.correctAnswers,
-      score: Number(attempt.score),
-      submittedAt: attempt.submittedAt,
-      review: attempt.review,
-    };
+    const result = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "users" WHERE "id" = ${user.id}::uuid FOR UPDATE`;
+      const attempt = await tx.quizAttempt.create({
+        data: { studentId: user.id, quizId, correctAnswers, totalQuestions: review.length, score, review },
+      });
+      const topicMastery = (await getStudentTopicMastery(tx, user.id)).find((item) => item.topic.id === quiz.lesson.topic.id);
+      if (!topicMastery) throw new Error('Submitted quiz did not contribute to Topic mastery.');
+      return {
+        id: attempt.id,
+        totalQuestions: attempt.totalQuestions,
+        correctAnswers: attempt.correctAnswers,
+        score: Number(attempt.score),
+        submittedAt: attempt.submittedAt,
+        review: attempt.review,
+        topicMastery: masteryResultView(topicMastery),
+      };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+    return result;
   }
 
   async attempt(user: AuthUser, attemptId: string) {
     this.assertStudent(user);
     const attempt = await this.prisma.quizAttempt.findFirst({
       where: { id: attemptId, studentId: user.id },
-      include: { quiz: { select: { title: true, lesson: { select: { id: true, title: true } } } } },
+      include: { quiz: { select: { title: true, lesson: { select: { id: true, title: true, topic: { select: { id: true } } } } } } },
     });
     if (!attempt) throw notFound();
+    const topicMastery = (await this.prisma.$transaction((tx) => getStudentTopicMastery(tx, user.id), {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+    })).find((item) => item.topic.id === attempt.quiz.lesson.topic.id);
+    if (!topicMastery) throw new Error('Stored quiz attempt has no Topic mastery.');
     return {
       id: attempt.id,
       lesson: attempt.quiz.lesson,
@@ -145,6 +159,7 @@ export class StudentLessonsService {
       score: Number(attempt.score),
       submittedAt: attempt.submittedAt,
       review: attempt.review,
+      topicMastery: masteryResultView(topicMastery),
     };
   }
 }

@@ -77,7 +77,7 @@ export class AiSyntheticDataScopeService {
 
     if (task === 'STUDENT_LEARNING_ANALYSIS') {
       return (input.goal === null || syntheticGoals.has(String(input.goal).trim()))
-        && this.hasSeedAssessmentReferences(user.id, input.assessments);
+        && this.hasSeedMasteryReferences(user.id, input.assessments);
     }
 
     if (task === 'STUDENT_STUDY_PLAN_GENERATION') {
@@ -85,27 +85,46 @@ export class AiSyntheticDataScopeService {
         || ![120, 180, 240, 300].includes(Number(input.availableMinutesPerWeek))
         || input.targetDeadline !== syntheticGenerationDeadline
         || !this.hasSeedTopicReferences(input.topics)) return false;
-      return this.hasSeedAssessmentReferences(user.id, input.assessments);
+      return this.hasSeedMasteryReferences(user.id, input.assessments);
     }
 
     if (task === 'STUDENT_STUDY_PLAN_ADJUSTMENT') {
       if (!syntheticGoals.has(String(input.goal).trim()) || !Array.isArray(input.todoTasks) || !input.todoTasks.length) return false;
-      return input.todoTasks.every((item) => object(item)
+      const tasksValid = input.todoTasks.every((item) => object(item)
         && isApprovedDacnStudyTaskId(item.taskId)
         && typeof item.title === 'string'
-        && item.title.trim().length > 0);
+        && item.title.trim().length > 0
+        && isSeedId(item.topicId, seedTopicPrefix));
+      if (!tasksValid || !Array.isArray(input.topicMastery)) return false;
+      if (!input.topicMastery.length) return true;
+      const taskTopicIds = new Set(input.todoTasks.map((item) => object(item) ? item.topicId : null));
+      if (!input.topicMastery.every((item) => object(item) && taskTopicIds.has(item.topicId) && isSeedId(item.topicId, seedTopicPrefix))) return false;
+      return this.hasSeedMasteryReferences(user.id, input.topicMastery);
     }
 
     return false;
   }
 
-  private async hasSeedAssessmentReferences(studentId: string, input: unknown): Promise<boolean> {
+  private async hasSeedMasteryReferences(studentId: string, input: unknown): Promise<boolean> {
     if (!Array.isArray(input) || !input.length || !input.every((item) => object(item) && isSeedId(item.topicId, seedTopicPrefix))) return false;
-    const rows = await this.prisma.assessmentResult.findMany({
-      where: { studentId, topic: { courseId: MVP_COURSE_ID } },
-      select: { id: true, topicId: true },
-    });
-    return rows.length > 0 && rows.every((row) => isSeedId(row.id, seedAssessmentPrefix) && isSeedId(row.topicId, seedTopicPrefix));
+    const [assessmentRows, attempts] = await Promise.all([
+      this.prisma.assessmentResult.findMany({
+        where: { studentId, topic: { courseId: MVP_COURSE_ID } },
+        select: { id: true, topicId: true },
+      }),
+      this.prisma.quizAttempt.findMany({
+        where: { studentId, quiz: { lesson: { topic: { courseId: MVP_COURSE_ID } } } },
+        select: { quiz: { select: { lesson: { select: { id: true, topicId: true } } } } },
+      }),
+    ]);
+    if (assessmentRows.some((row) => !isSeedId(row.id, seedAssessmentPrefix) || !isSeedId(row.topicId, seedTopicPrefix))) return false;
+    if (attempts.some((attempt) => !isSeedId(attempt.quiz.lesson.id, '21000000-')
+      || !isSeedId(attempt.quiz.lesson.topicId, seedTopicPrefix))) return false;
+    const sourceTopicIds = new Set([
+      ...assessmentRows.map((row) => row.topicId),
+      ...attempts.map((attempt) => attempt.quiz.lesson.topicId),
+    ]);
+    return sourceTopicIds.size > 0 && input.every((item) => object(item) && sourceTopicIds.has(String(item.topicId)));
   }
 
   private hasSeedTopicReferences(input: unknown): boolean {

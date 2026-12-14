@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { components } from '@dacn/contracts';
 import { apiRequest } from '../../../../auth/api';
@@ -13,6 +13,7 @@ type Attempt = components['schemas']['QuizAttemptResultDto'];
 
 export function StudentLessonQuiz({ lessonId }: Readonly<{ lessonId: string }>) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const quiz = useQuery({ queryKey: ['student', 'lesson-quiz', lessonId], queryFn: () => apiRequest<Quiz>('/student/lessons/' + lessonId + '/quiz'), retry: false });
   const submit = useMutation({
@@ -20,7 +21,10 @@ export function StudentLessonQuiz({ lessonId }: Readonly<{ lessonId: string }>) 
       method: 'POST',
       body: JSON.stringify({ answers: Object.entries(answers).map(([questionId, optionId]) => ({ questionId, optionId })) }),
     }),
-    onSuccess: (attempt) => router.push('/sinh-vien/bai-hoc/' + lessonId + '/ket-qua/' + attempt.id),
+    onSuccess: async (attempt) => {
+      await Promise.all(['dashboard', 'assessment-results', 'lessons'].map((key) => queryClient.invalidateQueries({ queryKey: ['student', key] })));
+      router.push('/sinh-vien/bai-hoc/' + lessonId + '/ket-qua/' + attempt.id);
+    },
   });
   const allAnswered = !!quiz.data?.questions.length && quiz.data.questions.every((question) => answers[question.id]);
   return <div className="grid w-full gap-8 px-5 py-8 sm:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:px-6">

@@ -13,7 +13,7 @@ export type AiTaskDefinition = {
   inputSchema: string;
   outputSchema: string;
   contractVersion: '1.0';
-  schemaPackVersion: 'release1';
+  schemaPackVersion: 'release1' | 'release2';
   promptVersion: string;
   validateSemantics: (input: Record<string, unknown>, output: Record<string, unknown>) => AiSemanticFailure | undefined;
 };
@@ -74,8 +74,8 @@ const definitions: Record<AiTaskKey, AiTaskDefinition> = {
     inputSchema: 'student-study-plan-adjustment.input.schema.json',
     outputSchema: 'student-study-plan-adjustment.output.schema.json',
     contractVersion: '1.0',
-    schemaPackVersion: 'release1',
-    promptVersion: 'stu-study-adjust-v1',
+    schemaPackVersion: 'release2',
+    promptVersion: 'stu-study-adjust-v2',
     validateSemantics: (input, output) => {
       const tasks = objects(output.changes);
       const allowedIds = objects(input.todoTasks).map((item) => item.taskId);

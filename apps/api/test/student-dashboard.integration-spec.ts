@@ -22,6 +22,11 @@ const ids = {
   taskNearDue: '92000000-0000-4000-8000-000000000022',
   taskCompleted: '92000000-0000-4000-8000-000000000023',
   emptyPlan: '92000000-0000-4000-8000-000000000024',
+  lessonAlgorithms: '92000000-0000-4000-8000-000000000040',
+  quizAlgorithms: '92000000-0000-4000-8000-000000000041',
+  questionAlgorithms: '92000000-0000-4000-8000-000000000042',
+  attemptOld: '92000000-0000-4000-8000-000000000043',
+  attemptOther: '92000000-0000-4000-8000-000000000044',
 };
 
 describe('Student dashboard API (PostgreSQL)', () => {
@@ -45,6 +50,9 @@ describe('Student dashboard API (PostgreSQL)', () => {
 
     await prisma.studyTask.deleteMany({ where: { studyPlanId: ids.plan } });
     await prisma.studyPlan.deleteMany({ where: { id: ids.plan } });
+    await prisma.quizAttempt.deleteMany({ where: { quizId: ids.quizAlgorithms } });
+    await prisma.quiz.deleteMany({ where: { id: ids.quizAlgorithms } });
+    await prisma.lesson.deleteMany({ where: { id: ids.lessonAlgorithms } });
     await prisma.assessmentResult.deleteMany({ where: { studentId: { in: [ids.student, ids.otherStudent] } } });
     await prisma.topic.deleteMany({ where: { id: { in: [ids.topicAlgorithms, ids.topicDatabases, ids.topicOtherCourse] } } });
     await prisma.course.deleteMany({ where: { id: ids.otherCourse } });
@@ -65,6 +73,13 @@ describe('Student dashboard API (PostgreSQL)', () => {
       { id: ids.topicAlgorithms, courseId: ids.course, name: 'Algorithms' },
       { id: ids.topicDatabases, courseId: ids.course, name: 'Databases' },
     ] });
+    await prisma.lesson.create({ data: {
+      id: ids.lessonAlgorithms, topicId: ids.topicAlgorithms, title: 'Algorithm test lesson', description: 'Integration test lesson',
+      theoryContent: 'Theory', exampleContent: 'Example', isPublished: true,
+      quiz: { create: { id: ids.quizAlgorithms, title: 'Algorithm test quiz', questions: { create: [
+        { id: ids.questionAlgorithms, prompt: 'Choose the correct option', options: [{ id: 'a', label: 'Correct' }, { id: 'b', label: 'Wrong' }], correctOptionId: 'a', explanation: 'Test explanation', position: 1 },
+      ] } } },
+    } });
     await prisma.course.create({ data: {
       id: ids.otherCourse,
       name: 'Out of Scope Course',
@@ -76,6 +91,12 @@ describe('Student dashboard API (PostgreSQL)', () => {
       { studentId: ids.student, topicId: ids.topicDatabases, score: 60, evaluatedAt: new Date(now.getTime() - 15 * 60 * 1000) },
       { studentId: ids.otherStudent, topicId: ids.topicAlgorithms, score: 100, evaluatedAt: new Date(now.getTime() - 5 * 60 * 1000) },
       { studentId: ids.student, topicId: ids.topicOtherCourse, score: 100, evaluatedAt: new Date(now.getTime() - 1 * 60 * 1000) },
+    ] });
+    await prisma.quizAttempt.createMany({ data: [
+      { id: ids.attemptOld, studentId: ids.student, quizId: ids.quizAlgorithms, correctAnswers: 0, totalQuestions: 1, score: 40,
+        review: [], submittedAt: new Date(now.getTime() - 2 * 60 * 1000) },
+      { id: ids.attemptOther, studentId: ids.otherStudent, quizId: ids.quizAlgorithms, correctAnswers: 1, totalQuestions: 1, score: 100,
+        review: [], submittedAt: new Date(now.getTime() - 2 * 60 * 1000) },
     ] });
     await prisma.studyPlan.create({ data: {
       id: ids.plan,
@@ -97,6 +118,9 @@ describe('Student dashboard API (PostgreSQL)', () => {
     if (prisma) {
       await prisma.studyTask.deleteMany({ where: { studyPlanId: ids.plan } });
       await prisma.studyPlan.deleteMany({ where: { id: ids.plan } });
+      await prisma.quizAttempt.deleteMany({ where: { quizId: ids.quizAlgorithms } });
+      await prisma.quiz.deleteMany({ where: { id: ids.quizAlgorithms } });
+      await prisma.lesson.deleteMany({ where: { id: ids.lessonAlgorithms } });
       await prisma.assessmentResult.deleteMany({ where: { studentId: { in: [ids.student, ids.otherStudent] } } });
       await prisma.topic.deleteMany({ where: { id: { in: [ids.topicAlgorithms, ids.topicDatabases, ids.topicOtherCourse] } } });
       await prisma.course.deleteMany({ where: { id: ids.otherCourse } });
@@ -141,8 +165,10 @@ describe('Student dashboard API (PostgreSQL)', () => {
     const response = await request(app.getHttpServer()).get('/api/v1/student/assessment-results')
       .set('Authorization', `Bearer ${studentToken}`).expect(200);
     expect(response.body).toEqual({ items: expect.arrayContaining([
-      { topic: { id: ids.topicAlgorithms, name: 'Algorithms' }, score: 80, classification: 'GOOD', evaluatedAt: expect.any(String) },
-      { topic: { id: ids.topicDatabases, name: 'Databases' }, score: 60, classification: 'NEEDS_REINFORCEMENT', evaluatedAt: expect.any(String) },
+      expect.objectContaining({ topic: { id: ids.topicAlgorithms, name: 'Algorithms' }, score: 52, assessmentScore: 80, quizAverageScore: 40,
+        quizzedLessons: 1, totalLessons: 1, classification: 'PRIORITY', evaluatedAt: expect.any(String) }),
+      expect.objectContaining({ topic: { id: ids.topicDatabases, name: 'Databases' }, score: 60, assessmentScore: 60, quizAverageScore: null,
+        quizzedLessons: null, totalLessons: null, classification: 'NEEDS_REINFORCEMENT', evaluatedAt: expect.any(String) }),
     ]) });
     expect(response.body.items).toHaveLength(2);
     expect(JSON.stringify(response.body)).not.toContain('Other course topic');
@@ -164,8 +190,10 @@ describe('Student dashboard API (PostgreSQL)', () => {
       .set('Authorization', `Bearer ${studentToken}`).expect(200);
 
     expect(response.body.assessmentResults).toEqual(expect.arrayContaining([
-      { topic: { id: ids.topicAlgorithms, name: 'Algorithms' }, score: 80, classification: 'GOOD', evaluatedAt: expect.any(String) },
-      { topic: { id: ids.topicDatabases, name: 'Databases' }, score: 60, classification: 'NEEDS_REINFORCEMENT', evaluatedAt: expect.any(String) },
+      expect.objectContaining({ topic: { id: ids.topicAlgorithms, name: 'Algorithms' }, score: 52, assessmentScore: 80, quizAverageScore: 40,
+        quizzedLessons: 1, totalLessons: 1, classification: 'PRIORITY', evaluatedAt: expect.any(String) }),
+      expect.objectContaining({ topic: { id: ids.topicDatabases, name: 'Databases' }, score: 60, assessmentScore: 60, quizAverageScore: null,
+        quizzedLessons: null, totalLessons: null, classification: 'NEEDS_REINFORCEMENT', evaluatedAt: expect.any(String) }),
     ]));
     expect(response.body.assessmentResults).toHaveLength(2);
     expect(response.body.currentPlan).toMatchObject({
@@ -290,5 +318,42 @@ describe('Student dashboard API (PostgreSQL)', () => {
     } finally {
       await prisma.studyPlan.delete({ where: { id: ids.emptyPlan } });
     }
+  });
+
+  it('includes legacy attempts, recomputes retries without accumulation, and scopes mastery by Student', async () => {
+    const studentToken = await token(ids.student);
+    const submit = (optionId: string) => request(app.getHttpServer()).post(`/api/v1/student/quizzes/${ids.quizAlgorithms}/attempts`)
+      .set('Authorization', `Bearer ${studentToken}`).send({ answers: [{ questionId: ids.questionAlgorithms, optionId }] });
+
+    const first = await submit('a').expect(201);
+    expect(first.body).toMatchObject({ score: 100, topicMastery: { score: 94, assessmentScore: 80, quizAverageScore: 100 } });
+    const afterReload = await request(app.getHttpServer()).get('/api/v1/student/assessment-results')
+      .set('Authorization', `Bearer ${studentToken}`).expect(200);
+    expect(afterReload.body.items.find((item: { topic: { id: string } }) => item.topic.id === ids.topicAlgorithms).score).toBe(94);
+
+    const retry = await submit('b').expect(201);
+    expect(retry.body).toMatchObject({ score: 0, topicMastery: { score: 24, assessmentScore: 80, quizAverageScore: 0 } });
+    expect(await prisma.quizAttempt.count({ where: { studentId: ids.student, quizId: ids.quizAlgorithms } })).toBe(3);
+    await prisma.assessmentResult.create({ data: { studentId: ids.student, topicId: ids.topicAlgorithms, score: 20,
+      evaluatedAt: new Date(now.getTime() + 60 * 1000) } });
+    const afterAssessment = await request(app.getHttpServer()).get('/api/v1/student/assessment-results')
+      .set('Authorization', `Bearer ${studentToken}`).expect(200);
+    expect(afterAssessment.body.items.find((item: { topic: { id: string } }) => item.topic.id === ids.topicAlgorithms))
+      .toMatchObject({ score: 6, assessmentScore: 20, quizAverageScore: 0 });
+    expect(await prisma.quizAttempt.count({ where: { studentId: ids.student, quizId: ids.quizAlgorithms } })).toBe(3);
+    const otherResults = await request(app.getHttpServer()).get('/api/v1/student/assessment-results')
+      .set('Authorization', `Bearer ${await token(ids.otherStudent)}`).expect(200);
+    expect(otherResults.body.items.find((item: { topic: { id: string } }) => item.topic.id === ids.topicAlgorithms).score).toBe(100);
+    expect(retry.body.topicMastery.score).not.toBe(first.body.topicMastery.score);
+
+    await Promise.all([submit('a').expect(201), submit('b').expect(201)]);
+    const latestAttempt = await prisma.quizAttempt.findFirst({ where: { studentId: ids.student, quizId: ids.quizAlgorithms },
+      orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }] });
+    if (!latestAttempt) throw new Error('Concurrent quiz attempts were not persisted.');
+    const afterConcurrentSubmissions = await request(app.getHttpServer()).get('/api/v1/student/assessment-results')
+      .set('Authorization', `Bearer ${studentToken}`).expect(200);
+    const effective = afterConcurrentSubmissions.body.items.find((item: { topic: { id: string } }) => item.topic.id === ids.topicAlgorithms);
+    expect(effective.quizAverageScore).toBe(Number(latestAttempt.score));
+    expect(effective.score).toBeCloseTo(20 * 0.3 + Number(latestAttempt.score) * 0.7);
   });
 });

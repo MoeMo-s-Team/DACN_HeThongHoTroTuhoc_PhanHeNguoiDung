@@ -21,6 +21,10 @@ SCHEMA_FILES = {
     "inference-success-envelope.schema.json",
     *(item[key] for item in TASKS.values() for key in ("input_schema", "output_schema")),
 }
+SCHEMA_RELEASE2_FILES = {
+    "student-study-plan-adjustment.input.schema.json",
+    "student-study-plan-adjustment.output.schema.json",
+}
 
 
 class InferenceEngine(Protocol):
@@ -29,10 +33,10 @@ class InferenceEngine(Protocol):
     async def ready(self) -> bool: ...
 
 
-def _validators(schema_directory: Path) -> dict[str, Draft202012Validator]:
+def _validators(schema_directory: Path, expected_files: set[str], release: str) -> dict[str, Draft202012Validator]:
     files = {path.name for path in schema_directory.glob("*.schema.json")}
-    if files != SCHEMA_FILES or len(files) != 15:
-        raise RuntimeError("Release 1 schema inventory is invalid")
+    if files != expected_files:
+        raise RuntimeError(f"{release} schema inventory is invalid")
     checksums = {}
     for line in (schema_directory / "SHA256SUMS").read_text().splitlines():
         digest, name = line.split("  ", 1)
@@ -41,7 +45,7 @@ def _validators(schema_directory: Path) -> dict[str, Draft202012Validator]:
         hashlib.sha256((schema_directory / name).read_bytes()).hexdigest() != digest
         for name, digest in checksums.items()
     ):
-        raise RuntimeError("Release 1 schema checksum is invalid")
+        raise RuntimeError(f"{release} schema checksum is invalid")
     result = {}
     for name in sorted(files):
         schema = json.loads((schema_directory / name).read_text())
@@ -92,7 +96,14 @@ def _prompt(task: str, request: dict, schema: dict) -> str:
 def create_app(
     settings: RuntimeSettings, engine: InferenceEngine | None = None, schema_directory: Path = SCHEMA_DIR
 ) -> FastAPI:
-    schemas = _validators(schema_directory)
+    schema_directories = {
+        "release1": schema_directory,
+        "release2": schema_directory.parent / "release2",
+    }
+    schemas = {
+        "release1": _validators(schema_directories["release1"], SCHEMA_FILES, "Release 1"),
+        "release2": _validators(schema_directories["release2"], SCHEMA_RELEASE2_FILES, "Release 2"),
+    }
     generation_schemas = {}
     for task, definition in TASKS.items():
         filename = definition.get("generation_schema")
@@ -143,17 +154,18 @@ def create_app(
         task = body.get("task")
         if not isinstance(task, str) or task not in TASKS:
             return _error(400, request_id, "UNSUPPORTED_TASK", "Unsupported AI task")
-        if list(schemas["inference-request-envelope.schema.json"].iter_errors(body)):
+        if list(schemas["release1"]["inference-request-envelope.schema.json"].iter_errors(body)):
             return _error(400, request_id, "INVALID_REQUEST", "Invalid inference request")
 
         definition = TASKS[task]
-        input_validator = schemas[definition["input_schema"]]
+        schema_pack = definition.get("schema_pack_version", "release1")
+        input_validator = schemas[schema_pack][definition["input_schema"]]
         if list(input_validator.iter_errors(body["input"])):
             return _error(400, request_id, "INVALID_REQUEST", "Invalid inference request")
 
         output_schema = generation_schemas.get(task)
         if output_schema is None:
-            output_schema = json.loads((schema_directory / definition["output_schema"]).read_text())
+            output_schema = json.loads((schema_directories[schema_pack] / definition["output_schema"]).read_text())
         try:
 
             async def generate_if_ready() -> str:

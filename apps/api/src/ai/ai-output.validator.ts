@@ -21,6 +21,10 @@ const RELEASED_SCHEMA_FILES = [
   'teacher-class-analysis.input.schema.json',
   'teacher-class-analysis.output.schema.json',
 ].sort();
+const RELEASE2_SCHEMA_FILES = [
+  'student-study-plan-adjustment.input.schema.json',
+  'student-study-plan-adjustment.output.schema.json',
+].sort();
 
 type ValidationIssue = { path: string; keyword: string };
 export type AiOutputValidation =
@@ -50,25 +54,31 @@ export class AiOutputValidator {
     });
     addFormats(this.ajv);
 
-    const files = readdirSync(schemaDirectory).filter((name) => name.endsWith('.schema.json')).sort();
-    if (JSON.stringify(files) !== JSON.stringify(RELEASED_SCHEMA_FILES)) throw new Error('AI Release 1 schema inventory is invalid');
+    this.registerPack(schemaDirectory, 'release1', RELEASED_SCHEMA_FILES);
+    this.registerPack(join(__dirname, 'schemas', 'release2'), 'release2', RELEASE2_SCHEMA_FILES);
+    for (const task of AI_TASK_KEYS) {
+      const definition = getAiTaskDefinition(task);
+      const pack = definition?.schemaPackVersion;
+      if (!definition || !this.validators.has(`${pack}/${definition.inputSchema}`) || !this.validators.has(`${pack}/${definition.outputSchema}`)) {
+        throw new Error(`AI ${pack} schema registration is incomplete for ${task}`);
+      }
+    }
+  }
+
+  private registerPack(directory: string, version: 'release1' | 'release2', expectedFiles: string[]) {
+    const files = readdirSync(directory).filter((name) => name.endsWith('.schema.json')).sort();
+    if (JSON.stringify(files) !== JSON.stringify(expectedFiles)) throw new Error(`AI ${version} schema inventory is invalid`);
     for (const file of files) {
-      const schema = JSON.parse(readFileSync(join(schemaDirectory, file), 'utf8'));
+      const schema = JSON.parse(readFileSync(join(directory, file), 'utf8'));
       if (schema.$schema !== 'https://json-schema.org/draft/2020-12/schema'
         || typeof schema.$id !== 'string'
-        || !schema.$id.startsWith('urn:dacn:ai-contract:v1.0:schema-pack-release1:')) {
-        throw new Error(`Invalid AI Release 1 schema: ${file}`);
+        || !schema.$id.startsWith(`urn:dacn:ai-contract:v1.0:schema-pack-${version}:`)) {
+        throw new Error(`Invalid AI ${version} schema: ${file}`);
       }
       this.ajv.addSchema(schema);
       const validate = this.ajv.getSchema(schema.$id);
-      if (!validate) throw new Error(`Could not compile AI Release 1 schema: ${file}`);
-      this.validators.set(file, validate);
-    }
-    for (const task of AI_TASK_KEYS) {
-      const definition = getAiTaskDefinition(task);
-      if (!definition || !this.validators.has(definition.inputSchema) || !this.validators.has(definition.outputSchema)) {
-        throw new Error(`AI Release 1 schema registration is incomplete for ${task}`);
-      }
+      if (!validate) throw new Error(`Could not compile AI ${version} schema: ${file}`);
+      this.validators.set(`${version}/${file}`, validate);
     }
   }
 
@@ -76,7 +86,7 @@ export class AiOutputValidator {
     const definition = getAiTaskDefinition(task);
     if (!definition) throw new Error(`Unknown AI task key: ${task}`);
 
-    const validateInput = this.validators.get(definition.inputSchema);
+    const validateInput = this.validators.get(`${definition.schemaPackVersion}/${definition.inputSchema}`);
     if (!validateInput) throw new Error(`Missing AI input schema for ${task}`);
     if (!validateInput(input)) {
       return {
@@ -87,7 +97,7 @@ export class AiOutputValidator {
       };
     }
 
-    const validateOutput = this.validators.get(definition.outputSchema);
+    const validateOutput = this.validators.get(`${definition.schemaPackVersion}/${definition.outputSchema}`);
     if (!validateOutput) throw new Error(`Missing AI output schema for ${task}`);
     if (!validateOutput(output)) {
       const errors = validateOutput.errors ?? [];

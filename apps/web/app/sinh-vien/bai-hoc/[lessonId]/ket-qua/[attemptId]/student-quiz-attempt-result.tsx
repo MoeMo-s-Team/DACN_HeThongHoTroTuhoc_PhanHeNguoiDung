@@ -20,6 +20,8 @@ export function StudentQuizAttemptResult({ lessonId, attemptId }: Readonly<{ les
           <p className="text-sm font-bold uppercase tracking-widest text-teal">{query.data.lesson.title}</p>
           <h1 id="attempt-title" className="mt-2 text-3xl font-bold sm:text-4xl">Kết quả Quiz</h1>
           <p className="mt-3">{query.data.correctAnswers}/{query.data.totalQuestions} câu đúng · Điểm {query.data.score}%</p>
+          <p className="mt-2 border-l-4 border-teal bg-white p-3">Năng lực chủ đề sau Quiz: {query.data.topicMastery.score}% · {query.data.topicMastery.classification}
+            {query.data.topicMastery.quizzedLessons !== null && ` · Độ bao phủ ${query.data.topicMastery.quizzedLessons}/${query.data.topicMastery.totalLessons} bài`}</p>
           <p className="mt-1 text-sm">Nộp lúc {new Date(query.data.submittedAt).toLocaleString('vi-VN')}</p>
         </header>
         <ol className="mt-6 grid max-w-3xl gap-4">

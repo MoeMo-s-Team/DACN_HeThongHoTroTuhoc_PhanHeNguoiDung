@@ -2630,6 +2630,22 @@
           "score": {
             "type": "number"
           },
+          "assessmentScore": {
+            "type": "number",
+            "nullable": true
+          },
+          "quizAverageScore": {
+            "type": "number",
+            "nullable": true
+          },
+          "quizzedLessons": {
+            "type": "number",
+            "nullable": true
+          },
+          "totalLessons": {
+            "type": "number",
+            "nullable": true
+          },
           "classification": {
             "type": "string",
             "enum": [
@@ -2646,6 +2662,10 @@
         "required": [
           "topic",
           "score",
+          "assessmentScore",
+          "quizAverageScore",
+          "quizzedLessons",
+          "totalLessons",
           "classification",
           "evaluatedAt"
         ]
@@ -3375,6 +3395,9 @@
             "items": {
               "$ref": "#/components/schemas/QuizReviewItemDto"
             }
+          },
+          "topicMastery": {
+            "$ref": "#/components/schemas/AssessmentResultViewDto"
           }
         },
         "required": [
@@ -3383,7 +3406,8 @@
           "correctAnswers",
           "score",
           "submittedAt",
-          "review"
+          "review",
+          "topicMastery"
         ]
       },
       "AttemptLessonDto": {
@@ -3426,6 +3450,9 @@
               "$ref": "#/components/schemas/QuizReviewItemDto"
             }
           },
+          "topicMastery": {
+            "$ref": "#/components/schemas/AssessmentResultViewDto"
+          },
           "lesson": {
             "$ref": "#/components/schemas/AttemptLessonDto"
           },
@@ -3440,6 +3467,7 @@
           "score",
           "submittedAt",
           "review",
+          "topicMastery",
           "lesson",
           "quizTitle"
         ]
@@ -3620,6 +3648,14 @@
           "topic": {
             "type": "object"
           },
+          "lessonId": {
+            "type": "string",
+            "nullable": true
+          },
+          "lessonTitle": {
+            "type": "string",
+            "nullable": true
+          },
           "title": {
             "type": "string"
           },
@@ -3657,6 +3693,8 @@
         "required": [
           "id",
           "topic",
+          "lessonId",
+          "lessonTitle",
           "title",
           "goal",
           "expectedMinutes",

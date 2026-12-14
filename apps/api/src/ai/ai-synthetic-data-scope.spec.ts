@@ -20,9 +20,10 @@ const assessmentRows = [{
 const topicId = '20000000-0000-4000-8000-000000000005';
 const seededGoal = 'Build core computing knowledge';
 
-function makeScope(rows = assessmentRows) {
+function makeScope(rows = assessmentRows, attempts: unknown[] = []) {
   return new AiSyntheticDataScopeService({
     assessmentResult: { findMany: jest.fn().mockResolvedValue(rows) },
+    quizAttempt: { findMany: jest.fn().mockResolvedValue(attempts) },
   } as never);
 }
 
@@ -42,6 +43,14 @@ describe('AiSyntheticDataScopeService', () => {
       assessments: [{ topicId, topicName: 'Cấu trúc dữ liệu', score: 85, classification: 'GOOD' }],
       topics: [{ topicId, topicName: 'Cấu trúc dữ liệu' }],
     })).resolves.toBe(true);
+  });
+
+  it('accepts quiz-only mastery from a stored Student-owned Attempt on seeded Lesson/Topic data', async () => {
+    await expect(makeScope([], [{ quiz: { lesson: { id: '21000000-0000-4000-8000-000000000001', topicId } } }])
+      .isAllowed(student, 'STUDENT_LEARNING_ANALYSIS', {
+        goal: null,
+        assessments: [{ topicId, topicName: 'Cấu trúc dữ liệu', score: 85, classification: 'GOOD' }],
+      })).resolves.toBe(true);
   });
 
   it.each([
@@ -71,7 +80,8 @@ describe('AiSyntheticDataScopeService', () => {
   it('rejects adjustment payload containing the unverified non-seed task ID', async () => {
     await expect(makeScope().isAllowed(student, 'STUDENT_STUDY_PLAN_ADJUSTMENT', {
       goal: seededGoal,
-      todoTasks: [{ taskId: '90000000-0000-4000-8000-000000000001', title: 'unverified text' }],
+      todoTasks: [{ taskId: '90000000-0000-4000-8000-000000000001', topicId, title: 'unverified text' }],
+      topicMastery: [],
     })).resolves.toBe(false);
   });
 

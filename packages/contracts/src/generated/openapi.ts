@@ -580,6 +580,10 @@ export interface components {
         AssessmentResultViewDto: {
             topic: components["schemas"]["TopicViewDto"];
             score: number;
+            assessmentScore: number | null;
+            quizAverageScore: number | null;
+            quizzedLessons: number | null;
+            totalLessons: number | null;
             /** @enum {string} */
             classification: "GOOD" | "NEEDS_REINFORCEMENT" | "PRIORITY";
             /** Format: date-time */
@@ -768,6 +772,7 @@ export interface components {
             /** Format: date-time */
             submittedAt: string;
             review: components["schemas"]["QuizReviewItemDto"][];
+            topicMastery: components["schemas"]["AssessmentResultViewDto"];
         };
         AttemptLessonDto: {
             id: string;
@@ -781,6 +786,7 @@ export interface components {
             /** Format: date-time */
             submittedAt: string;
             review: components["schemas"]["QuizReviewItemDto"][];
+            topicMastery: components["schemas"]["AssessmentResultViewDto"];
             lesson: components["schemas"]["AttemptLessonDto"];
             quizTitle: string;
         };
@@ -835,6 +841,8 @@ export interface components {
         AppliedStudyTaskDto: {
             id: string;
             topic: Record<string, never>;
+            lessonId: string | null;
+            lessonTitle: string | null;
             title: string;
             goal: string;
             expectedMinutes: number;

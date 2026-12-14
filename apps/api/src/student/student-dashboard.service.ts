@@ -2,8 +2,8 @@ import { ForbiddenException, Injectable, InternalServerErrorException } from '@n
 import { Prisma } from '@prisma/client';
 import { AuthUser } from '../auth/auth.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { MVP_COURSE_ID } from '../common/mvp-course';
 import { AssessmentResultViewDto, ProgressViewDto, StudentAssessmentResultsResponseDto, StudentDashboardResponseDto, StudentProgressResponseDto, StudyTaskViewDto } from './student-dashboard.dto';
+import { getStudentTopicMasterySnapshot } from './student-topic-mastery.service';
 
 type DashboardTask = Omit<StudyTaskViewDto, 'lessonId' | 'lessonTitle'> & { lesson: { id: string; title: string } | null };
 
@@ -22,18 +22,7 @@ export function classifyAssessmentScore(score: Prisma.Decimal | number): 'GOOD' 
   return 'PRIORITY';
 }
 
-type AssessmentResultRecord = {
-  topicId: string;
-  topic: AssessmentResultViewDto['topic'];
-  score: Prisma.Decimal | number;
-  evaluatedAt: Date;
-};
-
-function latestResults(results: readonly AssessmentResultRecord[]): AssessmentResultViewDto[] {
-  const seenTopics = new Set<string>();
-  return results.flatMap((result) => {
-    if (seenTopics.has(result.topicId)) return [];
-    seenTopics.add(result.topicId);
+export function masteryResultView(result: Awaited<ReturnType<typeof getStudentTopicMasterySnapshot>>[number]): AssessmentResultViewDto {
     const classification = classifyAssessmentScore(result.score);
     const score = Number(result.score);
     const lowerThreshold = classification === 'PRIORITY' ? 60 : classification === 'NEEDS_REINFORCEMENT' ? 80 : null;
@@ -41,13 +30,20 @@ function latestResults(results: readonly AssessmentResultRecord[]): AssessmentRe
     const apiScore = lowerThreshold !== null && score >= lowerThreshold
       ? lowerThreshold - Number.EPSILON * lowerThreshold / 2
       : score;
-    return [{
-      topic: result.topic,
-      score: apiScore,
-      classification,
-      evaluatedAt: result.evaluatedAt,
-    }];
-  });
+  return {
+    topic: result.topic,
+    score: apiScore,
+    assessmentScore: result.assessmentScore === null ? null : Number(result.assessmentScore),
+    quizAverageScore: result.quizAverageScore === null ? null : Number(result.quizAverageScore),
+    quizzedLessons: result.quizAverageScore === null ? null : result.completedLessons,
+    totalLessons: result.quizAverageScore === null ? null : result.totalLessons,
+    classification,
+    evaluatedAt: result.evaluatedAt,
+  };
+}
+
+function masteryResults(results: Awaited<ReturnType<typeof getStudentTopicMasterySnapshot>>): AssessmentResultViewDto[] {
+  return results.map(masteryResultView);
 }
 
 export function calculateProgress<T extends Pick<DashboardTask, 'status' | 'dueDate'>>(tasks: readonly T[], now: Date) {
@@ -119,11 +115,7 @@ export class StudentDashboardService {
     }
 
     const [assessmentResults, plan] = await Promise.all([
-      this.prisma.assessmentResult.findMany({
-        where: { studentId: user.id, topic: { courseId: MVP_COURSE_ID } },
-        orderBy: { evaluatedAt: 'desc' },
-        include: { topic: { select: { id: true, name: true } } },
-      }),
+      getStudentTopicMasterySnapshot(this.prisma, user.id),
       this.prisma.studyPlan.findFirst({
         where: { studentId: user.id, status: { in: ['ACTIVE', 'COMPLETED'] } },
         include: {
@@ -135,7 +127,7 @@ export class StudentDashboardService {
       }),
     ]);
 
-    const latest = latestResults(assessmentResults);
+    const latest = masteryResults(assessmentResults);
 
     if (!plan) {
       return {
@@ -186,11 +178,6 @@ export class StudentDashboardService {
       });
     }
 
-    const results = await this.prisma.assessmentResult.findMany({
-      where: { studentId: user.id, topic: { courseId: MVP_COURSE_ID } },
-      orderBy: { evaluatedAt: 'desc' },
-      include: { topic: { select: { id: true, name: true } } },
-    });
-    return { items: latestResults(results) };
+    return { items: masteryResults(await getStudentTopicMasterySnapshot(this.prisma, user.id)) };
   }
 }

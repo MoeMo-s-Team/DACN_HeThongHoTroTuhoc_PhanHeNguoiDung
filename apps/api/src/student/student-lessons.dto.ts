@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ArrayMinSize, IsArray, IsString, ValidateNested } from 'class-validator';
+import { AssessmentResultViewDto } from './student-dashboard.dto';
 
 export class LessonCourseDto {
   @ApiProperty() id!: string;
@@ -100,6 +101,7 @@ export class QuizAttemptResultDto {
   @ApiProperty() score!: number;
   @ApiProperty({ format: 'date-time' }) submittedAt!: Date;
   @ApiProperty({ type: () => QuizReviewItemDto, isArray: true }) review!: QuizReviewItemDto[];
+  @ApiProperty({ type: () => AssessmentResultViewDto }) topicMastery!: AssessmentResultViewDto;
 }
 
 export class QuizAttemptDetailDto extends QuizAttemptResultDto {

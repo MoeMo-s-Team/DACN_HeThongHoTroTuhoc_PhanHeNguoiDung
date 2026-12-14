@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:dacn:ai-contract:v1.0:schema-pack-release2:student-study-plan-adjustment.input",
+  "type": "object",
+  "properties": {
+    "plan": {
+      "$ref": "#/$defs/plan"
+    },
+    "todoTasks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/todoTask"
+      }
+    },
+    "actualProgress": {
+      "type": "number"
+    },
+    "expectedProgress": {
+      "type": "number"
+    },
+    "overdueTasks": {
+      "type": "integer"
+    },
+    "goal": {
+      "type": "string",
+      "minLength": 1
+    },
+    "remainingMinutes": {
+      "type": "number"
+    },
+    "topicMastery": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/topicMastery"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "plan",
+    "todoTasks",
+    "actualProgress",
+    "expectedProgress",
+    "overdueTasks",
+    "goal",
+    "remainingMinutes"
+  ],
+  "$defs": {
+    "plan": {
+      "type": "object",
+      "properties": {
+        "startDate": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endDate": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "startDate",
+        "endDate"
+      ]
+    },
+    "todoTask": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string"
+        },
+        "topicId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expectedMinutes": {
+          "type": "number"
+        },
+        "dueDate": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "LOW",
+            "MEDIUM",
+            "HIGH"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "taskId"
+      ]
+    },
+    "topicMastery": {
+      "type": "object",
+      "properties": {
+        "topicId": { "type": "string" },
+        "topicName": { "type": "string", "minLength": 1 },
+        "score": { "type": "number", "minimum": 0, "maximum": 100 },
+        "classification": { "type": "string", "enum": ["GOOD", "NEEDS_REINFORCEMENT", "PRIORITY"] },
+        "quizzedLessons": { "type": ["integer", "null"], "minimum": 0 },
+        "totalLessons": { "type": ["integer", "null"], "minimum": 0 }
+      },
+      "additionalProperties": false,
+      "required": ["topicId", "topicName", "score", "classification"]
+    }
+  }
+}

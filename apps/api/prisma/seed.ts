@@ -28,8 +28,8 @@ const ids = {
     [fixedId('20000000', 9), 'API'],
     [fixedId('20000000', 10), 'Git'],
   ] as const,
-  lessons: [fixedId('21000000', 1), fixedId('21000000', 2), fixedId('21000000', 3)],
-  quizzes: [fixedId('22000000', 1), fixedId('22000000', 2), fixedId('22000000', 3)],
+  lessons: Array.from({ length: 11 }, (_, index) => fixedId('21000000', index + 1)),
+  quizzes: Array.from({ length: 11 }, (_, index) => fixedId('22000000', index + 1)),
   classOne: fixedId('30000000', 1),
   classTwo: fixedId('30000000', 2),
   classThree: fixedId('30000000', 3),
@@ -45,6 +45,8 @@ const lessonExamples = [
       ['Mệnh đề nào chỉ định bảng nguồn?', 'FROM', 'WHERE', 'FROM chỉ định bảng được đọc.'],
       ['SELECT name, email trả về gì?', 'Hai cột name và email', 'Mọi cột trong bảng', 'Danh sách cột sau SELECT quyết định cột đầu ra.'],
       ['Ký hiệu nào thường chọn tất cả cột?', '*', '#', 'SELECT * chọn toàn bộ cột của bảng.'],
+      ['Muốn đổi tên cột kết quả thành student_name, cách nào phù hợp?', 'SELECT name AS student_name', 'SELECT student_name FROM students', 'AS đặt bí danh trong kết quả, không đổi cấu trúc bảng.'],
+      ['Vì sao nên liệt kê cột thay cho SELECT * trong truy vấn ứng dụng?', 'Giới hạn dữ liệu cần đọc và làm rõ kết quả', 'SELECT * tự lọc các hàng trùng', 'Liệt kê cột giúp truy vấn chỉ lấy dữ liệu cần thiết.'],
     ],
   },
   {
@@ -55,6 +57,8 @@ const lessonExamples = [
       ['WHERE dùng để làm gì?', 'Lọc các hàng', 'Đổi tên bảng', 'WHERE giới hạn các hàng thỏa điều kiện.'],
       ['Điều kiện nào kiểm tra tuổi lớn hơn 18?', 'age > 18', 'age = 18', 'Toán tử > biểu thị lớn hơn.'],
       ['AND giữa hai điều kiện yêu cầu gì?', 'Cả hai điều kiện đúng', 'Ít nhất một điều kiện đúng', 'AND chỉ đúng khi mọi điều kiện thành phần đều đúng.'],
+      ['Muốn tìm tên bắt đầu bằng An, mẫu LIKE nào phù hợp?', "name LIKE 'An%'", "name LIKE '%An'", '% ở cuối khớp với phần tiếp nối.'],
+      ['Điều kiện status = NULL có kiểm tra giá trị thiếu đúng không?', 'Không, dùng IS NULL', 'Có, dấu = luôn so sánh NULL', 'SQL dùng IS NULL để kiểm tra NULL.'],
     ],
   },
   {
@@ -66,7 +70,57 @@ const lessonExamples = [
       ['INNER JOIN giữ hàng nào?', 'Hàng có khóa khớp ở cả hai bảng', 'Mọi hàng bên trái', 'INNER JOIN chỉ giữ các hàng khớp.'],
       ['LEFT JOIN luôn giữ hàng từ bảng nào?', 'Bảng bên trái', 'Bảng bên phải', 'LEFT JOIN giữ mọi hàng đầu vào từ bảng trái.'],
       ['Cột bảng phải có giá trị gì khi LEFT JOIN không khớp?', 'NULL', '0 luôn luôn', 'Các cột từ hàng không tồn tại ở bảng phải là NULL.'],
+      ['Đặt điều kiện bảng phải trong WHERE sau LEFT JOIN có thể gây tác động nào?', 'Loại các hàng không khớp, gần như INNER JOIN', 'Tự bổ sung hàng còn thiếu', 'WHERE lọc cả các hàng có cột phải là NULL.'],
+      ['Quan hệ khóa nào thường dùng để nối enrollments với students?', 'enrollments.student_id = students.id', 'enrollments.course_id = students.name', 'Khóa ngoại student_id tham chiếu khóa sinh viên id.'],
     ],
+  },
+  {
+    id: fixedId('21000000', 4), topicId: ids.topics[0][0], title: 'Phân tích độ phức tạp thuật toán', description: 'Ước lượng cách số phép toán tăng theo kích thước đầu vào.', expectedMinutes: 30,
+    theoryContent: 'Mục tiêu: đọc được Big-O ở mức tăng trưởng. Big-O mô tả xu hướng khi n lớn, bỏ hằng số và số hạng bậc thấp. O(1) không phụ thuộc n; O(n) tăng tuyến tính; O(n²) thường xuất hiện khi lặp lồng nhau trên cùng dữ liệu.',
+    exampleContent: 'for (const x of items) { print(x); } // O(n)\nfor (const x of items) for (const y of items) { compare(x, y); } // O(n²)\nVới n=100, hai vòng lặp có thể thực hiện khoảng 10.000 lần so sánh.', practiceGuide: 'Đếm số vòng lặp phụ thuộc n trong một đoạn mã ngắn, rồi thử tăng đầu vào gấp đôi để so sánh số lần lặp. Lỗi thường gặp: nhầm thời gian thực tế với cấp tăng trưởng hoặc bỏ qua vòng lặp lồng nhau.',
+    questions: [['Big-O chủ yếu mô tả điều gì?', 'Tốc độ tăng khi đầu vào lớn dần', 'Thời gian chính xác bằng mili giây', 'Big-O bỏ hằng số để mô tả tăng trưởng tiệm cận.'], ['Một vòng lặp chạy n lần thường có bậc nào?', 'O(n)', 'O(1)', 'Số bước tăng tuyến tính theo n.'], ['Hai vòng lặp lồng nhau đều chạy n lần có bậc nào?', 'O(n²)', 'O(log n)', 'Tích n × n tạo n² phép lặp.'], ['Nếu nhân đôi n trong O(n), số bước xấp xỉ thế nào?', 'Nhân đôi', 'Không đổi', 'Tuyến tính tăng cùng tỷ lệ với n.'], ['Vòng lặp chia đôi miền tìm kiếm mỗi bước thường gợi ý gì?', 'O(log n)', 'O(n²)', 'Số bước tăng theo số lần chia đôi.']],
+  },
+  {
+    id: fixedId('21000000', 5), topicId: ids.topics[2][0], title: 'TCP, cổng và trao đổi dữ liệu', description: 'Phân biệt địa chỉ IP, cổng và vai trò của kết nối TCP.', expectedMinutes: 25,
+    theoryContent: 'Mục tiêu: phân biệt máy đích với tiến trình đích. IP định vị giao diện mạng; cổng giúp hệ điều hành chuyển dữ liệu tới dịch vụ. TCP cung cấp luồng byte có thứ tự và truyền lại dữ liệu mất trong phạm vi kết nối.',
+    exampleContent: 'https://example.edu:443\nhttps là giao thức ứng dụng; example.edu được phân giải thành IP; 443 là cổng dịch vụ HTTPS mặc định. TCP không tự mã hóa nội dung.', practiceGuide: 'Dùng công cụ mạng của máy để xem địa chỉ IP và cổng của một kết nối thử nghiệm. Lỗi thường gặp: cho rằng cổng là địa chỉ máy hoặc TCP đồng nghĩa với mã hóa.',
+    questions: [['IP chủ yếu định vị đối tượng nào?', 'Giao diện/thiết bị trên mạng', 'Một hàng trong cơ sở dữ liệu', 'IP phục vụ định tuyến tới giao diện mạng.'], ['Cổng 443 thường gắn với dịch vụ nào?', 'HTTPS', 'DNS qua UDP mặc định', '443 là cổng thường dùng cho HTTPS.'], ['TCP cung cấp đặc tính nào?', 'Luồng byte có thứ tự và truyền lại', 'Mã hóa mặc định mọi nội dung', 'TCP đảm bảo truyền tin nhưng không tự mã hóa.'], ['Ứng dụng web chọn cổng để làm gì?', 'Nhận diện dịch vụ trên máy đích', 'Thay thế địa chỉ IP', 'Cổng phân biệt dịch vụ cùng dùng một địa chỉ.'], ['Tên miền trước khi kết nối thường được chuyển thành gì?', 'Địa chỉ IP qua DNS', 'Địa chỉ MAC của máy chủ qua HTTP', 'DNS phân giải tên miền thành địa chỉ IP.']],
+  },
+  {
+    id: fixedId('21000000', 6), topicId: ids.topics[3][0], title: 'Ngăn xếp và hàng đợi', description: 'Chọn cấu trúc dữ liệu theo thứ tự truy cập cần thiết.', expectedMinutes: 25,
+    theoryContent: 'Mục tiêu: vận dụng LIFO và FIFO. Stack lấy phần tử vào sau ra trước; queue lấy phần tử vào trước ra trước. Chọn cấu trúc theo thứ tự xử lý thay vì chỉ theo tên thao tác.',
+    exampleContent: 'Stack: push(A), push(B), pop() → B.\nQueue: enqueue(A), enqueue(B), dequeue() → A.\nUndo thường dùng lịch sử dạng stack; hàng đợi tác vụ xử lý FIFO.', practiceGuide: 'Mô phỏng ba phần tử bằng giấy, ghi lại kết quả sau mỗi push/pop và enqueue/dequeue. Lỗi thường gặp: nhầm chiều lấy phần tử hoặc gọi truy cập đầu/cuối là O(1) trên mọi cách cài đặt.',
+    questions: [['Stack dùng nguyên tắc nào?', 'LIFO', 'FIFO', 'Phần tử vào sau được lấy ra trước.'], ['Queue trả về phần tử nào khi A vào trước B?', 'A', 'B', 'FIFO xử lý phần tử đến trước trước.'], ['Lệnh nào thường thêm phần tử vào stack?', 'push', 'dequeue', 'push đặt phần tử lên đỉnh stack.'], ['Mô hình hàng đợi in phù hợp với cấu trúc nào?', 'Queue', 'Stack', 'Tác vụ thường được xử lý theo thứ tự gửi đến.'], ['Sau push 1, push 2, pop một lần, đỉnh còn gì?', '1', '2', 'Pop lấy 2, phần tử 1 trở lại đỉnh.']],
+  },
+  {
+    id: fixedId('21000000', 7), topicId: ids.topics[4][0], title: 'JavaScript: phạm vi biến và hàm', description: 'Hiểu let, const, phạm vi block và hàm callback.', expectedMinutes: 30,
+    theoryContent: 'Mục tiêu: dự đoán giá trị biến theo phạm vi. let và const có phạm vi block; const không cho gán lại binding nhưng object bên trong vẫn có thể biến đổi. Hàm callback được truyền để gọi tại thời điểm phù hợp.',
+    exampleContent: 'const user = { name: "An" };\nuser.name = "Bình"; // hợp lệ\n// user = {}; // lỗi gán lại binding const\n[1, 2].map((n) => n * 2); // [2, 4]', practiceGuide: 'Thử chạy ví dụ trong console, thêm block { let x = 1 } và truy cập x bên ngoài để quan sát phạm vi. Lỗi thường gặp: hiểu const là bất biến sâu hoặc dùng biến trước khai báo.',
+    questions: [['let có phạm vi nào?', 'Block', 'Toàn bộ ứng dụng', 'let bị giới hạn bởi block gần nhất.'], ['const object có thể sửa thuộc tính không?', 'Có, nhưng không gán lại binding', 'Không thể thay đổi bất kỳ thuộc tính nào', 'const khóa tham chiếu, không đóng băng object.'], ['map trả về gì?', 'Mảng mới từ kết quả callback', 'Chính mảng cũ luôn bị thay đổi', 'map tạo mảng kết quả.'], ['Callback là gì?', 'Hàm được truyền để gọi sau hoặc tại điểm khác', 'Biến toàn cục đặc biệt', 'Callback là một hàm được chuyển vào hàm khác.'], ['let x trong block có thể truy cập ngoài block không?', 'Không', 'Có trong mọi trường hợp', 'Phạm vi block ngăn truy cập từ bên ngoài.']],
+  },
+  {
+    id: fixedId('21000000', 8), topicId: ids.topics[5][0], title: 'Thiết kế khóa và chuẩn hóa dữ liệu', description: 'Dùng khóa chính, khóa ngoại để giữ quan hệ dữ liệu nhất quán.', expectedMinutes: 30,
+    theoryContent: 'Mục tiêu: nhận diện định danh và quan hệ. Primary key định danh duy nhất một hàng; foreign key tham chiếu khóa của bảng khác. Chuẩn hóa hợp lý giảm lặp dữ liệu và lỗi cập nhật, nhưng cần theo yêu cầu truy vấn.',
+    exampleContent: 'students(id PRIMARY KEY, name)\nenrollments(student_id REFERENCES students(id), course_id)\nstudent_id nối đăng ký với đúng sinh viên; không lưu lặp tên sinh viên trên mọi đăng ký.', practiceGuide: 'Vẽ hai bảng students và enrollments, đánh dấu khóa chính/ngoại khóa; thử mô tả điều gì xảy ra nếu xóa một sinh viên đang có đăng ký. Lỗi thường gặp: chọn thuộc tính không duy nhất làm khóa hoặc bỏ qua chính sách xóa liên kết.',
+    questions: [['Khóa chính cần đảm bảo điều gì?', 'Định danh hàng duy nhất', 'Có thể trùng và NULL tùy ý', 'Primary key phân biệt từng hàng.'], ['Foreign key có vai trò gì?', 'Tham chiếu bản ghi ở bảng liên quan', 'Tự động mã hóa cột', 'Khóa ngoại ràng buộc quan hệ.'], ['Tách tên sinh viên khỏi từng bản ghi đăng ký giúp giảm gì?', 'Lặp dữ liệu và bất nhất cập nhật', 'Số bảng về 0', 'Một dữ liệu danh nghĩa được quản lý tại một nơi.'], ['student_id thường đặt ở bảng nào trong quan hệ đăng ký?', 'enrollments', 'students thay cho id', 'Bảng quan hệ lưu khóa ngoại tới sinh viên.'], ['Nếu khóa ngoại không có chính sách xóa, mục tiêu chính là gì?', 'Ngăn tham chiếu tới hàng không tồn tại', 'Tự tạo hàng được tham chiếu', 'Ràng buộc bảo vệ toàn vẹn tham chiếu.']],
+  },
+  {
+    id: fixedId('21000000', 9), topicId: ids.topics[6][0], title: 'Kiểm thử đơn vị và biên dữ liệu', description: 'Viết ca kiểm thử nhỏ cho hành vi bình thường và biên.', expectedMinutes: 25,
+    theoryContent: 'Mục tiêu: phân biệt kiểm thử đơn vị và chọn ca biên. Unit test kiểm tra hành vi một đơn vị nhỏ, thường cô lập phụ thuộc. Giá trị biên gồm rỗng, nhỏ nhất/lớn nhất và ngay hai phía của ngưỡng.',
+    exampleContent: 'function clamp(n, min, max) { return Math.min(max, Math.max(min, n)); }\nCác ca: clamp(5,0,10)=5; clamp(-1,0,10)=0; clamp(11,0,10)=10.', practiceGuide: 'Viết ba assertion cho giá trị giữa khoảng và hai phía ngoài khoảng; thêm ca min=max. Lỗi thường gặp: chỉ kiểm tra ví dụ thuận lợi, hoặc kiểm thử hàm bằng cách lặp lại chính công thức mà không xác minh hành vi.',
+    questions: [['Unit test tập trung kiểm tra gì?', 'Một đơn vị hành vi nhỏ', 'Toàn bộ hệ thống qua trình duyệt בלבד', 'Unit test nhắm vào đơn vị nhỏ với phạm vi kiểm soát.'], ['Với clamp từ 0 đến 10, ca biên dưới hữu ích là gì?', 'Giá trị -1 và 0', 'Chỉ giá trị 5', 'Giá trị ngay ngoài và tại biên phát hiện lỗi so sánh.'], ['Assertion dùng để làm gì?', 'Khẳng định kết quả mong đợi', 'Tạo dữ liệu production', 'Assertion báo lỗi khi kết quả khác kỳ vọng.'], ['Vì sao cần ca đầu vào rỗng?', 'Để kiểm tra xử lý trường hợp biên', 'Vì rỗng luôn là kết quả đúng', 'Đầu vào rỗng thường bộc lộ lỗi nhánh đặc biệt.'], ['Mock phù hợp khi nào?', 'Cô lập một phụ thuộc ngoài đơn vị đang kiểm tra', 'Thay mọi kiểm thử bằng dữ liệu giả', 'Mock giúp điều khiển tương tác phụ thuộc trong phạm vi hẹp.']],
+  },
+  {
+    id: fixedId('21000000', 10), topicId: ids.topics[7][0], title: 'REST API và mã trạng thái HTTP', description: 'Đọc tài nguyên qua HTTP và phản hồi lỗi có ý nghĩa.', expectedMinutes: 25,
+    theoryContent: 'Mục tiêu: ghép phương thức HTTP với ý nghĩa thao tác. GET đọc, POST tạo/thực hiện, PUT thay thế, PATCH cập nhật một phần, DELETE xóa. Mã 2xx biểu thị thành công, 4xx lỗi yêu cầu/quyền, 5xx lỗi phía máy chủ.',
+    exampleContent: 'GET /api/v1/lessons/42 → đọc bài học.\nPATCH /api/v1/profile → cập nhật một phần hồ sơ.\n404: tài nguyên không tồn tại; 403: không được phép truy cập.', practiceGuide: 'Thiết kế một endpoint đọc danh sách và một endpoint cập nhật một phần; chọn mã phản hồi cho thiếu xác thực và không đủ quyền. Lỗi thường gặp: dùng 200 cho mọi trường hợp hoặc nhầm 401 với 403.',
+    questions: [['GET nên dùng cho mục đích nào?', 'Đọc tài nguyên', 'Xóa tài nguyên', 'GET biểu đạt thao tác lấy dữ liệu.'], ['PATCH thường biểu đạt điều gì?', 'Cập nhật một phần', 'Thay thế toàn bộ bắt buộc', 'PATCH cho phép cập nhật một phần biểu diễn.'], ['401 thường liên quan đến vấn đề nào?', 'Chưa xác thực hợp lệ', 'Đã xác thực nhưng thiếu quyền', '401 báo thiếu thông tin xác thực hợp lệ.'], ['403 biểu thị trường hợp nào?', 'Đã nhận diện nhưng không được phép', 'Tài nguyên chắc chắn đã xóa', '403 là từ chối quyền truy cập.'], ['404 phù hợp khi nào?', 'Không tìm thấy tài nguyên', 'Mọi lỗi server', '404 báo không có tài nguyên được yêu cầu.']],
+  },
+  {
+    id: fixedId('21000000', 11), topicId: ids.topics[8][0], title: 'Git: commit, nhánh và tích hợp', description: 'Lưu thay đổi theo mốc và tích hợp công việc có kiểm soát.', expectedMinutes: 25,
+    theoryContent: 'Mục tiêu: phân biệt working tree, staging area và commit. git add đưa thay đổi vào vùng staging; commit lưu snapshot cục bộ; branch tạo dòng phát triển riêng; merge tích hợp lịch sử.',
+    exampleContent: 'git status\ngit add src/example.ts\ngit commit -m "Add example"\ngit switch -c feature/example\nKiểm tra status trước commit để tránh đưa nhầm file.', practiceGuide: 'Tạo một file thử, stage đúng file, xem git status, commit trên nhánh riêng rồi xem git log. Lỗi thường gặp: commit file bí mật, nhầm nhánh hoặc nghĩ git add đồng nghĩa đã tạo commit.',
+    questions: [['git add làm gì?', 'Đưa thay đổi vào staging', 'Gửi commit lên server', 'git add chọn nội dung cho commit tiếp theo.'], ['Commit lưu ở đâu trước khi push?', 'Kho Git cục bộ', 'Tự động lên mọi máy', 'Commit được tạo tại repository cục bộ.'], ['Branch hữu ích vì sao?', 'Tách dòng phát triển', 'Tự động kiểm thử mọi mã', 'Nhánh cô lập công việc trước tích hợp.'], ['Lệnh nào xem file đang staged?', 'git status', 'git reset --hard', 'status hiển thị trạng thái staging và working tree.'], ['Vì sao kiểm tra nội dung trước commit?', 'Tránh thêm nhầm file hoặc bí mật', 'Để xóa lịch sử', 'Review staging giúp giới hạn snapshot sắp lưu.']],
   },
 ] as const;
 
@@ -85,7 +139,7 @@ async function seedLessons() {
       await prisma.quizQuestion.upsert({
         where: { quizId_position: { quizId, position } },
         create: { id, quizId, prompt, options, correctOptionId: correctFirst ? 'option-a' : 'option-b', explanation, position },
-        update: { prompt, options, correctOptionId: correctFirst ? 'option-a' : 'option-b', explanation },
+        update: {},
       });
     }
   }

@@ -22,10 +22,11 @@ TASKS = {
         ),
     },
     "STUDENT_STUDY_PLAN_ADJUSTMENT": {
+        "schema_pack_version": "release2",
         "input_schema": "student-study-plan-adjustment.input.schema.json",
         "output_schema": "student-study-plan-adjustment.output.schema.json",
-        "prompt_version": "stu-study-adjust-v1",
-        "instruction": "Propose changes only to supplied TODO task IDs and mutable fields.",
+        "prompt_version": "stu-study-adjust-v2",
+        "instruction": "Use the supplied effective Topic mastery as context. Propose changes only to supplied TODO task IDs and mutable fields.",
     },
     "TEACHER_CLASS_ANALYSIS": {
         "input_schema": "teacher-class-analysis.input.schema.json",

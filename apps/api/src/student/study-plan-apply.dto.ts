@@ -33,6 +33,8 @@ export class AppliedStudyPlanDto {
 export class AppliedStudyTaskDto {
   @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ type: () => Object }) topic!: { id: string; name: string };
+  @ApiProperty({ type: String, nullable: true }) lessonId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) lessonTitle!: string | null;
   @ApiProperty({ type: String }) title!: string;
   @ApiProperty({ type: String }) goal!: string;
   @ApiProperty({ type: Number }) expectedMinutes!: number;
