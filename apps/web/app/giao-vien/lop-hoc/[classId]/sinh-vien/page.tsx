@@ -1,7 +1,8 @@
 'use client';
 
-import { use } from 'react';
+import { Suspense, use } from 'react';
 import { TeacherShell } from '../../../teacher-shell';
+import { TeacherSkeleton } from '../../../teacher-ui';
 import { ClassStudents } from './class-students';
 
 export default function ClassStudentsPage({
@@ -13,7 +14,9 @@ export default function ClassStudentsPage({
 
   return (
     <TeacherShell currentPath="/giao-vien/lop-hoc">
-      <ClassStudents classId={classId} />
+      <Suspense fallback={<TeacherSkeleton label="Đang tải danh sách sinh viên…" />}>
+        <ClassStudents key={classId} classId={classId} />
+      </Suspense>
     </TeacherShell>
   );
 }

@@ -130,7 +130,10 @@ describe('TeacherService', () => {
         { studentId: s2, student: { id: s2, fullName: 'Student Two' } },
       ]);
 
-      const topic1 = { id: '95000000-0000-4000-8000-000000000031', name: 'Topic A' };
+      const topic1 = {
+        id: '95000000-0000-4000-8000-000000000031',
+        name: 'Topic A',
+      };
       const topic2 = { id: '95000000-0000-4000-8000-000000000032', name: 'Topic B' };
 
       // s1 has 50 on topic1 (weak) and 60 on topic2 (avg: 55 -> below 60!)
@@ -219,7 +222,11 @@ describe('TeacherService', () => {
         student: { id: validStudentId, fullName: 'Student One' },
       });
 
-      const topic1 = { id: '95000000-0000-4000-8000-000000000031', name: 'Topic A' };
+      const topic1 = {
+        id: '95000000-0000-4000-8000-000000000031',
+        name: 'Topic A',
+        course: { id: 'course-1', name: 'Course One' },
+      };
       assessmentResult.findMany.mockResolvedValue([
         { topicId: topic1.id, score: 85, topic: topic1, evaluatedAt: new Date('2026-11-10') },
       ]);
@@ -227,7 +234,17 @@ describe('TeacherService', () => {
       studyPlan.findFirst.mockResolvedValue({
         studentId: validStudentId,
         tasks: [
-          { status: 'COMPLETED', dueDate: new Date('2026-11-05') },
+          {
+            id: 'task-1',
+            title: 'Review topic one',
+            status: 'COMPLETED',
+            dueDate: new Date('2026-11-05'),
+            topic: {
+              id: topic1.id,
+              name: topic1.name,
+              course: { id: 'course-1', name: 'Course One' },
+            },
+          },
         ],
       });
 
@@ -235,7 +252,8 @@ describe('TeacherService', () => {
       expect(result.student).toEqual({ id: validStudentId, fullName: 'Student One' });
       expect(result.assessmentResults).toEqual([
         {
-          topic: topic1,
+          topic: { id: topic1.id, name: topic1.name },
+          course: topic1.course,
           score: 85,
           classification: 'GOOD',
           evaluatedAt: expect.any(Date),

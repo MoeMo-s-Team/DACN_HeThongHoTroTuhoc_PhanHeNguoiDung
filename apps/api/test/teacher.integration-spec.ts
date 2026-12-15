@@ -1,9 +1,13 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
+import { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { AiService } from '../src/ai/ai.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { TeacherReportService } from '../src/teacher/teacher-report.service';
+import { AuthUser } from '../src/auth/auth.service';
 
 const ids = {
   teacher1: '81000000-0000-4000-8000-000000000001',
@@ -41,7 +45,8 @@ describe('Teacher Phase 1 API (PostgreSQL)', () => {
     jwt = app.get(JwtService);
 
     // Clean up any test records
-    await prisma.classAnalysisReport.deleteMany({ where: { id: ids.report1 } });
+    await prisma.temporaryContext.deleteMany({ where: { ownerUserId: { in: [ids.teacher1, ids.teacher2] } } });
+    await prisma.classAnalysisReport.deleteMany({ where: { classId: { in: [ids.class1, ids.class2] } } });
     await prisma.studyTask.deleteMany({ where: { studyPlanId: ids.studyPlan1 } });
     await prisma.studyPlan.deleteMany({ where: { id: ids.studyPlan1 } });
     await prisma.assessmentResult.deleteMany({ where: { studentId: { in: [ids.student1, ids.student2, ids.otherStudent] } } });
@@ -156,7 +161,8 @@ describe('Teacher Phase 1 API (PostgreSQL)', () => {
 
   afterAll(async () => {
     if (prisma) {
-      await prisma.classAnalysisReport.deleteMany({ where: { id: ids.report1 } });
+      await prisma.temporaryContext.deleteMany({ where: { ownerUserId: { in: [ids.teacher1, ids.teacher2] } } });
+      await prisma.classAnalysisReport.deleteMany({ where: { classId: { in: [ids.class1, ids.class2] } } });
       await prisma.studyTask.deleteMany({ where: { studyPlanId: ids.studyPlan1 } });
       await prisma.studyPlan.deleteMany({ where: { id: ids.studyPlan1 } });
       await prisma.assessmentResult.deleteMany({ where: { studentId: { in: [ids.student1, ids.student2, ids.otherStudent] } } });
@@ -220,19 +226,18 @@ describe('Teacher Phase 1 API (PostgreSQL)', () => {
       expect(res.body.class.id).toBe(ids.class1);
       expect(res.body.class.name).toBe('Lớp Kiểm Thử 1');
       expect(res.body.studentCount).toBe(2);
-      expect(res.body.summaryMetrics.totalStudents).toBe(2);
+      expect(res.body.overdueTaskCount).toBe(2);
 
       // Weak topics rule: score < 60
-      expect(res.body.weakTopics).toHaveLength(1);
-      expect(res.body.weakTopics[0].topicName).toBe('Toán Rời Rạc');
-      expect(res.body.weakTopics[0].averageScore).toBe(55);
+      expect(res.body.topicAverageScores).toEqual([
+        { topic: { id: ids.topic1, name: 'Toán Rời Rạc' }, averageScore: 55, weakTopic: true },
+      ]);
 
       // Needs attention: score < 60 and overdueTaskCount >= 2
       expect(res.body.needsAttentionStudents).toHaveLength(1);
       expect(res.body.needsAttentionStudents[0].studentId).toBe(ids.student1);
-      expect(res.body.needsAttentionStudents[0].overdueTaskCount).toBe(2);
       expect(res.body.needsAttentionStudents[0].reasons).toEqual(
-        expect.arrayContaining(['Điểm trung bình dưới 60 (55.0)', 'Có 2 nhiệm vụ quá hạn']),
+        expect.arrayContaining(['AVERAGE_SCORE_BELOW_60', 'OVERDUE_TASKS_AT_LEAST_2']),
       );
     });
   });
@@ -252,12 +257,88 @@ describe('Teacher Phase 1 API (PostgreSQL)', () => {
         .expect(200);
 
       expect(res.body.class.id).toBe(ids.class1);
-      expect(res.body.totalStudents).toBe(2);
-      expect(res.body.students).toHaveLength(2);
-      const s1 = res.body.students.find((s: { studentId: string }) => s.studentId === ids.student1);
+      expect(res.body.items).toHaveLength(2);
+      const s1 = res.body.items.find((item: { student: { id: string } }) => item.student.id === ids.student1);
       expect(s1).toBeDefined();
       expect(s1.needsAttention).toBe(true);
       expect(s1.averageScore).toBe(55);
+    });
+
+    it('returns complete identities and preserves null metrics for students without data (CP-009)', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/teacher/classes/${ids.class1}/students`)
+        .set('Authorization', `Bearer ${teacher1Token}`).expect(200);
+      expect(res.body.items).toEqual(expect.arrayContaining([
+        {
+          student: { id: ids.student1, fullName: 'Student One' },
+          averageScore: 55, completionRate: 0, overdueTaskCount: 2, needsAttention: true,
+        },
+        {
+          student: { id: ids.student2, fullName: 'Student Two' },
+          averageScore: null, completionRate: null, overdueTaskCount: 0, needsAttention: false,
+        },
+      ]));
+      expect(res.body.items).toHaveLength(2);
+      for (const item of res.body.items as Array<{ student: { id: string; fullName: string } }>) {
+        const detail = await request(app.getHttpServer())
+          .get(`/api/v1/teacher/classes/${ids.class1}/students/${item.student.id}`)
+          .set('Authorization', `Bearer ${teacher1Token}`).expect(200);
+        expect(detail.body.student).toEqual(item.student);
+      }
+    });
+
+    it('distinguishes one overdue task from needs-attention and applies score thresholds before rounding (CP-009)', async () => {
+      const assessment = await prisma.assessmentResult.findFirstOrThrow({ where: { studentId: ids.student1 } });
+      const task = await prisma.studyTask.findFirstOrThrow({ where: { studyPlanId: ids.studyPlan1 } });
+      try {
+        await prisma.studyTask.update({ where: { id: task.id }, data: { status: 'COMPLETED', completedAt: new Date() } });
+        await prisma.assessmentResult.update({ where: { id: assessment.id }, data: { score: 60 } });
+        const readRoster = () => request(app.getHttpServer())
+          .get(`/api/v1/teacher/classes/${ids.class1}/students`)
+          .set('Authorization', `Bearer ${teacher1Token}`).expect(200);
+        const atBoundary = await readRoster();
+        expect(atBoundary.body.items.find((item: { student: { id: string } }) => item.student.id === ids.student1)).toMatchObject({
+          averageScore: 60, completionRate: 50, overdueTaskCount: 1, needsAttention: false,
+        });
+        await prisma.assessmentResult.update({ where: { id: assessment.id }, data: { score: 59.99 } });
+        const belowBoundary = await readRoster();
+        expect(belowBoundary.body.items.find((item: { student: { id: string } }) => item.student.id === ids.student1)).toMatchObject({
+          averageScore: 60, completionRate: 50, overdueTaskCount: 1, needsAttention: true,
+        });
+      } finally {
+        await prisma.assessmentResult.update({ where: { id: assessment.id }, data: { score: assessment.score } });
+        await prisma.studyTask.update({ where: { id: task.id }, data: { status: task.status, completedAt: task.completedAt } });
+      }
+    });
+  });
+
+  describe('Roster and analysis detail-link security regression (CP-009)', () => {
+    it.each(['students', `students/${ids.student1}`])('requires authentication, Teacher role and class assignment for %s', async (suffix) => {
+      const path = `/api/v1/teacher/classes/${ids.class1}/${suffix}`;
+      await request(app.getHttpServer()).get(path).expect(401);
+      for (const bearer of [studentToken, teacher2Token]) {
+        const denied = await request(app.getHttpServer()).get(path)
+          .set('Authorization', `Bearer ${bearer}`).expect(403);
+        expect(denied.body.code).toBe('FORBIDDEN_RESOURCE');
+        expect(denied.body.student).toBeUndefined();
+        expect(denied.body.items).toBeUndefined();
+      }
+    });
+
+    it('rechecks ACTIVE status on roster and detail even for an already-issued Teacher token', async () => {
+      await prisma.user.update({ where: { id: ids.teacher1 }, data: { status: 'DISABLED' } });
+      try {
+        for (const suffix of ['students', `students/${ids.student1}`]) {
+          const denied = await request(app.getHttpServer())
+            .get(`/api/v1/teacher/classes/${ids.class1}/${suffix}`)
+            .set('Authorization', `Bearer ${teacher1Token}`).expect(403);
+          expect(denied.body.code).toBe('ACCOUNT_DISABLED');
+          expect(denied.body.student).toBeUndefined();
+          expect(denied.body.items).toBeUndefined();
+        }
+      } finally {
+        await prisma.user.update({ where: { id: ids.teacher1 }, data: { status: 'ACTIVE' } });
+      }
     });
   });
 
@@ -276,12 +357,11 @@ describe('Teacher Phase 1 API (PostgreSQL)', () => {
         .set('Authorization', `Bearer ${teacher1Token}`)
         .expect(200);
 
-      expect(res.body.studentId).toBe(ids.student1);
-      expect(res.body.fullName).toBe('Student One');
-      expect(res.body.topicScores).toHaveLength(1);
-      expect(res.body.topicScores[0].topicName).toBe('Toán Rời Rạc');
-      expect(res.body.topicScores[0].score).toBe(55);
-      expect(res.body.summary.overdueTaskCount).toBe(2);
+      expect(res.body.student).toEqual({ id: ids.student1, fullName: 'Student One' });
+      expect(res.body.assessmentResults).toHaveLength(1);
+      expect(res.body.assessmentResults[0].topic.name).toBe('Toán Rời Rạc');
+      expect(res.body.assessmentResults[0].score).toBe(55);
+      expect(res.body.metrics.overdueTaskCount).toBe(2);
     });
   });
 
@@ -321,6 +401,159 @@ describe('Teacher Phase 1 API (PostgreSQL)', () => {
         .get(`/api/v1/teacher/classes/${ids.class2}/analysis-reports/${ids.report1}`)
         .set('Authorization', `Bearer ${teacher2Token}`)
         .expect(404);
+    });
+  });
+
+  describe('POST analysis (SCR-TEA-005)', () => {
+    it('returns an analysis reference and saves the same snapshot through the report endpoint', async () => {
+      const infer = jest.spyOn(app.get(AiService), 'infer').mockImplementation(async (_user, _task, input) => {
+        const evidenceCatalog = (input as { evidenceCatalog: Array<{ evidenceId: string; kind: string; topicId?: string }> }).evidenceCatalog;
+        const topic = evidenceCatalog.find(({ kind, topicId }) => kind === 'WEAK_TOPIC' && topicId === ids.topic1);
+        const classContext = evidenceCatalog.find(({ kind }) => kind === 'CLASS_CONTEXT');
+        if (!topic || !classContext) throw new Error('Teacher integration fixture is missing expected evidence');
+        return {
+          taskContractVersion: 'structured-evidence-v1',
+          highlights: [topic.evidenceId],
+          attentionGroups: [],
+          recommendations: [
+            { action: 'REVIEW_WEAK_TOPIC', evidenceIds: [topic.evidenceId] },
+            { action: 'CHECK_CLASS_NEEDS', evidenceIds: [classContext.evidenceId] },
+          ],
+        };
+      });
+      const classPath = `/api/v1/teacher/classes/${ids.class1}`;
+      const auth = `Bearer ${teacher1Token}`;
+      try {
+        const analysis = await request(app.getHttpServer()).post(`${classPath}/analysis`)
+          .set('Authorization', auth).expect(200);
+        expect(infer).toHaveBeenCalledTimes(1);
+        expect(analysis.body.result.weakTopics).toEqual([
+          { topicId: ids.topic1, topicName: 'Toán Rời Rạc', reason: expect.stringMatching(/^Điểm trung bình chủ đề “Toán Rời Rạc” là .+\/100\.$/) },
+        ]);
+        const saved = await request(app.getHttpServer()).post(`${classPath}/analysis-reports`)
+          .set('Authorization', auth).send({ analysisRef: analysis.body.analysisRef }).expect(201);
+        const report = await request(app.getHttpServer()).get(saved.headers.location)
+          .set('Authorization', auth).expect(200);
+        expect(report.body.inputSnapshot).toMatchObject({ classId: ids.class1, studentCount: 2 });
+        expect(report.body.inputSnapshot.needsAttentionStudents).toEqual(expect.arrayContaining([
+          expect.objectContaining({ studentId: ids.student1, fullName: 'Student One' }),
+        ]));
+        expect(report.body.analysisResult).toEqual(analysis.body.result);
+        expect(infer).toHaveBeenCalledTimes(1);
+      } finally {
+        infer.mockRestore();
+      }
+    });
+
+    it('rejects a class outside the teachers assignment before inference', async () => {
+      const infer = jest.spyOn(app.get(AiService), 'infer');
+      try {
+        await request(app.getHttpServer()).post(`/api/v1/teacher/classes/${ids.class1}/analysis`)
+          .set('Authorization', `Bearer ${teacher2Token}`).expect(403);
+        expect(infer).not.toHaveBeenCalled();
+      } finally {
+        infer.mockRestore();
+      }
+    });
+  });
+
+  describe('POST analysis-reports (SCR-TEA-005)', () => {
+    const opaqueRef = 'teacher-save-integration-ref';
+    const path = `/api/v1/teacher/classes/${ids.class1}/analysis-reports`;
+    const inputSnapshot = {
+      classId: ids.class1, studentCount: 2, classAverageScore: 55, classCompletionRate: 0, overdueTaskCount: 2,
+      topicAverageScores: [], needsAttentionStudents: [], progressWarnings: [],
+    };
+    const analysisResult = {
+      summary: 'Báo cáo đã lưu từ snapshot', weakTopics: [], progressIssues: [],
+      attentionGroups: [], recommendations: [{ title: 'Ôn tập', description: 'Ôn lại chủ đề đã học.' }],
+    };
+
+    beforeEach(async () => {
+      const expiresAt = new Date(Date.now() + 60_000);
+      await prisma.temporaryContext.create({
+        data: {
+          opaqueRef,
+          contextType: 'TEACHER_CLASS_ANALYSIS',
+          ownerUserId: ids.teacher1,
+          resourceKey: `class:${ids.class1}`,
+          payload: { inputSnapshot, analysisResult },
+          expiresAt,
+          retentionUntil: expiresAt,
+        },
+      });
+    });
+
+    afterEach(async () => {
+      await prisma.temporaryContext.deleteMany({ where: { opaqueRef } });
+    });
+
+    function save(tokenValue = teacher1Token) {
+      return request(app.getHttpServer()).post(path)
+        .set('Authorization', `Bearer ${tokenValue}`).send({ analysisRef: opaqueRef });
+    }
+
+    it('saves once and replays the same report for concurrent requests', async () => {
+      const before = await prisma.classAnalysisReport.count({ where: { classId: ids.class1 } });
+      const responses = await Promise.all([save(), save()]);
+      expect(responses.map((response) => response.status).sort()).toEqual([200, 201]);
+      const created = responses.find((response) => response.status === 201)!;
+      const replay = responses.find((response) => response.status === 200)!;
+      expect(created.body.replayed).toBe(false);
+      expect(replay.body).toEqual({ ...created.body, replayed: true });
+      expect(created.headers.location).toBe(`${path}/${created.body.id}`);
+      expect(await prisma.classAnalysisReport.count({ where: { classId: ids.class1 } })).toBe(before + 1);
+      const detail = await request(app.getHttpServer()).get(created.headers.location)
+        .set('Authorization', `Bearer ${teacher1Token}`).expect(200);
+      expect(detail.body).toMatchObject({ inputSnapshot, analysisResult });
+    });
+
+    it('rejects a teacher who does not teach the class', async () => {
+      await save(teacher2Token).expect(403);
+    });
+
+    it.each([
+      { expiresAt: new Date(0) },
+      { ownerUserId: ids.teacher2 },
+      { resourceKey: `class:${ids.class2}` },
+      { contextType: 'ADMIN_FEEDBACK_ANALYSIS' as const },
+      { payload: { inputSnapshot, analysisResult: { summary: 'Incomplete' } } },
+    ])('rejects an invalid context %j', async (data) => {
+      await prisma.temporaryContext.update({ where: { opaqueRef }, data });
+      await save().expect(409).expect(({ body }) => expect(body.code).toBe('CONTEXT_INVALID_OR_EXPIRED'));
+    });
+
+    it('replays within retention after the original expiry', async () => {
+      const created = await save().expect(201);
+      await prisma.temporaryContext.update({ where: { opaqueRef }, data: { expiresAt: new Date(0) } });
+      const replay = await save().expect(200);
+      expect(replay.body).toEqual({ ...created.body, replayed: true });
+    });
+
+    it('rolls back the report if consuming its context fails', async () => {
+      const before = await prisma.classAnalysisReport.count({ where: { classId: ids.class1 } });
+      const failingPrisma = {
+        $transaction: (run: (tx: Prisma.TransactionClient) => Promise<unknown>) => prisma.$transaction((tx) => {
+          const failingTransaction = {
+            ...tx,
+            $queryRaw: tx.$queryRaw.bind(tx),
+            classAnalysisReport: tx.classAnalysisReport,
+            temporaryContext: {
+              findUnique: tx.temporaryContext.findUnique.bind(tx.temporaryContext),
+              update: () => { throw new Error('Injected context update failure'); },
+            },
+          };
+          return run(failingTransaction as unknown as Prisma.TransactionClient);
+        }),
+      };
+      const reportService = new TeacherReportService(failingPrisma as unknown as PrismaService);
+      const teacher = { id: ids.teacher1, role: 'TEACHER' } as AuthUser;
+      await expect(reportService.save(teacher, ids.class1, opaqueRef)).rejects.toThrow('Injected context update failure');
+      expect(await prisma.classAnalysisReport.count({ where: { classId: ids.class1 } })).toBe(before);
+      expect(await prisma.temporaryContext.findUnique({ where: { opaqueRef } })).toMatchObject({
+        status: 'OPEN', consumedAt: null,
+      });
+      await save().expect(201);
     });
   });
 });

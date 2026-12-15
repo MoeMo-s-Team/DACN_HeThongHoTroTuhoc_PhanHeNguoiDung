@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:dacn:ai-contract:v1.0:schema-pack-teacher-evidence1:teacher-class-analysis.output",
+  "type": "object",
+  "properties": {
+    "taskContractVersion": { "const": "structured-evidence-v1" },
+    "highlights": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "maxItems": 3,
+      "uniqueItems": true
+    },
+    "attentionGroups": {
+      "type": "array",
+      "maxItems": 5,
+      "items": { "$ref": "#/$defs/attentionGroup" }
+    },
+    "recommendations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/recommendation" }
+    }
+  },
+  "additionalProperties": false,
+  "required": ["taskContractVersion", "highlights", "attentionGroups", "recommendations"],
+  "$defs": {
+    "attentionGroup": {
+      "type": "object",
+      "properties": {
+        "reasonCodes": {
+          "type": "array",
+          "items": { "enum": ["AVERAGE_SCORE_BELOW_60", "COMPLETION_RATE_BELOW_50", "OVERDUE_TASKS_AT_LEAST_2", "PROGRESS_WARNING"] },
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "evidenceIds": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1,
+          "maxItems": 15,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false,
+      "required": ["reasonCodes", "evidenceIds"]
+    },
+    "recommendation": {
+      "type": "object",
+      "properties": {
+        "action": { "enum": ["REVIEW_WEAK_TOPIC", "REVIEW_CLASS_PROGRESS", "FOLLOW_UP_STUDENT_PROGRESS", "FOLLOW_UP_ATTENTION_REASON", "CHECK_CLASS_NEEDS"] },
+        "evidenceIds": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false,
+      "required": ["action", "evidenceIds"]
+    }
+  }
+}

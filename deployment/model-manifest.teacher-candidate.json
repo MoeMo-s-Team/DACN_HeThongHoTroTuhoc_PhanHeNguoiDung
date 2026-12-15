@@ -1,0 +1,30 @@
+{
+    "manifestVersion":  "1.0",
+    "contractVersion":  "1.0",
+    "schemaPackVersion":  "release1",
+    "modelName":  "qwen3:4b-instruct-2507-q4_K_M",
+    "modelDigest":  "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+    "quantization":  "Q4_K_M",
+    "license":  "Apache-2.0",
+    "capacityCertification":  "NONE",
+    "ollama":  {
+                   "version":  "0.40.15",
+                   "sourceModel":  "qwen3:4b-instruct-2507-q4_K_M",
+                   "runtimeModel":  "qwen3:4b-instruct-2507-q4_K_M",
+                   "options":  {
+                                   "temperature":  0,
+                                   "top_p":  1,
+                                   "num_ctx":  8192,
+                                   "num_predict":  1024
+                               }
+               },
+    "promptVersions":  {
+                           "STUDENT_LEARNING_ANALYSIS":  "stu-learning-analysis-v1",
+                           "STUDENT_STUDY_PLAN_GENERATION":  "stu-study-plan-v1",
+                           "STUDENT_STUDY_PLAN_ADJUSTMENT":  "stu-study-adjust-v1",
+                           "TEACHER_CLASS_ANALYSIS":  "tea-class-analysis-candidate-v4",
+                           "ADMIN_FEEDBACK_GROUPING_STAGE1":  "adm-feedback-group-v1",
+                           "ADMIN_FEEDBACK_SUMMARY_STAGE2":  "adm-feedback-summary-v1"
+                       },
+    "profileNote":  "Local Teacher screening candidate only: Qwen3 4B, 8K context, 1024-token generation cap. This model/hardware profile is not approved for application dispatch."
+}

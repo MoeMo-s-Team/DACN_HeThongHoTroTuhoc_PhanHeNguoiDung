@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { StudyTaskStatus } from '@prisma/client';
 
 export class TeacherClassItemDto {
   @ApiProperty({ type: String })
@@ -22,6 +23,14 @@ export class ClassBriefDto {
 }
 
 export class TopicBriefDto {
+  @ApiProperty({ type: String })
+  id!: string;
+
+  @ApiProperty({ type: String })
+  name!: string;
+}
+
+export class CourseBriefDto {
   @ApiProperty({ type: String })
   id!: string;
 
@@ -128,6 +137,9 @@ export class StudentAssessmentResultItemDto {
   @ApiProperty({ type: () => TopicBriefDto })
   topic!: TopicBriefDto;
 
+  @ApiProperty({ type: () => CourseBriefDto })
+  course!: CourseBriefDto;
+
   @ApiProperty({ type: Number })
   score!: number;
 
@@ -145,6 +157,12 @@ export class StudentMetricsDto {
   @ApiProperty({ type: Number, nullable: true })
   completionRate!: number | null;
 
+  @ApiProperty({ type: Number, nullable: true })
+  completedTaskCount!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  totalTaskCount!: number | null;
+
   @ApiProperty({ type: Number })
   overdueTaskCount!: number;
 
@@ -153,6 +171,49 @@ export class StudentMetricsDto {
 
   @ApiProperty({ type: Number, nullable: true })
   expectedProgress!: number | null;
+}
+
+export class StudentOverdueTaskDto {
+  @ApiProperty({ type: String })
+  title!: string;
+
+  @ApiProperty({ type: String })
+  courseName!: string;
+
+  @ApiProperty({ type: String })
+  topicName!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  dueDate!: Date;
+}
+
+export class TeacherStudyPlanTaskDto {
+  @ApiProperty({ type: String })
+  id!: string;
+
+  @ApiProperty({ type: String })
+  title!: string;
+
+  @ApiProperty({ type: String })
+  courseId!: string;
+
+  @ApiProperty({ type: String })
+  courseName!: string;
+
+  @ApiProperty({ type: String })
+  topicId!: string;
+
+  @ApiProperty({ type: String })
+  topicName!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  dueDate!: Date;
+
+  @ApiProperty({ enum: ['TODO', 'COMPLETED'] })
+  status!: StudyTaskStatus;
+
+  @ApiProperty({ type: Boolean })
+  isOverdue!: boolean;
 }
 
 export class StudentDetailResponseDto {
@@ -164,4 +225,10 @@ export class StudentDetailResponseDto {
 
   @ApiProperty({ type: () => StudentMetricsDto })
   metrics!: StudentMetricsDto;
+
+  @ApiProperty({ type: () => [StudentOverdueTaskDto] })
+  overdueTasks!: StudentOverdueTaskDto[];
+
+  @ApiProperty({ type: () => [TeacherStudyPlanTaskDto] })
+  studyPlanTasks!: TeacherStudyPlanTaskDto[];
 }

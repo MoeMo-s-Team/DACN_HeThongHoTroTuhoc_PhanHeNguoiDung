@@ -46,7 +46,8 @@ class OllamaEngine:
                             "model": self.settings.model,
                             "prompt": prompt,
                             "stream": False,
-                            "format": output_schema if task == "STUDENT_LEARNING_ANALYSIS" else "json",
+                            "format": output_schema
+                            if task in ("STUDENT_LEARNING_ANALYSIS", "TEACHER_CLASS_ANALYSIS") else "json",
                             "options": self.settings.generation_options,
                         },
                     ),

@@ -13,6 +13,54 @@ const dacnConfig = {
 };
 
 describe('AiService', () => {
+  const teacher: AuthUser = { ...student, role: 'TEACHER' };
+
+  it.each(['false', 'true'])('dispatches active Teacher once with Student Phase 1=%s', async (phase1Flag) => {
+    const gateway = { infer: jest.fn().mockResolvedValue({ candidate: true }) };
+    const requestLog = { runAttempt: jest.fn(({ dispatch }: { dispatch: () => Promise<unknown> }) => dispatch()) };
+    const scope = { isAllowed: jest.fn().mockResolvedValue(false) };
+    const service = new AiService(gateway as never, requestLog as never, {
+      ...dacnConfig, dacnDevFlag: 'false', teacherDevFlag: 'true', phase1Flag,
+    } as never, scope as never);
+    const input = { taskContractVersion: 'structured-evidence-v1', evidenceCatalog: [] };
+    await expect(service.infer(teacher, 'TEACHER_CLASS_ANALYSIS', input)).resolves.toEqual({ candidate: true });
+    expect(scope.isAllowed).not.toHaveBeenCalled();
+    expect(requestLog.runAttempt).toHaveBeenCalledTimes(1);
+    expect(requestLog.runAttempt).toHaveBeenCalledWith(expect.objectContaining({
+      userId: teacher.id, feature: 'TEACHER_CLASS_ANALYSIS', input,
+    }));
+    expect(gateway.infer).toHaveBeenCalledTimes(1);
+    expect(gateway.infer).toHaveBeenCalledWith('TEACHER_CLASS_ANALYSIS', expect.any(String), input);
+  });
+
+  it.each([
+    { role: 'STUDENT', status: 'ACTIVE' }, { role: 'ADMINISTRATOR', status: 'ACTIVE' },
+    { role: 'TEACHER', status: 'DISABLED' },
+  ])('rejects unauthorized Teacher dispatch without attempt: %j', async (identity) => {
+    const gateway = { infer: jest.fn() };
+    const requestLog = { runAttempt: jest.fn() };
+    const scope = { isAllowed: jest.fn() };
+    const service = new AiService(gateway as never, requestLog as never, {
+      ...dacnConfig, teacherDevFlag: 'true',
+    } as never, scope as never);
+    await expect(service.infer({ ...teacher, ...identity } as AuthUser, 'TEACHER_CLASS_ANALYSIS', {}))
+      .rejects.toMatchObject({ response: { code: 'AI_RUNTIME_FAILURE' } });
+    expect(scope.isAllowed).not.toHaveBeenCalled();
+    expect(requestLog.runAttempt).not.toHaveBeenCalled();
+    expect(gateway.infer).not.toHaveBeenCalled();
+  });
+
+  it('rejects Teacher with flag unset before dispatch or attempt logging', async () => {
+    const gateway = { infer: jest.fn() };
+    const requestLog = { runAttempt: jest.fn() };
+    const service = new AiService(gateway as never, requestLog as never, dacnConfig,
+      { isAllowed: jest.fn() } as never);
+    await expect(service.infer(teacher, 'TEACHER_CLASS_ANALYSIS', {}))
+      .rejects.toMatchObject({ response: { code: 'AI_RUNTIME_FAILURE' } });
+    expect(requestLog.runAttempt).not.toHaveBeenCalled();
+    expect(gateway.infer).not.toHaveBeenCalled();
+  });
+
   it('fails before network dispatch or AIRequestLog creation when no profile is released', async () => {
     const gateway = { infer: jest.fn() };
     const requestLog = { runAttempt: jest.fn() };

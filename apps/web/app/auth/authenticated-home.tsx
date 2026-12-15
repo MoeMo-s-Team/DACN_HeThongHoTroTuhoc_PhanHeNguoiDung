@@ -6,18 +6,19 @@ import { User } from './api';
 import { useAuth } from './auth-context';
 import { landingPath } from './login-form';
 
-export function AuthenticatedHome({ role, children }: Readonly<{ role: User['role']; children?: React.ReactNode }>) {
+export function AuthenticatedHome({ role, children }: Readonly<{ role: User['role'] | User['role'][]; children?: React.ReactNode }>) {
   const router = useRouter();
   const { user, status, logout, retry } = useAuth();
+  const allowedRoles = Array.isArray(role) ? role : [role];
 
   useEffect(() => {
     if (status === 'unauthenticated') router.replace('/dang-nhap');
-    if (user && user.role !== role) router.replace(landingPath(user.role));
-  }, [role, router, status, user]);
+    if (user && !allowedRoles.includes(user.role)) router.replace(landingPath(user.role));
+  }, [allowedRoles.join(','), router, status, user]);
 
   if (status === 'loading') return <main className="mx-auto max-w-5xl px-6 py-16"><p role="status">Đang kiểm tra phiên đăng nhập…</p></main>;
   if (status === 'error') return <main className="mx-auto max-w-5xl px-6 py-16"><p role="alert">Không thể kiểm tra phiên đăng nhập.</p><button className="mt-4 border border-ink px-4 py-2" onClick={() => void retry()}>Thử lại</button></main>;
-  if (!user || user.role !== role) return null;
+  if (!user || !allowedRoles.includes(user.role)) return null;
 
   if (children) return <main className="min-h-dvh">
     <header className="flex items-center justify-end border-b border-ink px-6 py-4">

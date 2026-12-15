@@ -13,7 +13,8 @@ export type AiTaskDefinition = {
   inputSchema: string;
   outputSchema: string;
   contractVersion: '1.0';
-  schemaPackVersion: 'release1';
+  schemaPackVersion: 'release1' | 'teacher-evidence1';
+  taskContractVersion?: string;
   promptVersion: string;
   validateSemantics: (input: Record<string, unknown>, output: Record<string, unknown>) => AiSemanticFailure | undefined;
 };
@@ -92,20 +93,68 @@ const definitions: Record<AiTaskKey, AiTaskDefinition> = {
     inputSchema: 'teacher-class-analysis.input.schema.json',
     outputSchema: 'teacher-class-analysis.output.schema.json',
     contractVersion: '1.0',
-    schemaPackVersion: 'release1',
-    promptVersion: 'tea-class-analysis-v1',
+    schemaPackVersion: 'teacher-evidence1',
+    taskContractVersion: 'structured-evidence-v1',
+    promptVersion: 'tea-class-evidence-v3',
     validateSemantics: (input, output) => {
-      const topics = objects(input.topicAverageScores).filter((item) => item.weakTopic).map((item) => object(item.topic).id);
-      const studentIds = [...objects(input.needsAttentionStudents), ...objects(input.progressWarnings)].map((item) => item.studentId);
-      if (objects(output.weakTopics).some((item) => !inSet(item.topicId, topics))) return invalid('AI output contains a topic that is not backend-marked as weak');
-      if (objects(output.progressIssues).some((item) => !inSet(item.studentId, studentIds))) return invalid('AI output contains an unknown studentId');
-      for (const group of objects(output.attentionGroups)) {
-        const ids = group.studentIds as unknown[];
-        if (ids.length < 1 || ids.some((id) => !inSet(id, studentIds)) || !unique(ids)) return invalid('AI output contains an invalid attention group');
+      if (input.taskContractVersion !== 'structured-evidence-v1' || output.taskContractVersion !== 'structured-evidence-v1') {
+        return invalid('Teacher task contract version does not match the registered structured-evidence version', '/taskContractVersion', 'const');
       }
-      if (!hasNonBlank(output.summary)
-        || [...objects(output.weakTopics), ...objects(output.progressIssues), ...objects(output.attentionGroups), ...objects(output.recommendations)]
-          .some((item) => Object.values(item).some((value) => typeof value === 'string' && !hasNonBlank(value)))) return incomplete('AI output contains blank required text');
+      const catalog = objects(input.evidenceCatalog);
+      const evidenceIds = catalog.map((item) => item.evidenceId);
+      if (!unique(evidenceIds)) return invalid('Teacher evidence IDs must be unique', '/evidenceCatalog', 'unique');
+      const byId = new Map(catalog.map((item) => [item.evidenceId, item]));
+      const candidateRefs = [
+        ...objects(output.highlights),
+        ...objects(output.attentionGroups).flatMap((group) => group.evidenceIds as unknown[]),
+        ...objects(output.recommendations).flatMap((recommendation) => recommendation.evidenceIds as unknown[]),
+      ];
+      if (candidateRefs.some((id) => !byId.has(id))) return invalid('Teacher candidate contains an unknown evidence reference', '/evidenceIds', 'evidence_reference');
+
+      const groupedStudents = new Set<string>();
+      for (const group of objects(output.attentionGroups)) {
+        const reasonCodes = group.reasonCodes as string[];
+        const expectedReasons = new Set(reasonCodes);
+        const students = new Map<string, Set<string>>();
+        for (const id of group.evidenceIds as string[]) {
+          const evidence = byId.get(id)!;
+          const reason = evidence.kind === 'ATTENTION_REASON' ? evidence.value
+            : evidence.kind === 'PROGRESS_WARNING' ? 'PROGRESS_WARNING' : undefined;
+          if (evidence.scope !== 'student' || typeof evidence.studentId !== 'string' || typeof reason !== 'string'
+            || !expectedReasons.has(reason)) return invalid('Teacher group contains evidence outside its selected reasons', '/attentionGroups', 'reason_scope');
+          const reasons = students.get(evidence.studentId) ?? new Set<string>();
+          reasons.add(reason);
+          students.set(evidence.studentId, reasons);
+        }
+        if ([...students.values()].some((reasons) => reasons.size !== expectedReasons.size
+          || [...expectedReasons].some((reason) => !reasons.has(reason)))) {
+          return invalid('Every student in a multi-reason group must have evidence for every selected reason', '/attentionGroups', 'complete_reason_set');
+        }
+        for (const studentId of students.keys()) {
+          if (groupedStudents.has(studentId)) return invalid('A student cannot be repeated across Teacher groups', '/attentionGroups', 'unique_student_group');
+          groupedStudents.add(studentId);
+        }
+      }
+
+      for (const recommendation of objects(output.recommendations)) {
+        const evidence = (recommendation.evidenceIds as string[]).map((id) => byId.get(id)!);
+        const compatible = recommendation.action === 'REVIEW_WEAK_TOPIC'
+          ? evidence.every((item) => item.scope === 'topic' && item.kind === 'WEAK_TOPIC')
+          : recommendation.action === 'REVIEW_CLASS_PROGRESS'
+            ? evidence.every((item) => item.scope === 'class' && (
+              item.kind === 'CLASS_COMPLETION' ? typeof item.value === 'number' && item.value < 100
+                : item.kind === 'OVERDUE_TASK_COUNT' ? typeof item.value === 'number' && item.value > 0 : false
+            ))
+            : recommendation.action === 'FOLLOW_UP_STUDENT_PROGRESS'
+              ? evidence.every((item) => item.scope === 'student' && item.kind === 'PROGRESS_WARNING')
+              : recommendation.action === 'FOLLOW_UP_ATTENTION_REASON'
+                ? evidence.every((item) => item.scope === 'student' && item.kind === 'ATTENTION_REASON')
+                  && new Set(evidence.map((item) => item.value)).size === 1
+                : recommendation.action === 'CHECK_CLASS_NEEDS'
+                  ? evidence.length === 1 && evidence[0].scope === 'class' && evidence[0].kind === 'CLASS_CONTEXT'
+                  : false;
+        if (!compatible) return invalid('Teacher action is incompatible with its selected evidence', '/recommendations', 'action_evidence_compatibility');
+      }
       return undefined;
     },
   },

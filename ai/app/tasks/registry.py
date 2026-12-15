@@ -30,25 +30,11 @@ TASKS = {
     "TEACHER_CLASS_ANALYSIS": {
         "input_schema": "teacher-class-analysis.input.schema.json",
         "output_schema": "teacher-class-analysis.output.schema.json",
-        "prompt_version": "tea-class-analysis-v1",
-        # "instruction": (
-        #     "Summarize the supplied class indicators and recommend support using only supplied IDs "
-        #     "and backend classifications."
-        # ),
+        "prompt_version": "tea-class-analysis-candidate-v23",
         "instruction": (
-            "Bạn hỗ trợ giáo viên phân tích dữ liệu lớp và đề xuất hỗ trợ. "
-            "Viết mọi nội dung diễn giải bằng tiếng Việt. "
-            "Mọi metric và cờ phân loại trong input là kết quả authoritative của backend. "
-            "weakTopics chỉ được chứa topicId lấy từ topicAverageScores có weakTopic=true. "
-            "Khi tất cả weakTopic đều false, trả weakTopics là mảng rỗng []. "
-            "Dùng nguyên cờ weakTopic để xác định chủ đề yếu, kể cả khi một chủ đề "
-            "có điểm thấp hơn điểm trung bình lớp hoặc thấp hơn chủ đề khác. "
-            "progressIssues và attentionGroups chỉ dùng studentId thuộc hợp của "
-            "needsAttentionStudents và progressWarnings. "
-            "Mỗi attentionGroup có studentIds không rỗng và không trùng ID. "
-            "Chỉ nhận xét dựa trên dữ liệu đã cung cấp, giữ nguyên metric và phân loại. "
-            "Đề xuất hỗ trợ cụ thể, giữ quyền quyết định của giáo viên. "
-            "Chỉ trả một JSON hoàn chỉnh đúng schema."
+            "Analyze the supplied class data and suggest practical support actions for the Teacher. "
+            "Write narrative output in Vietnamese. Do not diagnose a student's ability, "
+            "motivation, attitude, or awareness."
         ),
     },
     "ADMIN_FEEDBACK_GROUPING_STAGE1": {
@@ -64,3 +50,46 @@ TASKS = {
         "instruction": "Summarize the supplied validated issue groups and identify their priorities.",
     },
 }
+
+TEACHER_STRUCTURED_EVIDENCE = {
+    "input_schema": "teacher-class-analysis.input.schema.json",
+    "output_schema": "teacher-class-analysis.output.schema.json",
+    "task_contract_version": "structured-evidence-v1",
+    "schema_pack": "teacher-evidence1",
+    "prompt_version": "tea-class-evidence-v3",
+    "instruction": (
+        "Bạn hỗ trợ giáo viên lựa chọn trọng tâm hỗ trợ từ danh mục bằng chứng do hệ thống cung cấp. "
+        "Chỉ trả các evidenceId có sẵn trong evidenceCatalog và các action/reason enum đúng schema. "
+        "Không viết câu nhận định, metric, tên hoặc mã sinh viên/chủ đề trong candidate. "
+        "Không đổi loại phạm vi lớp, chủ đề và sinh viên. Mọi thành viên trong một nhóm phải có đủ "
+        "từng reasonCode đã chọn; nếu không, tách thành nhóm khác. Trả JSON đúng schema."
+    ),
+}
+
+TEACHER_LEGACY_PROMPT_VERSION = TASKS["TEACHER_CLASS_ANALYSIS"]["prompt_version"]
+
+
+def resolve_task_definition(task, settings, input_data):
+    """Resolve a task's schema and prompt only from the selected manifest tuple."""
+    if task not in TASKS:
+        return None
+    prompt_version = settings.prompt_versions.get(task)
+    schema_pack = settings.task_schema_packs.get(task)
+
+    if task == "TEACHER_CLASS_ANALYSIS":
+        candidate_prompt = TEACHER_STRUCTURED_EVIDENCE["prompt_version"]
+        candidate_pack = TEACHER_STRUCTURED_EVIDENCE["schema_pack"]
+        if prompt_version == candidate_prompt and schema_pack == candidate_pack:
+            if input_data.get("taskContractVersion") != TEACHER_STRUCTURED_EVIDENCE["task_contract_version"]:
+                return None
+            return TEACHER_STRUCTURED_EVIDENCE
+        if prompt_version == TEACHER_LEGACY_PROMPT_VERSION and schema_pack == "release1":
+            if "taskContractVersion" in input_data:
+                return None
+            return TASKS[task]
+        return None
+
+    definition = TASKS[task]
+    if prompt_version != definition["prompt_version"] or schema_pack != "release1":
+        return None
+    return definition

@@ -18,11 +18,21 @@ export class StudentLearningAnalysisService {
     if (user.role !== 'STUDENT') throw forbidden();
     const assessmentResults = await this.dashboard.getAssessmentResults(user);
     if (!assessmentResults.items.length) throw insufficientData();
+    const currentProgress = await this.dashboard.getProgress(user);
     const input = {
       goal: goal?.trim() || null,
       assessments: assessmentResults.items.map((item) => ({
         topicId: item.topic.id, topicName: item.topic.name, score: item.score, classification: item.classification,
       })),
+      progress: currentProgress.metrics ? {
+        completedTasks: currentProgress.metrics.completedTasks,
+        totalTasks: currentProgress.metrics.totalTasks,
+        completionPercentage: currentProgress.metrics.completionPercentage,
+        actualProgress: currentProgress.metrics.actualProgress,
+        expectedProgress: currentProgress.metrics.expectedProgress,
+        overdueTasks: currentProgress.metrics.overdueTasks,
+        slowProgress: currentProgress.metrics.slowProgress,
+      } : null,
     };
     const output = await this.ai.infer(user, 'STUDENT_LEARNING_ANALYSIS', input);
     const reasons = output.reasons as string[];
