@@ -1,16 +1,16 @@
-import { applyDecorators, Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
+import { applyDecorators, Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { FeedbackTag } from '@prisma/client';
-import { ApiBadRequestResponse, ApiBearerAuth, ApiBody, ApiConflictResponse, ApiForbiddenResponse, ApiInternalServerErrorResponse, ApiNotFoundResponse, ApiOkResponse, ApiParam, ApiQuery, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiBearerAuth, ApiBody, ApiConflictResponse, ApiCreatedResponse, ApiForbiddenResponse, ApiInternalServerErrorResponse, ApiNotFoundResponse, ApiOkResponse, ApiParam, ApiQuery, ApiTags, ApiUnauthorizedResponse, ApiUnprocessableEntityResponse } from '@nestjs/swagger';
 import { AuthGuard } from '../auth/auth.guard';
 import { AuthUser } from '../auth/auth.service';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { ApiErrorResponseDto } from '../common/api-error-response.dto';
 import { AdminDashboardResponseDto, AdminUsersQueryDto, AdminUsersResponseDto, AdminUserStatusResponseDto, PaginationQueryDto, UpdateUserStatusDto } from './admin.dto';
 import { AdminService } from './admin.service';
-import { AdminFeedbackQueryDto, AdminFeedbackResponseDto } from './admin-feedback.dto';
+import { AdminFeedbackAnalysisRequestDto, AdminFeedbackQueryDto, AdminFeedbackResponseDto, SaveAdminFeedbackAnalysisDto } from './admin-feedback.dto';
 import { AdminFeedbackService } from './admin-feedback.service';
 import { AdminHistoryService } from './admin-history.service';
-import { AdminHistoryDetailDto, AdminHistoryResponseDto } from './admin-history.dto';
+import { AdminFeedbackAnalysisResponseDto, AdminHistoryDetailDto, AdminHistoryResponseDto, SaveAdminFeedbackAnalysisResponseDto } from './admin-history.dto';
 
 // Explicit transport metadata also works when the generator uses tsx without design:paramtypes.
 function ApiPaginationQuery() {
@@ -66,6 +66,27 @@ export class AdminController {
   @ApiBadRequestResponse({ type: ApiErrorResponseDto })
   listFeedback(@CurrentUser() user: AuthUser, @Query() query: AdminFeedbackQueryDto) {
     return this.feedback.listFeedback(user, query);
+  }
+
+  @Post('feedback/analysis')
+  @HttpCode(HttpStatus.OK)
+  @ApiBody({ type: AdminFeedbackAnalysisRequestDto })
+  @ApiOkResponse({ type: AdminFeedbackAnalysisResponseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto, description: 'INSUFFICIENT_DATA or AI_INPUT_TOO_LARGE' })
+  analyzeFeedback(@CurrentUser() user: AuthUser, @Body() request: AdminFeedbackAnalysisRequestDto) {
+    return this.feedback.analyze(user, request);
+  }
+
+  @Post('feedback/analyses')
+  @ApiBody({ type: SaveAdminFeedbackAnalysisDto })
+  @ApiCreatedResponse({ type: SaveAdminFeedbackAnalysisResponseDto })
+  @ApiOkResponse({ type: SaveAdminFeedbackAnalysisResponseDto, description: 'Idempotent replay' })
+  @ApiConflictResponse({ type: ApiErrorResponseDto, description: 'CONTEXT_INVALID_OR_EXPIRED or CONTEXT_ALREADY_CONSUMED' })
+  async saveAnalysis(@CurrentUser() user: AuthUser, @Body() request: SaveAdminFeedbackAnalysisDto, @Res() response: { status(code: number): { json(body: unknown): void }; setHeader(name: string, value: string): void }) {
+    const result = await this.feedback.saveAnalysis(user, request);
+    if (!result.replayed) response.setHeader('Location', `/api/v1/admin/feedback/analyses/${result.id}`);
+    response.status(result.replayed ? HttpStatus.OK : HttpStatus.CREATED).json(result);
   }
 
   @Get('feedback/analyses')

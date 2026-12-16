@@ -9,6 +9,7 @@ const links = [
   { label: 'Tổng quan', href: '/quan-tri/tong-quan' },
   { label: 'Người dùng', href: '/quan-tri/nguoi-dung' },
   { label: 'Phản hồi', href: '/quan-tri/phan-hoi' },
+  { label: 'Phân tích AI', href: '/quan-tri/phan-hoi/phan-tich-ai' },
   { label: 'Lịch sử phân tích', href: '/quan-tri/phan-hoi/lich-su-phan-tich' },
 ];
 

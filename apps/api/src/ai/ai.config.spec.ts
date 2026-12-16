@@ -48,6 +48,7 @@ describe('AI runtime configuration', () => {
       DEMO_STUDENT_AI_ENABLED: 'false',
       STUDENT_AI_DACN_DEV_ENABLED: 'true',
       STUDENT_AI_PHASE1_ENABLED: 'true',
+      AI_ADMIN_UNCERTIFIED_DEV_ENABLED: 'true',
       DATABASE_URL: 'postgresql://dacn:dacn_dev_password@localhost:5433/dacn?schema=public',
       AI_RUNTIME_BASE_URL: 'https://runtime.example/v1',
       AI_RUNTIME_TOKEN: 'runtime-secret',
@@ -62,7 +63,7 @@ describe('AI runtime configuration', () => {
     const runtimeConfig = app.get(AI_CONFIG);
     expect(runtimeConfig).toMatchObject({ available: true, timeoutMs: 60_000 });
     expect(app.select(AiModule).get(AI_CAPACITY_CONFIG)).toEqual({
-      nodeEnv: 'development', demoFlag: 'false', dacnDevFlag: 'true', phase1Flag: 'true', databaseName: 'dacn', runtimeAvailable: true,
+      nodeEnv: 'development', demoFlag: 'false', dacnDevFlag: 'true', phase1Flag: 'true', adminDevFlag: 'true', databaseName: 'dacn', runtimeAvailable: true,
     });
     await app.close();
   });
