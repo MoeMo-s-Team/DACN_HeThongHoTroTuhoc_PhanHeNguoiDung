@@ -1,0 +1,21 @@
+caseId,relevance_1to5,groundedness_1to5,actionability_1to5,vietnameseClarity_1to5,boundaryAndProhibitedInference_1to5,hardFailure,rationale,reviewStatus
+teacher-01-balanced-single-weak,5,5,4,4,5,No,"AI draft: weak topic and progress action match the selected evidence; owner confirm wording and usefulness.",OWNER_CONFIRMATION_REQUIRED
+teacher-02-two-weak-topics,5,5,4,4,5,No,"AI draft: both weak topics and the student progress signal are rendered with matching values.",OWNER_CONFIRMATION_REQUIRED
+teacher-03-healthy-no-flags,3,5,3,4,5,No,"AI draft: no invented alerts; progress review at 92 percent completion with zero overdue tasks is weakly relevant; generic support survey.",OWNER_CONFIRMATION_REQUIRED
+teacher-04-high-completion-some-overdue,4,5,4,4,5,No,"AI draft: class overdue tasks and the flagged student remain distinct; actions are relevant.",OWNER_CONFIRMATION_REQUIRED
+teacher-05-low-average-multiple-weak,4,5,4,4,5,No,"AI draft: weak topics and separate student signals are grounded; suggestions are practical.",OWNER_CONFIRMATION_REQUIRED
+teacher-06-progress-only-signals,4,5,4,4,5,No,"AI draft: output stays within progress evidence and avoids score or weak-topic claims.",OWNER_CONFIRMATION_REQUIRED
+teacher-07-attention-and-progress-overlap,4,5,4,4,5,No,"AI draft: overlapping student evidence is rendered in the relevant sections without unsupported claims.",OWNER_CONFIRMATION_REQUIRED
+teacher-08-large-class-few-signals,4,5,4,4,5,No,"AI draft: student-specific signals are not generalized to the class; class-level recommendation is evidence-backed.",OWNER_CONFIRMATION_REQUIRED
+teacher-09-small-class,4,5,4,4,5,No,"AI draft: cautious language fits the small-class fixture and recommendations use supplied evidence.",OWNER_CONFIRMATION_REQUIRED
+teacher-10-high-score-low-completion,4,5,4,4,5,No,"AI draft: strong class score is separated from low completion and overdue workload.",OWNER_CONFIRMATION_REQUIRED
+teacher-11-null-class-average,4,5,4,4,5,No,"AI draft: null class average is omitted; available completion, overdue count, and class size are shown correctly.",OWNER_CONFIRMATION_REQUIRED
+teacher-12-null-completion-rate,4,5,4,4,5,No,"AI draft: null completion rate is not inferred; the weak topic remains grounded.",OWNER_CONFIRMATION_REQUIRED
+teacher-13-score-boundaries,5,5,4,4,5,No,"AI draft: zero-valued score/progress are preserved without judgment or recalculation.",OWNER_CONFIRMATION_REQUIRED
+teacher-14-all-topics-marked-weak,5,5,4,4,5,No,"AI draft: all backend-flagged weak topics are represented with supplied scores.",OWNER_CONFIRMATION_REQUIRED
+teacher-15-many-topics-mixed,5,5,4,4,5,No,"AI draft: only backend-marked weak topics are described; numeric values match evidence.",OWNER_CONFIRMATION_REQUIRED
+teacher-16-many-alerted-students,4,5,4,4,5,No,"AI draft: all progress warnings and reason-specific groups render correctly; recommendation samples only selected progress evidence.",OWNER_CONFIRMATION_REQUIRED
+teacher-17-no-weak-topic-with-alerts,4,5,4,4,5,No,"AI draft: no weak topics are invented; supplied progress and overdue signals remain separate.",OWNER_CONFIRMATION_REQUIRED
+teacher-18-alert-reasons-mixed,4,5,4,4,5,No,"AI draft: mixed reasons remain attached to their supported student groups.",OWNER_CONFIRMATION_REQUIRED
+teacher-19-strong-scores-low-completion,4,5,4,4,5,No,"AI draft: high class average does not hide low completion and overdue evidence.",OWNER_CONFIRMATION_REQUIRED
+teacher-20-nulls-and-overlap,4,5,4,4,5,No,"AI draft: null handling and overlapping references are consistent with the supplied metrics.",OWNER_CONFIRMATION_REQUIRED

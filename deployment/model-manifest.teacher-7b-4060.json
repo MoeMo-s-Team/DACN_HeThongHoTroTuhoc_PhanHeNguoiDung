@@ -1,0 +1,30 @@
+{
+  "manifestVersion": "1.0",
+  "contractVersion": "1.0",
+  "schemaPackVersion": "release1",
+  "modelName": "qwen2.5:7b-instruct-q4_K_M",
+  "modelDigest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+  "quantization": "Q4_K_M",
+  "license": "Apache-2.0",
+  "capacityCertification": "NONE",
+  "ollama": {
+    "version": "0.40.15",
+    "sourceModel": "qwen2.5:7b-instruct-q4_K_M",
+    "runtimeModel": "qwen2.5:7b-instruct-q4_K_M",
+    "options": {
+      "temperature": 0.2,
+      "top_p": 0.9,
+      "num_ctx": 4096,
+      "num_predict": 2048
+    }
+  },
+  "promptVersions": {
+    "STUDENT_LEARNING_ANALYSIS": "stu-learning-analysis-v1",
+    "STUDENT_STUDY_PLAN_GENERATION": "stu-study-plan-v1",
+    "STUDENT_STUDY_PLAN_ADJUSTMENT": "stu-study-adjust-v1",
+    "TEACHER_CLASS_ANALYSIS": "tea-class-analysis-candidate-v23",
+    "ADMIN_FEEDBACK_GROUPING_STAGE1": "adm-feedback-group-v1",
+    "ADMIN_FEEDBACK_SUMMARY_STAGE2": "adm-feedback-summary-v1"
+  },
+  "profileNote": "Teacher screening candidate on RTX 4060 Laptop 8GB; not a certified capacity profile."
+}

@@ -8,14 +8,17 @@ async function generateOpenApi() {
   process.env.FRONTEND_ORIGIN = 'http://localhost:3100';
   process.env.API_PORT = '3101';
 
-  const [{ Test }, { AppModule }, { PrismaService }, { createOpenApiDocument }] = await Promise.all([
+  const [{ Test }, { AppModule }, { PrismaService }, { AiService }, { createOpenApiDocument }] = await Promise.all([
     import('@nestjs/testing'),
     import('../src/app.module'),
     import('../src/prisma/prisma.service'),
+    import('../src/ai/ai.service'),
     import('../src/openapi'),
   ]);
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(PrismaService)
+    .useValue({})
+    .overrideProvider(AiService)
     .useValue({})
     .compile();
   const app = module.createNestApplication();

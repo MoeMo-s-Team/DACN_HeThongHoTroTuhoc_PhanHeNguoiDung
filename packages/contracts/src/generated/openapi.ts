@@ -308,6 +308,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/teacher/classes/{classId}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TeacherController_analyzeClass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/teacher/classes/{classId}/analysis-reports": {
         parameters: {
             query?: never;
@@ -317,7 +333,7 @@ export interface paths {
         };
         get: operations["TeacherController_listReports"];
         put?: never;
-        post?: never;
+        post: operations["TeacherController_saveReport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -807,8 +823,13 @@ export interface components {
             class: components["schemas"]["ClassBriefDto"];
             items: components["schemas"]["ClassStudentItemDto"][];
         };
+        CourseBriefDto: {
+            id: string;
+            name: string;
+        };
         StudentAssessmentResultItemDto: {
             topic: components["schemas"]["TopicBriefDto"];
+            course: components["schemas"]["CourseBriefDto"];
             score: number;
             /** @enum {string} */
             classification: "GOOD" | "NEEDS_REINFORCEMENT" | "PRIORITY";
@@ -818,14 +839,69 @@ export interface components {
         StudentMetricsDto: {
             averageScore: number | null;
             completionRate: number | null;
+            completedTaskCount: number | null;
+            totalTaskCount: number | null;
             overdueTaskCount: number;
             actualProgress: number | null;
             expectedProgress: number | null;
+        };
+        StudentOverdueTaskDto: {
+            title: string;
+            courseName: string;
+            topicName: string;
+            /** Format: date-time */
+            dueDate: string;
+        };
+        TeacherStudyPlanTaskDto: {
+            id: string;
+            title: string;
+            courseId: string;
+            courseName: string;
+            topicId: string;
+            topicName: string;
+            /** Format: date-time */
+            dueDate: string;
+            /** @enum {string} */
+            status: "TODO" | "COMPLETED";
+            isOverdue: boolean;
         };
         StudentDetailResponseDto: {
             student: components["schemas"]["StudentBriefDto"];
             assessmentResults: components["schemas"]["StudentAssessmentResultItemDto"][];
             metrics: components["schemas"]["StudentMetricsDto"];
+            overdueTasks: components["schemas"]["StudentOverdueTaskDto"][];
+            studyPlanTasks: components["schemas"]["TeacherStudyPlanTaskDto"][];
+        };
+        TeacherAnalysisWeakTopicDto: {
+            topicId: string;
+            topicName: string;
+            reason: string;
+        };
+        TeacherAnalysisProgressIssueDto: {
+            studentId: string;
+            description: string;
+        };
+        TeacherAnalysisAttentionGroupDto: {
+            title: string;
+            studentIds: string[];
+            description: string;
+        };
+        TeacherAnalysisRecommendationDto: {
+            title: string;
+            description: string;
+        };
+        TeacherAnalysisResultDto: {
+            summary: string;
+            weakTopics: components["schemas"]["TeacherAnalysisWeakTopicDto"][];
+            progressIssues: components["schemas"]["TeacherAnalysisProgressIssueDto"][];
+            attentionGroups: components["schemas"]["TeacherAnalysisAttentionGroupDto"][];
+            recommendations: components["schemas"]["TeacherAnalysisRecommendationDto"][];
+        };
+        TeacherAnalysisResponseDto: {
+            analysisRef: string;
+            /** Format: date-time */
+            expiresAt: string;
+            result: components["schemas"]["TeacherAnalysisResultDto"];
         };
         TeacherHistoryItemDto: {
             id: string;
@@ -843,6 +919,16 @@ export interface components {
         TeacherHistoryResponseDto: {
             items: components["schemas"]["TeacherHistoryItemDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
+        };
+        SaveTeacherReportDto: {
+            analysisRef: string;
+        };
+        SaveTeacherReportResponseDto: {
+            replayed: boolean;
+            id: string;
+            classId: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         TeacherHistoryDetailDto: {
             id: string;
@@ -2113,6 +2199,83 @@ export interface operations {
             };
         };
     };
+    TeacherController_analyzeClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherAnalysisResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     TeacherController_listReports: {
         parameters: {
             query?: {
@@ -2152,6 +2315,80 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TeacherController_saveReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTeacherReportDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveTeacherReportResponseDto"];
+                };
+            };
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveTeacherReportResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

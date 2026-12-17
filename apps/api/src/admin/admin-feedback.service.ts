@@ -3,6 +3,7 @@ import { ContextStatus, ContextType, FeedbackTag, Prisma } from '@prisma/client'
 import { createHash, randomUUID } from 'node:crypto';
 import { AuthUser } from '../auth/auth.service';
 import { readAnalysisContext } from './admin-analysis-context';
+import { projectAdminIssueGroups } from './admin-feedback-analysis';
 import { aiAttemptError } from '../ai/ai-errors';
 import { AiService } from '../ai/ai.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -88,15 +89,9 @@ export class AdminFeedbackService {
 
     const feedback = dataset.rows.map(({ id: feedbackId, ...item }) => ({ feedbackId, ...item }));
     const grouped = await this.ai.infer(user, 'ADMIN_FEEDBACK_GROUPING_STAGE1', { feedback });
-    const seen = new Set<string>();
-    const issueGroups = (grouped.issueGroups as Array<{ title: string; summary: string; feedbackIds: string[] }>).flatMap((group) => {
-      const feedbackIds = group.feedbackIds.filter((id) => {
-        if (seen.has(id)) return false;
-        seen.add(id);
-        return true;
-      });
-      return feedbackIds.length ? [{ title: group.title, summary: group.summary, feedbackIds, count: feedbackIds.length }] : [];
-    });
+    const issueGroups = projectAdminIssueGroups(
+      grouped.issueGroups as Array<{ title: string; summary: string; feedbackIds: string[] }>,
+    );
     const result = await this.ai.infer(user, 'ADMIN_FEEDBACK_SUMMARY_STAGE2', {
       feedback, totalFeedback: dataset.totalFeedback, tagStatistics: dataset.tagStatistics, issueGroups,
     });

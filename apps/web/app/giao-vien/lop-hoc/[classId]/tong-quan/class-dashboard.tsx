@@ -43,9 +43,12 @@ export function ClassDashboard({ classId }: Readonly<{ classId: string }>) {
       {query.isPending ? (
         <TeacherSkeleton label="Đang tải dữ liệu bảng theo dõi…" />
       ) : query.isError ? (
-        <TeacherError onRetry={() => void query.refetch()} />
+        <TeacherError error={query.error} notFoundMessage="Không tìm thấy lớp học." onRetry={() => void query.refetch()} />
       ) : data ? (
         <div className="mt-8 space-y-8">
+          <Link href={`/giao-vien/lop-hoc/${classId}/phan-tich-ai`} className={`${teacherButton} bg-accent`}>
+            Phân tích lớp bằng AI
+          </Link>
           {/* Summary Metric Cards */}
           <section aria-label="Chỉ số tổng hợp lớp học" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <article className="border border-ink bg-white p-5">
@@ -84,7 +87,9 @@ export function ClassDashboard({ classId }: Readonly<{ classId: string }>) {
 
             {weakTopics.length === 0 ? (
               <p className="mt-4 text-sm text-ink/70">
-                Không có chủ đề nào có điểm trung bình dưới 60. Toàn bộ lớp đạt mức yêu cầu.
+                {data.topicAverageScores.length === 0
+                  ? 'Chưa có điểm theo chủ đề.'
+                  : 'Không có chủ đề đã có điểm nào có điểm trung bình dưới 60.'}
               </p>
             ) : (
               <div className="mt-4 overflow-x-auto">
@@ -123,7 +128,7 @@ export function ClassDashboard({ classId }: Readonly<{ classId: string }>) {
 
             {data.needsAttentionStudents.length === 0 ? (
               <p className="mt-4 text-sm text-ink/70">
-                Tất cả sinh viên đang theo kịp tiến độ học tập bình thường.
+                Chưa có sinh viên nào được đánh dấu cần chú ý.
               </p>
             ) : (
               <div className="mt-4 overflow-x-auto">
@@ -165,12 +170,12 @@ export function ClassDashboard({ classId }: Readonly<{ classId: string }>) {
           {/* Section 3: Progress Warnings (FR-TEA-004: actual < expected - 20) */}
           <section aria-labelledby="progress-warnings-title" className="border border-ink bg-white p-6">
             <h2 id="progress-warnings-title" className="text-lg font-bold text-ink border-b border-ink/20 pb-4">
-              Cảnh báo tiến độ học tập (Chậm hơn dự kiến &ge; 20%)
+              Cảnh báo tiến độ học tập (chậm hơn dự kiến trên 20 điểm phần trăm)
             </h2>
 
             {data.progressWarnings.length === 0 ? (
               <p className="mt-4 text-sm text-ink/70">
-                Không có sinh viên nào chậm hơn 20% so với tiến độ dự kiến.
+                Chưa có cảnh báo tiến độ học tập.
               </p>
             ) : (
               <div className="mt-4 overflow-x-auto">

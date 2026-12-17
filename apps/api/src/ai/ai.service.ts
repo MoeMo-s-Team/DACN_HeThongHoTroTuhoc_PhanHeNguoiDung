@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AuthUser } from '../auth/auth.service';
-import { assertAiCapacityProfileAvailable, createAiRuntimeUnavailableError, DACN_DEVELOPMENT_AI_EXPIRES_AT, DACN_PHASE1_AI_EXPIRES_AT, isDacnDevelopmentEnabled, isDacnPhase1Enabled } from './ai-capacity-preflight';
+import { AiCapacityPreflightConfig, assertAiCapacityProfileAvailable, createAiRuntimeUnavailableError, DACN_DEVELOPMENT_AI_EXPIRES_AT, DACN_PHASE1_AI_EXPIRES_AT, isDacnDevelopmentEnabled, isDacnPhase1Enabled } from './ai-capacity-preflight';
 import { AiRequestLogService } from './ai-request-log.service';
 import { AiTaskKey } from './ai-task.registry';
 import { AiGateway } from './ai.gateway';
@@ -9,14 +9,7 @@ import { AiSyntheticDataScopeService } from './ai-synthetic-data-scope';
 
 export const AI_CAPACITY_CONFIG = 'AI_CAPACITY_CONFIG';
 
-type AiCapacityConfig = {
-  nodeEnv: unknown;
-  demoFlag: unknown;
-  dacnDevFlag: unknown;
-  phase1Flag?: unknown;
-  databaseName: string | null;
-  runtimeAvailable: boolean;
-};
+type AiCapacityConfig = AiCapacityPreflightConfig;
 
 @Injectable()
 export class AiService {
@@ -30,9 +23,14 @@ export class AiService {
   async infer(user: AuthUser, feature: AiTaskKey, input: unknown): Promise<Record<string, unknown>> {
     const preflightConfig = { ...this.capacityConfig };
     assertAiCapacityProfileAvailable(feature, preflightConfig);
-    if (isDacnPhase1Enabled(preflightConfig) && (user.role !== 'STUDENT' || user.status !== 'ACTIVE')) throw createAiRuntimeUnavailableError();
-    if (this.capacityConfig.databaseName === 'dacn' && !isDacnPhase1Enabled(preflightConfig)
-      && !await this.syntheticDataScope.isAllowed(user, feature, input)) throw createAiRuntimeUnavailableError();
+    if (feature === 'TEACHER_CLASS_ANALYSIS') {
+      // Teacher application services retain class ownership and minimum-data checks.
+      if (user.role !== 'TEACHER' || user.status !== 'ACTIVE') throw createAiRuntimeUnavailableError();
+    } else {
+      if (isDacnPhase1Enabled(preflightConfig) && (user.role !== 'STUDENT' || user.status !== 'ACTIVE')) throw createAiRuntimeUnavailableError();
+      if (this.capacityConfig.databaseName === 'dacn' && !isDacnPhase1Enabled(preflightConfig)
+        && !await this.syntheticDataScope.isAllowed(user, feature, input)) throw createAiRuntimeUnavailableError();
+    }
     const requestId = randomUUID();
     return this.requestLog.runAttempt({
       userId: user.id,

@@ -366,7 +366,15 @@ export class TeacherService {
     // Kết quả đánh giá theo Topic (lấy score mới nhất cho từng Topic)
     const assessments = await this.prisma.assessmentResult.findMany({
       where: { studentId },
-      include: { topic: { select: { id: true, name: true } } },
+      include: {
+        topic: {
+          select: {
+            id: true,
+            name: true,
+            course: { select: { id: true, name: true } },
+          },
+        },
+      },
       orderBy: { evaluatedAt: 'desc' },
     });
 
@@ -380,7 +388,8 @@ export class TeacherService {
         const score = Number(a.score);
         latestScores.push(score);
         assessmentResults.push({
-          topic: a.topic,
+          topic: { id: a.topic.id, name: a.topic.name },
+          course: a.topic.course,
           score: roundTo1Decimal(score),
           classification: classifyAssessmentScore(a.score),
           evaluatedAt: a.evaluatedAt,
@@ -395,18 +404,52 @@ export class TeacherService {
     // StudyPlan hiện tại
     const plan = await this.prisma.studyPlan.findFirst({
       where: { studentId, status: { in: ['ACTIVE', 'COMPLETED'] } },
-      include: { tasks: { select: { status: true, dueDate: true } } },
+      include: {
+        tasks: {
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            dueDate: true,
+            topic: { select: { id: true, name: true, course: { select: { id: true, name: true } } } },
+          },
+        },
+      },
       orderBy: { createdAt: 'desc' },
     });
 
     let completionRate: number | null = null;
+    let completedTaskCount: number | null = null;
+    let totalTaskCount: number | null = null;
     let overdueTaskCount = 0;
     let actualProgress: number | null = null;
     let expectedProgress: number | null = null;
+    let overdueTasks: StudentDetailResponseDto['overdueTasks'] = [];
+    let studyPlanTasks: StudentDetailResponseDto['studyPlanTasks'] = [];
 
     if (plan) {
       const progress = calculateProgress(plan.tasks, now);
+      const overdueTaskIds = new Set(progress.overdueTaskItems.map(({ id }) => id));
       overdueTaskCount = progress.overdueTasks;
+      completedTaskCount = progress.completedTasks;
+      totalTaskCount = progress.totalTasks;
+      overdueTasks = progress.overdueTaskItems.map(({ title, dueDate, topic }) => ({
+        title,
+        courseName: topic.course.name,
+        topicName: topic.name,
+        dueDate,
+      }));
+      studyPlanTasks = plan.tasks.map((task) => ({
+        id: task.id,
+        title: task.title,
+        courseId: task.topic.course.id,
+        courseName: task.topic.course.name,
+        topicId: task.topic.id,
+        topicName: task.topic.name,
+        dueDate: task.dueDate,
+        status: task.status,
+        isOverdue: overdueTaskIds.has(task.id),
+      }));
       completionRate = plan.tasks.length > 0 ? progress.actualProgress : 0;
       actualProgress = progress.actualProgress;
       expectedProgress = progress.expectedProgress;
@@ -418,10 +461,14 @@ export class TeacherService {
       metrics: {
         averageScore,
         completionRate: completionRate !== null ? roundTo1Decimal(completionRate) : null,
+        completedTaskCount,
+        totalTaskCount,
         overdueTaskCount,
         actualProgress: actualProgress !== null ? roundTo1Decimal(actualProgress) : null,
         expectedProgress: expectedProgress !== null ? roundTo1Decimal(expectedProgress) : null,
       },
+      overdueTasks,
+      studyPlanTasks,
     };
   }
 }

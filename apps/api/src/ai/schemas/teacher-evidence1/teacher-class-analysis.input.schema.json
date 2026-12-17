@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:dacn:ai-contract:v1.0:schema-pack-teacher-evidence1:teacher-class-analysis.input",
+  "type": "object",
+  "properties": {
+    "taskContractVersion": { "const": "structured-evidence-v1" },
+    "evidenceCatalog": {
+      "type": "array",
+      "items": { "oneOf": [
+        { "$ref": "#/$defs/classNumberFact" },
+        { "$ref": "#/$defs/weakTopicFact" },
+        { "$ref": "#/$defs/progressWarningFact" },
+        { "$ref": "#/$defs/attentionReasonFact" },
+        { "$ref": "#/$defs/classContextFact" }
+      ] }
+    }
+  },
+  "additionalProperties": false,
+  "required": ["taskContractVersion", "evidenceCatalog"],
+  "$defs": {
+    "classNumberFact": {
+      "type": "object",
+      "properties": {
+        "evidenceId": { "type": "string", "minLength": 1 },
+        "scope": { "const": "class" },
+        "kind": { "enum": ["CLASS_AVERAGE_SCORE", "CLASS_COMPLETION", "OVERDUE_TASK_COUNT"] },
+        "value": { "type": "number" }
+      },
+      "additionalProperties": false,
+      "required": ["evidenceId", "scope", "kind", "value"]
+    },
+    "weakTopicFact": {
+      "type": "object",
+      "properties": {
+        "evidenceId": { "type": "string", "minLength": 1 },
+        "scope": { "const": "topic" },
+        "kind": { "const": "WEAK_TOPIC" },
+        "value": {
+          "type": "object",
+          "properties": {
+            "topicName": { "type": "string", "minLength": 1 },
+            "averageScore": { "type": "number", "minimum": 0, "maximum": 100 }
+          },
+          "additionalProperties": false,
+          "required": ["topicName", "averageScore"]
+        },
+        "topicId": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false,
+      "required": ["evidenceId", "scope", "kind", "value", "topicId"]
+    },
+    "progressWarningFact": {
+      "type": "object",
+      "properties": {
+        "evidenceId": { "type": "string", "minLength": 1 },
+        "scope": { "const": "student" },
+        "kind": { "const": "PROGRESS_WARNING" },
+        "value": {
+          "type": "object",
+          "properties": {
+            "actualProgress": { "type": "number", "minimum": 0, "maximum": 100 },
+            "expectedProgress": { "type": "number", "minimum": 0, "maximum": 100 }
+          },
+          "additionalProperties": false,
+          "required": ["actualProgress", "expectedProgress"]
+        },
+        "studentId": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false,
+      "required": ["evidenceId", "scope", "kind", "value", "studentId"]
+    },
+    "attentionReasonFact": {
+      "type": "object",
+      "properties": {
+        "evidenceId": { "type": "string", "minLength": 1 },
+        "scope": { "const": "student" },
+        "kind": { "const": "ATTENTION_REASON" },
+        "value": { "enum": ["AVERAGE_SCORE_BELOW_60", "COMPLETION_RATE_BELOW_50", "OVERDUE_TASKS_AT_LEAST_2"] },
+        "studentId": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false,
+      "required": ["evidenceId", "scope", "kind", "value", "studentId"]
+    },
+    "classContextFact": {
+      "type": "object",
+      "properties": {
+        "evidenceId": { "type": "string", "minLength": 1 },
+        "scope": { "const": "class" },
+        "kind": { "const": "CLASS_CONTEXT" },
+        "value": {
+          "type": "object",
+          "properties": { "studentCount": { "type": "integer", "minimum": 0 } },
+          "additionalProperties": false,
+          "required": ["studentCount"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["evidenceId", "scope", "kind", "value"]
+    }
+  }
+}

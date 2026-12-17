@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { ApiError } from '../auth/api';
 
 export const teacherButton = 'min-h-11 border border-ink px-4 py-2 text-sm font-semibold transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 inline-flex items-center justify-center';
 export const teacherInput = 'min-h-11 w-full border border-ink bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2';
@@ -54,17 +55,28 @@ export function TeacherSkeleton({ label }: Readonly<{ label: string }>) {
 
 export function TeacherError({
   onRetry,
+  error,
+  notFoundMessage = 'Không tìm thấy tài nguyên.',
   message = 'Không thể tải dữ liệu. Kiểm tra kết nối rồi thử lại.',
 }: Readonly<{
   onRetry: () => void;
   message?: string;
+  error?: unknown;
+  notFoundMessage?: string;
 }>) {
+  const status = error instanceof ApiError ? error.status : undefined;
+  const errorMessage = status === 403
+    ? 'Bạn không có quyền truy cập dữ liệu này.'
+    : status === 404 ? notFoundMessage : message;
+
   return (
     <div role="alert" className="mt-6 border border-ink border-l-4 border-l-red-600 bg-white p-5">
-      <p className="font-medium text-ink">{message}</p>
-      <button type="button" className={`${teacherButton} mt-4 bg-accent`} onClick={onRetry}>
-        Thử lại
-      </button>
+      <p className="font-medium text-ink">{errorMessage}</p>
+      {status !== 403 && status !== 404 && (
+        <button type="button" className={`${teacherButton} mt-4 bg-accent`} onClick={onRetry}>
+          Thử lại
+        </button>
+      )}
     </div>
   );
 }

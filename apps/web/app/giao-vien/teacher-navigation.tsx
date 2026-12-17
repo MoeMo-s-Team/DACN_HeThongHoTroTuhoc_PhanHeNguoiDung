@@ -24,6 +24,13 @@ export function TeacherNavigation({ currentPath }: Readonly<{ currentPath: strin
         >
           Danh sách lớp học
         </Link>
+        <Link
+          href="/phan-hoi/gui"
+          aria-current={currentPath === '/phan-hoi/gui' ? 'page' : undefined}
+          className={`${teacherButton} ${currentPath === '/phan-hoi/gui' ? 'bg-accent' : 'bg-canvas'}`}
+        >
+          Gửi phản hồi
+        </Link>
       </nav>
 
       <nav aria-label="Tài khoản" className="mt-6 flex flex-wrap gap-2 border-t border-ink/30 pt-5 lg:flex-col">
