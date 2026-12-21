@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiOkResponse,
 import { AuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { AuthUser } from '../auth/auth.service';
-import { ApplyStudyPlanRequestDto, ApplyStudyPlanResponseDto, CurrentStudyPlanResponseDto } from './study-plan-apply.dto';
+import { ApplyStudyPlanRequestDto, ApplyStudyPlanResponseDto, CurrentStudyPlanResponseDto, StudentStudyPlansResponseDto } from './study-plan-apply.dto';
 import { StudyPlanApplyService } from './study-plan-apply.service';
 
 @ApiTags('student')
@@ -14,6 +14,12 @@ import { StudyPlanApplyService } from './study-plan-apply.service';
 @ApiForbiddenResponse({ description: 'Student role or ownership check failed.' })
 export class StudyPlanApplyController {
   constructor(private readonly plans: StudyPlanApplyService) {}
+
+  @Get()
+  @ApiOkResponse({ type: StudentStudyPlansResponseDto })
+  list(@CurrentUser() user: AuthUser) {
+    return this.plans.list(user);
+  }
 
   @Get('current')
   @ApiOkResponse({ type: CurrentStudyPlanResponseDto })

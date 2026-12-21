@@ -74,6 +74,23 @@ function applyEdits(preview: StoredPreview['preview'], request: ApplyStudyPlanRe
 export class StudyPlanApplyService {
   constructor(private readonly prisma: PrismaService, private readonly ai: AiService) {}
 
+  async list(user: AuthUser) {
+    if (user.role !== 'STUDENT') throw new ForbiddenException({ code: 'FORBIDDEN_RESOURCE', message: 'Không có quyền truy cập tài nguyên này.', details: null });
+    const plans = await this.prisma.studyPlan.findMany({
+      where: { studentId: user.id },
+      orderBy: { createdAt: 'desc' },
+      include: { tasks: { include: { topic: { select: { id: true, name: true } }, lesson: { select: { id: true, title: true } } }, orderBy: { dueDate: 'asc' } } },
+    });
+    return { items: plans.map((plan) => ({
+      id: plan.id, title: plan.title, goal: plan.goal, availableMinutesPerWeek: plan.availableMinutesPerWeek,
+      startDate: plan.startDate.toISOString(), endDate: plan.endDate.toISOString(), status: plan.status, createdAt: plan.createdAt.toISOString(),
+      tasks: plan.tasks.map((task) => ({ id: task.id, topic: task.topic, title: task.title, goal: task.goal,
+        expectedMinutes: task.expectedMinutes, dueDate: task.dueDate.toISOString(), priority: task.priority,
+        status: task.status, completedAt: task.completedAt?.toISOString() ?? null,
+        lessonId: task.lesson?.id ?? null, lessonTitle: task.lesson?.title ?? null })),
+    })) };
+  }
+
   async getCurrent(user: AuthUser) {
     if (user.role !== 'STUDENT') throw new ForbiddenException({ code: 'FORBIDDEN_RESOURCE', message: 'Không có quyền truy cập tài nguyên này.', details: null });
     const plan = await this.prisma.studyPlan.findFirst({

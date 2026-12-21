@@ -10,6 +10,49 @@ describe('StudyPlanApplyService', () => {
       expectedMinutes: 60, dueDate: '2098-12-01T00:00:00.000Z', priority: 'HIGH', reason: null }],
   };
 
+  it('lists all plans for the authenticated Student, including archived plans and task statuses', async () => {
+    const activePlan = {
+      id: 'active-plan', title: 'Kế hoạch hiện tại', goal: 'Học cấu trúc dữ liệu', availableMinutesPerWeek: 300,
+      startDate: new Date('2098-01-01T00:00:00.000Z'), endDate: new Date('2098-12-01T00:00:00.000Z'),
+      status: 'ACTIVE', createdAt: new Date('2098-01-01T00:00:00.000Z'), tasks: [{
+        id: 'task-1', topic: { id: 'topic-1', name: 'Cây' }, lesson: null, title: 'Ôn cây', goal: 'Hiểu cây',
+        expectedMinutes: 60, dueDate: new Date('2098-11-01T00:00:00.000Z'), priority: 'HIGH', status: 'TODO', completedAt: null,
+      }],
+    };
+    const archivedPlan = {
+      ...activePlan, id: 'archived-plan', title: 'Kế hoạch cũ', status: 'ARCHIVED', tasks: [],
+    };
+    const studyPlan = { findMany: jest.fn().mockResolvedValue([activePlan, archivedPlan]) };
+    const service = new StudyPlanApplyService({ studyPlan } as never, { isDacnDatabase: () => false } as never);
+
+    const result = await service.list(student);
+
+    expect(studyPlan.findMany).toHaveBeenCalledWith({
+      where: { studentId: student.id },
+      orderBy: { createdAt: 'desc' },
+      include: { tasks: {
+        include: { topic: { select: { id: true, name: true } }, lesson: { select: { id: true, title: true } } },
+        orderBy: { dueDate: 'asc' },
+      } },
+    });
+    expect(result.items.map(({ id, status }) => ({ id, status }))).toEqual([
+      { id: 'active-plan', status: 'ACTIVE' }, { id: 'archived-plan', status: 'ARCHIVED' },
+    ]);
+    expect(result.items[0].tasks[0]).toMatchObject({
+      id: 'task-1', topic: { id: 'topic-1', name: 'Cây' }, title: 'Ôn cây', expectedMinutes: 60, status: 'TODO',
+    });
+  });
+
+  it('does not list study plans for a non-Student user', async () => {
+    const studyPlan = { findMany: jest.fn() };
+    const service = new StudyPlanApplyService({ studyPlan } as never, { isDacnDatabase: () => false } as never);
+
+    await expect(service.list({ ...student, role: 'TEACHER' })).rejects.toMatchObject({
+      response: { code: 'FORBIDDEN_RESOURCE' },
+    });
+    expect(studyPlan.findMany).not.toHaveBeenCalled();
+  });
+
   function createTransaction(payload: unknown, currentPlans: { id: string }[] = []) {
     const transaction = {
       $queryRaw: jest.fn().mockResolvedValue([{ id: 'context-1' }]),

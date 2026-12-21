@@ -8,8 +8,8 @@ vi.mock('../../../auth/api', () => ({ apiRequest: vi.fn() }));
 vi.mock('../../../auth/auth-context', () => ({ useAuth: () => ({ logout: vi.fn() }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 
-function renderPage() {
-  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+function renderPage(client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })) {
+  return render(<QueryClientProvider client={client}>
     <StudyPlanAdjustment />
   </QueryClientProvider>);
 }
@@ -19,6 +19,8 @@ describe('StudyPlanAdjustment', () => {
   afterEach(cleanup);
 
   it('requires explicit confirmation before posting the adjustment reference', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const invalidateQueries = vi.spyOn(client, 'invalidateQueries');
     vi.mocked(apiRequest).mockImplementation(async (path) => {
       if (path === '/student/study-plans/current') return { plan: { id: 'plan-1', title: 'Kế hoạch', goal: 'Học', endDate: '2098-12-01T00:00:00.000Z' }, tasks: [{ id: 'task-1', title: 'Ôn cây', topic: { id: 'topic-1', name: 'Cây' }, expectedMinutes: 60, dueDate: '2098-11-01T00:00:00.000Z', priority: 'MEDIUM', status: 'TODO', completedAt: null }] } as never;
       if (path === '/student/study-plan-adjustments/generate') return { adjustmentRef: 'adjustment-1', expiresAt: '2098-01-01T00:00:00.000Z', preview: { planId: 'plan-1', changes: [{ taskId: 'task-1', title: 'Ôn cây', expectedMinutes: 45, dueDate: '2098-11-01T00:00:00.000Z', priority: 'HIGH', reason: 'Điều chỉnh theo tiến độ' }] } } as never;
@@ -26,7 +28,7 @@ describe('StudyPlanAdjustment', () => {
       if (path == null) return {} as never;
       throw new Error(`Unexpected path ${String(path)}`);
     });
-    renderPage();
+    renderPage(client);
 
     const studyPlanMenuLink = screen.getByRole('link', { name: 'Kế hoạch học tập' });
     expect(studyPlanMenuLink).toHaveAttribute('href', '/sinh-vien/ke-hoach-hoc-tap');
@@ -40,6 +42,7 @@ describe('StudyPlanAdjustment', () => {
     expect(apiRequest).not.toHaveBeenCalledWith('/student/study-plan-adjustments/apply', expect.anything());
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
     expect(await screen.findByText('Điều chỉnh đã được áp dụng.')).toBeInTheDocument();
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['student', 'study-plans'] });
   });
 
   it('shows a no-op result without offering Apply', async () => {

@@ -119,6 +119,20 @@ describe('OpenAPI auth contract', () => {
     expect(generatedDocument.components?.schemas?.StudentDashboardResponseDto).toBeDefined();
   });
 
+  it('documents the authenticated Student study-plan list with archived status and task details', () => {
+    for (const source of [document, generatedDocument]) {
+      const operation = source.paths['/api/v1/student/study-plans']?.get;
+      const planSchema = source.components?.schemas?.StudentStudyPlanListItemDto as {
+        properties?: Record<string, { enum?: string[]; type?: string }>;
+      };
+      expect(operation?.security).toEqual([{ bearerAuth: [] }]);
+      expect(responseSchema(operation?.responses['200'])).toEqual({ $ref: '#/components/schemas/StudentStudyPlansResponseDto' });
+      expect(planSchema.properties?.status?.enum).toEqual(['ACTIVE', 'COMPLETED', 'ARCHIVED']);
+      expect(operation?.responses).toHaveProperty('401');
+      expect(operation?.responses).toHaveProperty('403');
+    }
+  });
+
   it('generates all six Administrator Phase 1 contracts with bearer security and frozen response types', () => {
     const routes = [
       ['/api/v1/admin/dashboard', 'get', 'AdminDashboardResponseDto', '200'],

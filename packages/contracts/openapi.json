@@ -1105,6 +1105,38 @@
         ]
       }
     },
+    "/api/v1/student/study-plans": {
+      "get": {
+        "operationId": "StudyPlanApplyController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentStudyPlansResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing access token."
+          },
+          "403": {
+            "description": "Student role or ownership check failed."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student"
+        ]
+      }
+    },
     "/api/v1/student/study-plans/current": {
       "get": {
         "operationId": "StudyPlanApplyController_getCurrent",
@@ -3983,47 +4015,6 @@
           "preview"
         ]
       },
-      "CurrentStudyPlanDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "goal": {
-            "type": "string"
-          },
-          "availableMinutesPerWeek": {
-            "type": "number"
-          },
-          "startDate": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "endDate": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "ACTIVE",
-              "COMPLETED"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "goal",
-          "availableMinutesPerWeek",
-          "startDate",
-          "endDate",
-          "status"
-        ]
-      },
       "AppliedStudyTaskDto": {
         "type": "object",
         "properties": {
@@ -4087,6 +4078,115 @@
           "priority",
           "status",
           "completedAt"
+        ]
+      },
+      "StudentStudyPlanListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "availableMinutesPerWeek": {
+            "type": "number"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "COMPLETED",
+              "ARCHIVED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AppliedStudyTaskDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "goal",
+          "availableMinutesPerWeek",
+          "startDate",
+          "endDate",
+          "status",
+          "createdAt",
+          "tasks"
+        ]
+      },
+      "StudentStudyPlansResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentStudyPlanListItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "CurrentStudyPlanDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "availableMinutesPerWeek": {
+            "type": "number"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "COMPLETED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "goal",
+          "availableMinutesPerWeek",
+          "startDate",
+          "endDate",
+          "status"
         ]
       },
       "CurrentStudyPlanResponseDto": {

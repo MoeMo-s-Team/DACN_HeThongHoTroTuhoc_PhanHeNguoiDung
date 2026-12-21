@@ -33,6 +33,7 @@ export function StudyPlanAdjustment() {
       setConfirmOpen(false);
       setAdjustment(null);
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['student', 'study-plans'] }),
         queryClient.invalidateQueries({ queryKey: ['student', 'study-plan-current'] }),
         queryClient.invalidateQueries({ queryKey: ['student', 'progress'] }),
       ]);

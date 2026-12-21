@@ -244,6 +244,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/student/study-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StudyPlanApplyController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/student/study-plans/current": {
         parameters: {
             query?: never;
@@ -858,18 +874,6 @@ export interface components {
             textEditsAllowed: boolean;
             preview: components["schemas"]["StudyPlanPreviewDto"];
         };
-        CurrentStudyPlanDto: {
-            id: string;
-            title: string;
-            goal: string;
-            availableMinutesPerWeek: number;
-            /** Format: date-time */
-            startDate: string;
-            /** Format: date-time */
-            endDate: string;
-            /** @enum {string} */
-            status: "ACTIVE" | "COMPLETED";
-        };
         AppliedStudyTaskDto: {
             id: string;
             topic: Record<string, never>;
@@ -886,6 +890,36 @@ export interface components {
             status: "TODO" | "COMPLETED";
             /** Format: date-time */
             completedAt: string | null;
+        };
+        StudentStudyPlanListItemDto: {
+            id: string;
+            title: string;
+            goal: string;
+            availableMinutesPerWeek: number;
+            /** Format: date-time */
+            startDate: string;
+            /** Format: date-time */
+            endDate: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+            /** Format: date-time */
+            createdAt: string;
+            tasks: components["schemas"]["AppliedStudyTaskDto"][];
+        };
+        StudentStudyPlansResponseDto: {
+            items: components["schemas"]["StudentStudyPlanListItemDto"][];
+        };
+        CurrentStudyPlanDto: {
+            id: string;
+            title: string;
+            goal: string;
+            availableMinutesPerWeek: number;
+            /** Format: date-time */
+            startDate: string;
+            /** Format: date-time */
+            endDate: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "COMPLETED";
         };
         CurrentStudyPlanResponseDto: {
             plan: components["schemas"]["CurrentStudyPlanDto"] | null;
@@ -2208,6 +2242,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
                 };
+            };
+        };
+    };
+    StudyPlanApplyController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentStudyPlansResponseDto"];
+                };
+            };
+            /** @description Invalid or missing access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Student role or ownership check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
