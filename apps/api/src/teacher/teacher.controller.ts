@@ -1,12 +1,18 @@
-import { applyDecorators, Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import { applyDecorators, Body, Controller, Get, HttpCode, Param, Post, Query, Res, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBadGatewayResponse,
+  ApiBody,
+  ApiConflictResponse,
+  ApiCreatedResponse,
   ApiForbiddenResponse,
+  ApiGatewayTimeoutResponse,
   ApiInternalServerErrorResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiParam,
   ApiQuery,
+  ApiUnprocessableEntityResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -24,6 +30,15 @@ import {
 import { TeacherHistoryDetailDto, TeacherHistoryResponseDto } from './teacher-history.dto';
 import { TeacherService } from './teacher.service';
 import { TeacherHistoryService } from './teacher-history.service';
+import { TeacherAnalysisService } from './teacher-analysis.service';
+import { TeacherAnalysisResponseDto } from './teacher-analysis.dto';
+import { SaveTeacherReportDto, SaveTeacherReportResponseDto } from './teacher-report.dto';
+import { TeacherReportService } from './teacher-report.service';
+
+type SaveReportHttpResponse = {
+  status(code: number): unknown;
+  location(path: string): unknown;
+};
 
 function ApiPaginationQuery() {
   return applyDecorators(
@@ -43,6 +58,8 @@ export class TeacherController {
   constructor(
     private readonly teacherService: TeacherService,
     private readonly historyService: TeacherHistoryService,
+    private readonly analysisService: TeacherAnalysisService,
+    private readonly reportService: TeacherReportService,
   ) {}
 
   @Get('classes')
@@ -80,6 +97,18 @@ export class TeacherController {
     return this.teacherService.getStudentDetail(user, classId, studentId);
   }
 
+  @Post('classes/:classId/analysis')
+  @HttpCode(200)
+  @ApiParam({ name: 'classId', type: String })
+  @ApiOkResponse({ type: TeacherAnalysisResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorResponseDto })
+  @ApiBadGatewayResponse({ type: ApiErrorResponseDto })
+  @ApiGatewayTimeoutResponse({ type: ApiErrorResponseDto })
+  analyzeClass(@CurrentUser() user: AuthUser, @Param('classId') classId: string) {
+    return this.analysisService.analyze(user, classId);
+  }
+
   @Get('classes/:classId/analysis-reports')
   @ApiParam({ name: 'classId', type: String })
   @ApiPaginationQuery()
@@ -91,6 +120,28 @@ export class TeacherController {
     @Query() query: PaginationQueryDto,
   ) {
     return this.historyService.listReports(user, classId, query);
+  }
+
+  @Post('classes/:classId/analysis-reports')
+  @ApiParam({ name: 'classId', type: String })
+  @ApiBody({ type: SaveTeacherReportDto })
+  @ApiCreatedResponse({
+    type: SaveTeacherReportResponseDto,
+    headers: { Location: { schema: { type: 'string' } } },
+  })
+  @ApiOkResponse({ type: SaveTeacherReportResponseDto })
+  @ApiConflictResponse({ type: ApiErrorResponseDto })
+  @ApiNotFoundResponse({ type: ApiErrorResponseDto })
+  async saveReport(
+    @CurrentUser() user: AuthUser,
+    @Param('classId') classId: string,
+    @Body() body: SaveTeacherReportDto,
+    @Res({ passthrough: true }) response: SaveReportHttpResponse,
+  ) {
+    const report = await this.reportService.save(user, classId, body.analysisRef);
+    if (report.replayed) response.status(200);
+    else response.location(`/api/v1/teacher/classes/${report.classId}/analysis-reports/${report.id}`);
+    return report;
   }
 
   @Get('classes/:classId/analysis-reports/:reportId')

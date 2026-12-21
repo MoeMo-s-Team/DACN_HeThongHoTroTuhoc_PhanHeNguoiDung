@@ -10,6 +10,7 @@ const student: AuthUser = {
 };
 const dacnConfig = {
   nodeEnv: 'development', demoFlag: 'false', dacnDevFlag: 'true', adminDevFlag: 'true', databaseName: 'dacn', runtimeAvailable: true,
+  now: new Date('2026-12-10T12:00:00.000Z'),
 };
 
 describe('AiService', () => {
@@ -86,6 +87,20 @@ describe('AiService', () => {
     expect(gateway.infer).toHaveBeenCalledWith('ADMIN_FEEDBACK_GROUPING_STAGE1', expect.any(String), input);
     expect(requestLog.runAttempt).toHaveBeenCalledTimes(1);
     expect(scope.isAllowed).not.toHaveBeenCalled();
+  });
+
+  it('dispatches Teacher analysis only under the teacher development override', async () => {
+    const gateway = { infer: jest.fn().mockResolvedValue({ ok: true }) };
+    const requestLog = { runAttempt: jest.fn(({ dispatch }: { dispatch: () => Promise<unknown> }) => dispatch()) };
+    const teacher = { ...student, role: 'TEACHER' as const };
+    const service = new AiService(gateway as never, requestLog as never, {
+      ...dacnConfig, dacnDevFlag: 'false', adminDevFlag: 'false', teacherDevFlag: 'true',
+    }, { isAllowed: jest.fn() } as never);
+    const input = { taskContractVersion: 'structured-evidence-v1', evidenceCatalog: [] };
+
+    await expect(service.infer(teacher, 'TEACHER_CLASS_ANALYSIS', input)).resolves.toEqual({ ok: true });
+    expect(gateway.infer).toHaveBeenCalledWith('TEACHER_CLASS_ANALYSIS', expect.any(String), input);
+    expect(requestLog.runAttempt).toHaveBeenCalledTimes(1);
   });
 
   it('keeps Admin override fail-closed in production and rejects non-admin users', async () => {

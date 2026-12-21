@@ -55,6 +55,15 @@ describe('AI capacity preflight', () => {
     expect(() => assertAiCapacityProfileAvailable('ADMIN_FEEDBACK_GROUPING_STAGE1', { ...adminDev, adminDevFlag: 'false' })).toThrow(HttpException);
   });
 
+  it('allows teacher analysis only with its explicit development override on dacn', () => {
+    const teacherDev = { ...dacnConfig, dacnDevFlag: 'false', teacherDevFlag: 'true' };
+    expect(() => assertAiCapacityProfileAvailable('TEACHER_CLASS_ANALYSIS', teacherDev)).not.toThrow();
+    expect(() => assertAiCapacityProfileAvailable('TEACHER_CLASS_ANALYSIS', { ...teacherDev, nodeEnv: 'production' })).toThrow(HttpException);
+    expect(() => assertAiCapacityProfileAvailable('TEACHER_CLASS_ANALYSIS', { ...teacherDev, databaseName: 'dacn_test' })).toThrow(HttpException);
+    expect(() => assertAiCapacityProfileAvailable('TEACHER_CLASS_ANALYSIS', { ...teacherDev, runtimeAvailable: false })).toThrow(HttpException);
+    expect(() => assertAiCapacityProfileAvailable('TEACHER_CLASS_ANALYSIS', { ...teacherDev, teacherDevFlag: 'false' })).toThrow(HttpException);
+  });
+
   it.each([
     ['flag disabled', { dacnDevFlag: 'false' }],
     ['wrong database', { databaseName: 'dacn_test' }],

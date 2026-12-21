@@ -5,10 +5,13 @@ import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import type { components } from '@dacn/contracts';
 import { apiRequest } from '../../auth/api';
+import { useAuth } from '../../auth/auth-context';
 import { StudentNavigation } from '../../sinh-vien/student-navigation';
+import { TeacherNavigation } from '../../giao-vien/teacher-navigation';
 
 type CreateFeedbackRequest = components['schemas']['CreateFeedbackRequestDto'];
 type CreateFeedbackResponse = components['schemas']['CreateFeedbackResponseDto'];
+type FeedbackRole = 'STUDENT' | 'TEACHER';
 type FeedbackTag = CreateFeedbackRequest['tag'];
 type FormValues = { tag: FeedbackTag | ''; rating: string; content: string };
 
@@ -20,7 +23,9 @@ const tags: Array<{ value: FeedbackTag; label: string }> = [
   { value: 'OTHER', label: 'Khác' },
 ];
 
-export function StudentFeedback() {
+export function StudentFeedback({ role: requestedRole }: Readonly<{ role?: FeedbackRole }>) {
+  const { user } = useAuth();
+  const role = requestedRole ?? (user?.role === 'TEACHER' ? 'TEACHER' : 'STUDENT');
   const submitting = useRef(false);
   const { register, handleSubmit, reset, formState: { errors } } = useForm<FormValues>({
     defaultValues: { tag: '', rating: '', content: '' },
@@ -44,10 +49,14 @@ export function StudentFeedback() {
   });
 
   return <div className="grid w-full gap-8 px-5 py-8 sm:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:px-6">
-    <StudentNavigation currentPath="/phan-hoi/gui" />
+    {role === 'TEACHER'
+      ? <TeacherNavigation currentPath="/phan-hoi/gui" />
+      : <StudentNavigation currentPath="/phan-hoi/gui" />}
     <section aria-labelledby="feedback-title" className="min-w-0">
       <header className="border-b border-ink pb-6">
-        <p className="text-sm font-bold uppercase tracking-widest text-teal">Student · Học tập</p>
+        <p className="text-sm font-bold uppercase tracking-widest text-teal">
+          {role === 'TEACHER' ? 'Giáo viên · Giảng dạy' : 'Student · Học tập'}
+        </p>
         <h1 id="feedback-title" className="mt-2 text-3xl font-bold sm:text-4xl">Gửi phản hồi</h1>
         <p className="mt-3 max-w-2xl">Chia sẻ trải nghiệm của bạn để hệ thống hỗ trợ học tập tốt hơn.</p>
       </header>

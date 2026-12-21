@@ -7,6 +7,7 @@ import { AiOutputValidator } from './ai-output.validator';
 import { AiRequestLogService } from './ai-request-log.service';
 import { aiAttemptError } from './ai-errors';
 import { assertAiCapacityProfileAvailable } from './ai-capacity-preflight';
+import { buildTeacherAnalysisInput } from '../teacher/teacher-analysis-evidence';
 
 const userId = '92000000-0000-4000-8000-000000000001';
 const requestId = 'request-test-1';
@@ -25,6 +26,26 @@ const learningAnalysisMvpOutput = {
   strengths: [], areasToImprove: [], priorityTopics: [],
   reasons: ['Dựa trên kết quả học tập gần đây.', 'Hãy luyện thêm ví dụ và giải thích từng bước.'],
 };
+function teacherEvidencePayload() {
+  const source = fixture('TEACHER_CLASS_ANALYSIS', 'input') as Parameters<typeof buildTeacherAnalysisInput>[0];
+  const input = buildTeacherAnalysisInput({
+    classId: source.classId,
+    studentCount: source.studentCount,
+    classAverageScore: source.classAverageScore,
+    topicAverageScores: source.topicAverageScores,
+    classCompletionRate: source.classCompletionRate,
+    overdueTaskCount: source.overdueTaskCount,
+    needsAttentionStudents: source.needsAttentionStudents
+      .map((student) => ({ ...student, reasons: ['AVERAGE_SCORE_BELOW_60'] })),
+    progressWarnings: source.progressWarnings,
+  });
+  const classContext = input.evidenceCatalog.find(({ kind }) => kind === 'CLASS_CONTEXT')!;
+  return {
+    input,
+    output: { taskContractVersion: 'structured-evidence-v1', highlights: [], attentionGroups: [],
+      recommendations: [{ action: 'CHECK_CLASS_NEEDS', evidenceIds: [classContext.evidenceId] }] },
+  };
+}
 const validEnvelope = (feature: AiTaskKey, output: Record<string, unknown>, id = requestId) => ({
   contractVersion: '1.0', requestId: id, task: feature, output,
   runtime: { modelId: 'test-model', promptVersion: getAiTaskDefinition(feature)!.promptVersion },
@@ -144,8 +165,10 @@ describe('AiRequestLogService', () => {
   });
 
   it.each(AI_TASK_KEYS)('writes terminal SUCCESS only after validating the released envelope and output for %s', async (feature) => {
-    const input = fixture(feature, 'input');
-    const output = feature === 'STUDENT_LEARNING_ANALYSIS' ? learningAnalysisMvpOutput : fixture(feature, 'output');
+    const teacherPayload = feature === 'TEACHER_CLASS_ANALYSIS' ? teacherEvidencePayload() : undefined;
+    const input = teacherPayload?.input ?? fixture(feature, 'input');
+    const output = feature === 'STUDENT_LEARNING_ANALYSIS' ? learningAnalysisMvpOutput
+      : teacherPayload?.output ?? fixture(feature, 'output');
     const dispatch = jest.fn().mockResolvedValue(validEnvelope(feature, output));
     await expect(service.runAttempt({ userId, feature, requestId, input, dispatch })).resolves.toEqual(output);
     expect(dispatch).toHaveBeenCalledTimes(1);
@@ -319,6 +342,31 @@ describe('AiRequestLogService', () => {
     })).rejects.toBe(inferenceError);
     expect(committedRows).toEqual([expect.objectContaining({ status: 'FAILED', errorCode: 'AI_TIMEOUT' })]);
     expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs a schema-valid but semantically wrong Teacher evidence reference as FAILED', async () => {
+    const feature = 'TEACHER_CLASS_ANALYSIS';
+    const input = {
+      taskContractVersion: 'structured-evidence-v1',
+      evidenceCatalog: [
+        { evidenceId: 'F1', scope: 'class', kind: 'CLASS_AVERAGE_SCORE', value: 84.6 },
+        { evidenceId: 'F2', scope: 'class', kind: 'CLASS_CONTEXT', value: { studentCount: 1 } },
+      ],
+    };
+    const output = {
+      taskContractVersion: 'structured-evidence-v1',
+      highlights: [],
+      attentionGroups: [{ reasonCodes: ['AVERAGE_SCORE_BELOW_60'], evidenceIds: ['F1'] }],
+      recommendations: [{ action: 'CHECK_CLASS_NEEDS', evidenceIds: ['F2'] }],
+    };
+
+    await expect(service.runAttempt({
+      userId, feature, requestId, input,
+      dispatch: async () => validEnvelope(feature, output),
+    })).rejects.toMatchObject({ response: { code: 'AI_INVALID_STRUCTURE' } });
+    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({
+      feature, status: 'FAILED', errorCode: 'AI_INVALID_STRUCTURE',
+    }) });
   });
 
   it('records elapsed duration when terminal persistence fails', async () => {

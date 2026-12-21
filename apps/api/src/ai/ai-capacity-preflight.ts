@@ -11,18 +11,15 @@ const studentTasks: readonly AiTaskKey[] = [
   'STUDENT_STUDY_PLAN_GENERATION',
   'STUDENT_STUDY_PLAN_ADJUSTMENT',
 ];
-
-const adminTasks: readonly AiTaskKey[] = [
-  'ADMIN_FEEDBACK_GROUPING_STAGE1',
-  'ADMIN_FEEDBACK_SUMMARY_STAGE2',
-];
+const adminTasks: readonly AiTaskKey[] = ['ADMIN_FEEDBACK_GROUPING_STAGE1', 'ADMIN_FEEDBACK_SUMMARY_STAGE2'];
 
 export type AiCapacityPreflightConfig = {
   nodeEnv: unknown;
   demoFlag: unknown;
   dacnDevFlag: unknown;
-  adminDevFlag?: unknown;
   phase1Flag?: unknown;
+  teacherDevFlag?: unknown;
+  adminDevFlag?: unknown;
   databaseName: string | null;
   runtimeAvailable: boolean;
   now?: Date;
@@ -44,6 +41,13 @@ export function isDacnPhase1Enabled(config: AiCapacityPreflightConfig): boolean 
     && (config.now?.getTime() ?? Date.now()) < DACN_PHASE1_AI_EXPIRES_AT;
 }
 
+export function isTeacherDevelopmentEnabled(config: AiCapacityPreflightConfig): boolean {
+  return config.nodeEnv === 'development'
+    && config.teacherDevFlag === 'true'
+    && config.databaseName === DACN_DEVELOPMENT_AI_DATABASE
+    && config.runtimeAvailable;
+}
+
 export function isAiAdminDevelopmentEnabled(config: AiCapacityPreflightConfig): boolean {
   return config.nodeEnv === 'development'
     && config.adminDevFlag === 'true'
@@ -60,11 +64,10 @@ function runtimeUnavailable(): HttpException {
 }
 
 export function assertAiCapacityProfileAvailable(task: AiTaskKey, config: AiCapacityPreflightConfig): void {
-  if (adminTasks.includes(task)) {
-    if (isAiAdminDevelopmentEnabled(config)) return;
-    throw runtimeUnavailable();
-  }
-
+  if (adminTasks.includes(task) && isAiAdminDevelopmentEnabled(config)) return;
+  if (adminTasks.includes(task)) throw runtimeUnavailable();
+  // CP-008 is an independent development exception, not a certified capacity profile.
+  if (task === 'TEACHER_CLASS_ANALYSIS' && isTeacherDevelopmentEnabled(config)) return;
   if (!config.runtimeAvailable || config.nodeEnv !== 'development' || !studentTasks.includes(task)) {
     throw runtimeUnavailable();
   }

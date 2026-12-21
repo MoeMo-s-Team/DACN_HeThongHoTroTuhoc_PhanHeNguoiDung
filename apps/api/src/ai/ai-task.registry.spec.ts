@@ -20,8 +20,11 @@ describe('AI task registry', () => {
     ]));
     expect(AI_TASK_KEYS.map((key) => getAiTaskDefinition(key)?.promptVersion)).toEqual([
       'stu-learning-analysis-v3', 'stu-study-plan-v1', 'stu-study-adjust-v2',
-      'tea-class-analysis-v1', 'adm-feedback-group-v1', 'adm-feedback-summary-v1',
+      'tea-class-evidence-v3', 'adm-feedback-group-v1', 'adm-feedback-summary-v1',
     ]);
+    expect(getAiTaskDefinition('TEACHER_CLASS_ANALYSIS')).toMatchObject({
+      contractVersion: '1.0', schemaPackVersion: 'teacher-evidence1', taskContractVersion: 'structured-evidence-v1',
+    });
   });
 
   it('does not resolve unregistered task aliases', () => {

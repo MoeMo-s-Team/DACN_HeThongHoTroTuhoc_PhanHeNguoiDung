@@ -30,6 +30,7 @@ export const AI_CONFIG = 'AI_CONFIG';
         dacnDevFlag: config.get('STUDENT_AI_DACN_DEV_ENABLED') ?? 'false',
         adminDevFlag: config.get('AI_ADMIN_UNCERTIFIED_DEV_ENABLED') ?? 'false',
         phase1Flag: config.get('STUDENT_AI_PHASE1_ENABLED') ?? 'false',
+        teacherDevFlag: config.get('TEACHER_AI_DEV_ENABLED') ?? 'false',
         databaseName: getDatabaseName(config.get('DATABASE_URL')),
         runtimeAvailable: runtimeConfig.available,
       }),

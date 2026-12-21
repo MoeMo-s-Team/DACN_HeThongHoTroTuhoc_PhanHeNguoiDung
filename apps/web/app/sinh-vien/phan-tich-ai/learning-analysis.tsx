@@ -8,6 +8,18 @@ import { assessmentClassificationLabel } from '../student-labels';
 import { getStudyContextDraft, StudyContextDraft } from '../muc-tieu-hoc-tap/study-context-draft';
 
 type AssessmentResults = { items: Array<{ topic: { id: string; name: string }; score: number; classification: string; evaluatedAt: string }> };
+type Progress = {
+  hasCurrentPlan: boolean;
+  metrics: null | {
+    completedTasks: number;
+    totalTasks: number;
+    completionPercentage: number;
+    actualProgress: number;
+    expectedProgress: number;
+    overdueTasks: number;
+    slowProgress: boolean;
+  };
+};
 type Analysis = { summary: string; suggestions: string[]; strengths: string[]; areasToImprove: string[]; priorityTopics: Array<{ topicId: string; topicName: string; reason: string }>; reasons: string[] };
 
 function errorText(error: unknown) {
@@ -24,6 +36,7 @@ function formatScore(score: number, classification: string) {
 export function LearningAnalysis() {
   const [draft, setDraft] = useState<StudyContextDraft | null>(null);
   const assessments = useQuery({ queryKey: ['student', 'assessment-results'], queryFn: () => apiRequest<AssessmentResults>('/student/assessment-results') });
+  const progress = useQuery({ queryKey: ['student', 'progress'], queryFn: () => apiRequest<Progress>('/student/progress') });
   const analysis = useMutation({
     mutationFn: () => apiRequest<Analysis>('/student/ai/learning-analysis', {
       method: 'POST', body: JSON.stringify(draft?.goal ? { goal: draft.goal } : {}),
@@ -47,6 +60,18 @@ export function LearningAnalysis() {
         <ul className="mt-3 space-y-1 text-sm">
           {assessments.data.items.map((item) => <li key={item.topic.id}>{item.topic.name} · {formatScore(item.score, item.classification)} · {assessmentClassificationLabel[item.classification]}</li>)}
         </ul>
+        <div className="mt-4 border-t border-ink pt-4">
+          <h3 className="font-semibold">Tiến độ học tập</h3>
+          {progress.isPending && <p role="status" className="mt-2 text-sm">Đang tải tiến độ…</p>}
+          {progress.isError && <p role="alert" className="mt-2 text-sm">Không tải được tiến độ. Bạn vẫn có thể thử phân tích bằng AI, nhưng yêu cầu có thể thất bại nếu máy chủ cũng không đọc được dữ liệu tiến độ.</p>}
+          {progress.data && !progress.data.hasCurrentPlan && <p className="mt-2 text-sm">Chưa có kế hoạch học tập hiện tại để tính tiến độ.</p>}
+          {progress.data?.metrics && <ul className="mt-2 space-y-1 text-sm">
+            <li>Đã hoàn thành: {progress.data.metrics.completedTasks}/{progress.data.metrics.totalTasks} nhiệm vụ ({progress.data.metrics.completionPercentage.toFixed(1)}%)</li>
+            <li>Tiến độ dự kiến: {progress.data.metrics.expectedProgress.toFixed(1)}%</li>
+            <li>Nhiệm vụ quá hạn: {progress.data.metrics.overdueTasks}</li>
+            {progress.data.metrics.slowProgress && <li role="status">Tiến độ hiện thấp hơn mức dự kiến.</li>}
+          </ul>}
+        </div>
         {!assessments.data.items.length ? <p className="mt-4" role="status">Chưa có kết quả đánh giá. Hãy hoàn thành bài đánh giá trước.</p> : <button
           type="button" disabled={analysis.isPending} className="mt-5 min-h-11 border border-ink bg-accent px-4 py-2 font-semibold disabled:opacity-60"
           onClick={() => analysis.mutate()}>

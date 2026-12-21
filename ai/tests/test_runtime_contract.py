@@ -10,10 +10,87 @@ from fastapi.testclient import TestClient
 
 from app.config import RuntimeSettings
 from app.main import TASKS, create_app
+from app.tasks.registry import TEACHER_LEGACY_PROMPT_VERSION, TEACHER_STRUCTURED_EVIDENCE
 
 ROOT = Path(__file__).resolve().parents[2]
 API_AI = ROOT / "apps/api/src/ai"
 VALID = API_AI / "__fixtures__/release1/valid"
+
+
+@pytest.mark.parametrize(
+    ("weak_flags", "allowed_ids"),
+    [
+        ([True, False], ["topic_1"]),
+        ([False, False], []),
+        ([True, True], ["topic_1", "topic_2"]),
+    ],
+)
+def test_teacher_prompt_exposes_only_backend_marked_weak_topic_ids(weak_flags, allowed_ids) -> None:
+    class CheckingEngine(FakeEngine):
+        async def generate(self, task: str, prompt: str, output_schema: dict) -> str:
+            marker = "Allowed weakTopics topicId values:\n"
+            assert marker in prompt
+            assert json.loads(prompt.split(marker, 1)[1].splitlines()[0]) == allowed_ids
+            input_text = prompt.split("Input data:\n", 1)[1].splitlines()[0]
+            assert json.loads(input_text) == request["input"]
+            return await super().generate(task, prompt, output_schema)
+
+    request = payload("TEACHER_CLASS_ANALYSIS")
+    request["input"]["topicAverageScores"] = [
+        {
+            "topic": {"id": f"topic_{index}", "name": f"Topic {index}"},
+            "averageScore": 50,
+            "weakTopic": weak,
+        }
+        for index, weak in enumerate(weak_flags, start=1)
+    ]
+    app, engine = client(CheckingEngine())
+    response = app.post("/v1/infer", json=request, headers={"Authorization": "Bearer test-runtime-secret"})
+
+    assert response.status_code == 200
+    assert engine.calls == 1
+    assert response.json()["output"] == json.loads((VALID / "teacher-class-analysis.output.json").read_text())
+
+
+def test_teacher_prompt_guards_opaque_ids_progress_semantics_and_attention_reasons() -> None:
+    request = payload("TEACHER_CLASS_ANALYSIS")
+    request["input"]["needsAttentionStudents"] = [
+        {"studentId": "student-a", "reasons": ["AVERAGE_SCORE_BELOW_60", "OVERDUE_TASKS_AT_LEAST_2"]},
+        {"studentId": "student-c", "reasons": ["AVERAGE_SCORE_BELOW_60"]},
+        {"studentId": "student-d", "reasons": ["OVERDUE_TASKS_AT_LEAST_2"]},
+    ]
+    request["input"]["progressWarnings"] = [
+        {"studentId": "student-b", "actualProgress": 38, "expectedProgress": 67},
+    ]
+    app, engine = client(FakeEngine())
+    response = app.post("/v1/infer", json=request, headers={"Authorization": "Bearer test-runtime-secret"})
+
+    assert response.status_code == 200
+    prompt = engine.prompts[0]
+    assert "Write narrative output in Vietnamese." in prompt
+    assert "Student IDs are opaque references: copy them exactly" in prompt
+    assert "progressIssues use warning IDs only." in prompt
+    assert "Progress claims use only that ID's progressWarnings percentages; they are not scores." in prompt
+    assert "AVERAGE_SCORE_BELOW_60 means that student's average score is below 60." in prompt
+    assert "COMPLETION_RATE_BELOW_50 means that student's plan completion is below 50%." in prompt
+    assert "OVERDUE_TASKS_AT_LEAST_2 means that ID has at least 2 overdue tasks." in prompt
+    assert "Do not transfer a reason between IDs" in prompt
+    assert "Every factual reason claim must hold for every ID in the group." in prompt
+    assert "AND requires every claimed reason; a pure OR requires at least one named reason." in prompt
+    assert "Multiple reasons per group are valid when every listed ID supports each claim." in prompt
+    assert "classAverageScore, classCompletionRate, and overdueTaskCount describe the class only." in prompt
+    assert "use only the allowed weak-topic IDs" in prompt
+    assert "Each attentionGroups item represents exactly one reason code." not in prompt
+    marker = "Allowed attentionGroups studentIds by reason:\n"
+    assert marker in prompt
+    allowed_ids = json.loads(prompt.split(marker, 1)[1].split("\n", 1)[0])
+    assert allowed_ids == {
+        "AVERAGE_SCORE_BELOW_60": ["student-a", "student-c"],
+        "COMPLETION_RATE_BELOW_50": [],
+        "OVERDUE_TASKS_AT_LEAST_2": ["student-a", "student-d"],
+    }
+    assert "Allowed attentionGroups studentIds by reason:" in prompt
+
 
 
 class FakeEngine:
@@ -125,12 +202,17 @@ def test_runtime_registry_contains_exactly_the_six_contract_keys() -> None:
 
 def test_runtime_prompt_versions_match_nestjs_task_registry() -> None:
     source = (API_AI / "ai-task.registry.ts").read_text()
-    for task, definition in TASKS.items():
+    for task, legacy_definition in TASKS.items():
+        definition = TEACHER_STRUCTURED_EVIDENCE if task == "TEACHER_CLASS_ANALYSIS" else legacy_definition
         start = source.index(f"  {task}: {{")
         end = source.index("\n  },", start)
         match = re.search(r"promptVersion:\s*'([^']+)'", source[start:end])
         assert match is not None
         assert definition["prompt_version"] == match.group(1)
+
+    assert TEACHER_LEGACY_PROMPT_VERSION == "tea-class-analysis-candidate-v23"
+    legacy_manifest = json.loads((ROOT / "deployment/model-manifest.teacher-7b-4060.json").read_text())
+    assert legacy_manifest["promptVersions"]["TEACHER_CLASS_ANALYSIS"] == TEACHER_LEGACY_PROMPT_VERSION
 
 
 def test_learning_analysis_prompt_revision_matches_the_runtime_manifest() -> None:
@@ -499,3 +581,20 @@ def test_ollama_engine_rejects_digest_mismatch_without_generation() -> None:
     engine = OllamaEngine(settings, httpx.MockTransport(respond))
     assert asyncio.run(engine.ready()) is False
     assert events == ["/api/tags"]
+
+
+@pytest.mark.parametrize("task", [task for task in TASKS if task != "STUDENT_LEARNING_ANALYSIS"])
+def test_ollama_uses_structured_generation_only_for_teacher_addition(task: str) -> None:
+    from app.engine.ollama import OllamaEngine
+
+    schema = {"type": "object", "properties": {"weakTopics": {"type": "array", "maxItems": 0}}}
+    requests = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append(json.loads(request.content))
+        return httpx.Response(200, json={"response": '{"unmodified":true}'})
+
+    engine = OllamaEngine(runtime_settings(), httpx.MockTransport(respond))
+    assert asyncio.run(engine.generate(task, "full input", schema)) == '{"unmodified":true}'
+    assert len(requests) == 1
+    assert requests[0]["format"] == (schema if task == "TEACHER_CLASS_ANALYSIS" else "json")

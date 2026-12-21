@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020';
 import { AI_TASK_KEYS } from './ai-task.registry';
 import { AiOutputValidator } from './ai-output.validator';
+import { buildTeacherAnalysisInput } from '../teacher/teacher-analysis-evidence';
 
 const fixtures = join(__dirname, '__fixtures__', 'release1');
 const schemas = join(__dirname, 'schemas', 'release1');
@@ -16,17 +17,37 @@ const stem = {
   ADMIN_FEEDBACK_SUMMARY_STAGE2: 'admin-feedback-summary-stage2',
 } as const;
 const fixture = (kind: 'valid' | 'invalid', name: string) => JSON.parse(readFileSync(join(fixtures, kind, `${name}.json`), 'utf8'));
+const teacherInput = () => {
+  const source = fixture('valid', 'teacher-class-analysis.input');
+  return buildTeacherAnalysisInput({
+    classId: source.classId,
+    studentCount: source.studentCount,
+    classAverageScore: source.classAverageScore,
+    topicAverageScores: source.topicAverageScores,
+    classCompletionRate: source.classCompletionRate,
+    overdueTaskCount: source.overdueTaskCount,
+    needsAttentionStudents: source.needsAttentionStudents.map((student: { studentId: string }) => ({ ...student, reasons: ['AVERAGE_SCORE_BELOW_60'] })),
+    progressWarnings: source.progressWarnings,
+  });
+};
+const validTeacherCandidate = (input: ReturnType<typeof teacherInput>) => ({
+  taskContractVersion: 'structured-evidence-v1',
+  highlights: [],
+  attentionGroups: [],
+  recommendations: [{ action: 'CHECK_CLASS_NEEDS', evidenceIds: [input.evidenceCatalog.find(({ kind }) => kind === 'CLASS_CONTEXT')!.evidenceId] }],
+});
 
 describe('AiOutputValidator', () => {
   it.each(AI_TASK_KEYS)('accepts a valid output for %s', (task) => {
-    const input = fixture('valid', `${stem[task]}.input`);
+    const input = task === 'TEACHER_CLASS_ANALYSIS' ? teacherInput() : fixture('valid', `${stem[task]}.input`);
     const output = task === 'STUDENT_LEARNING_ANALYSIS'
       ? { strengths: [], areasToImprove: [], priorityTopics: [], reasons: ['Dựa trên kết quả học tập.', 'Hãy luyện thêm ví dụ thực tế và giải thích từng bước.'] }
-      : fixture('valid', `${stem[task]}.output`);
+      : task === 'TEACHER_CLASS_ANALYSIS' ? validTeacherCandidate(input as ReturnType<typeof teacherInput>)
+        : fixture('valid', `${stem[task]}.output`);
     expect(new AiOutputValidator().validate(task, input, output)).toEqual({ valid: true });
   });
 
-  it.each(AI_TASK_KEYS)('rejects official invalid output cases for %s', (task) => {
+  it.each(AI_TASK_KEYS.filter((task) => task !== 'TEACHER_CLASS_ANALYSIS'))('rejects official invalid output cases for %s', (task) => {
     const input = fixture('valid', `${stem[task]}.input`);
     const cases = fixture('invalid', `${stem[task]}.output`);
     const validator = new AiOutputValidator();
@@ -43,6 +64,11 @@ describe('AiOutputValidator', () => {
     const validator = new AiOutputValidator();
     const output = fixture('valid', 'student-learning-analysis.output');
     expect(validator.validate('STUDENT_LEARNING_ANALYSIS', {}, output)).toMatchObject({ valid: false, code: 'AI_INVALID_STRUCTURE' });
+    expect(validator.validate('TEACHER_CLASS_ANALYSIS', {}, {
+      taskContractVersion: 'structured-evidence-v1', highlights: [], attentionGroups: [],
+      recommendations: [{ action: 'CHECK_CLASS_NEEDS', evidenceIds: ['F1'] }],
+    }))
+      .toMatchObject({ valid: false, code: 'AI_INVALID_STRUCTURE' });
   });
 
   it('classifies missing required output as incomplete and rejects whitespace-only required text', () => {
@@ -76,9 +102,10 @@ describe('AiOutputValidator', () => {
       changes: [{ taskId: 'outside', expectedMinutes: 1 }],
     })).toMatchObject({ valid: false, code: 'AI_INVALID_STRUCTURE' });
 
-    const teacher = fixture('valid', 'teacher-class-analysis.input');
+    const teacher = teacherInput();
     expect(validator.validate('TEACHER_CLASS_ANALYSIS', teacher, {
-      summary: 'Summary', weakTopics: [{ topicId: 'outside', reason: 'Reason' }], progressIssues: [], attentionGroups: [], recommendations: [],
+      ...validTeacherCandidate(teacher),
+      recommendations: [{ action: 'REVIEW_WEAK_TOPIC', evidenceIds: ['outside'] }],
     })).toMatchObject({ valid: false, code: 'AI_INVALID_STRUCTURE' });
 
     const grouping = fixture('valid', 'admin-feedback-grouping-stage1.input');

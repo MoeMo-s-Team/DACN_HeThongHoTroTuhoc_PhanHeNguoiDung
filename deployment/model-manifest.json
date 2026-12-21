@@ -22,9 +22,17 @@
     "STUDENT_LEARNING_ANALYSIS": "stu-learning-analysis-v3",
     "STUDENT_STUDY_PLAN_GENERATION": "stu-study-plan-v1",
     "STUDENT_STUDY_PLAN_ADJUSTMENT": "stu-study-adjust-v2",
-    "TEACHER_CLASS_ANALYSIS": "tea-class-analysis-v1",
+    "TEACHER_CLASS_ANALYSIS": "tea-class-analysis-candidate-v23",
     "ADMIN_FEEDBACK_GROUPING_STAGE1": "adm-feedback-group-v1",
     "ADMIN_FEEDBACK_SUMMARY_STAGE2": "adm-feedback-summary-v1"
   },
-  "profileNote": "CPU-local installation candidate only. This manifest is not an approved capacity profile and does not enable application dispatch."
+  "profileNote": "CPU-local installation candidate only. This manifest is not an approved capacity profile and does not enable application dispatch.",
+  "taskSchemaPacks": {
+    "STUDENT_LEARNING_ANALYSIS": "release1",
+    "STUDENT_STUDY_PLAN_GENERATION": "release1",
+    "STUDENT_STUDY_PLAN_ADJUSTMENT": "release2",
+    "TEACHER_CLASS_ANALYSIS": "release1",
+    "ADMIN_FEEDBACK_GROUPING_STAGE1": "release1",
+    "ADMIN_FEEDBACK_SUMMARY_STAGE2": "release1"
+  }
 }
