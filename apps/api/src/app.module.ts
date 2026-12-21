@@ -11,6 +11,7 @@ import { TeacherModule } from './teacher/teacher.module';
 import { AdminModule } from './admin/admin.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { AiModule } from './ai/ai.module';
+import { PracticeModule } from './practice/practice.module';
 
 function validateEnvironment(config: Record<string, unknown>) {
   const port = Number(config.API_PORT ?? 3101);
@@ -37,6 +38,7 @@ function validateEnvironment(config: Record<string, unknown>) {
     AdminModule,
     FeedbackModule,
     AiModule,
+    PracticeModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ApiExceptionFilter }],

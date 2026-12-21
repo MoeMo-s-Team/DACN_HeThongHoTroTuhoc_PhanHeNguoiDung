@@ -2868,6 +2868,1040 @@
           "feedback"
         ]
       }
+    },
+    "/api/v1/teacher/classes/{classId}/practice-resources": {
+      "get": {
+        "operationId": "TeacherPracticeController_resourcesList",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "topicId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hasQuiz",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeResourcesDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher-practice"
+        ]
+      }
+    },
+    "/api/v1/teacher/classes/{classId}/practice-resources/lessons/{lessonId}": {
+      "get": {
+        "operationId": "TeacherPracticeController_resourceDetail",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lessonId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeResourceDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher-practice"
+        ]
+      }
+    },
+    "/api/v1/teacher/classes/{classId}/practice-quiz-preview": {
+      "post": {
+        "operationId": "TeacherPracticeController_preview",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewPracticeQuizDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeGradeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher-practice"
+        ]
+      }
+    },
+    "/api/v1/teacher/classes/{classId}/practice-recommendations": {
+      "get": {
+        "operationId": "TeacherPracticeController_list",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "studentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "topicId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "READY",
+                "PUBLISHED"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeTeacherListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher-practice"
+        ]
+      },
+      "post": {
+        "operationId": "TeacherPracticeController_create",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePracticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeTeacherViewDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher-practice"
+        ]
+      }
+    },
+    "/api/v1/teacher/classes/{classId}/practice-recommendations/{id}": {
+      "get": {
+        "operationId": "TeacherPracticeController_get",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeTeacherViewDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher-practice"
+        ]
+      },
+      "patch": {
+        "operationId": "TeacherPracticeController_update",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePracticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeTeacherViewDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher-practice"
+        ]
+      }
+    },
+    "/api/v1/teacher/classes/{classId}/practice-recommendations/{id}/quiz-attempts": {
+      "get": {
+        "operationId": "TeacherPracticeController_quizHistory",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeTeacherAttemptListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher-practice"
+        ]
+      }
+    },
+    "/api/v1/teacher/classes/{classId}/practice-recommendations/{id}/publish": {
+      "post": {
+        "operationId": "TeacherPracticeController_publish",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeTeacherViewDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher-practice"
+        ]
+      }
+    },
+    "/api/v1/teacher/classes/{classId}/practice-recommendations/{id}/schedule": {
+      "patch": {
+        "operationId": "TeacherPracticeController_schedule",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeScheduleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeTeacherViewDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher-practice"
+        ]
+      }
+    },
+    "/api/v1/teacher/classes/{classId}/practice-recommendations/{id}/attachment": {
+      "put": {
+        "operationId": "TeacherPracticeController_upload",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeTeacherViewDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher-practice"
+        ]
+      },
+      "delete": {
+        "operationId": "TeacherPracticeController_removeFile",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeTeacherViewDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher-practice"
+        ]
+      },
+      "get": {
+        "operationId": "TeacherPracticeController_file",
+        "parameters": [
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "teacher-practice"
+        ]
+      }
+    },
+    "/api/v1/student/practice-recommendations": {
+      "get": {
+        "operationId": "StudentPracticeController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "studentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "topicId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "READY",
+                "PUBLISHED"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeStudentListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student-practice"
+        ]
+      }
+    },
+    "/api/v1/student/practice-recommendations/{id}": {
+      "get": {
+        "operationId": "StudentPracticeController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeStudentViewDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student-practice"
+        ]
+      }
+    },
+    "/api/v1/student/practice-recommendations/{id}/complete": {
+      "post": {
+        "operationId": "StudentPracticeController_complete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeStudentViewDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student-practice"
+        ]
+      }
+    },
+    "/api/v1/student/practice-recommendations/{id}/attachment": {
+      "get": {
+        "operationId": "StudentPracticeController_file",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student-practice"
+        ]
+      }
+    },
+    "/api/v1/student/practice-recommendations/{id}/quiz-attempts": {
+      "post": {
+        "operationId": "StudentPracticeController_submit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitPracticeQuizDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeAttemptDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student-practice"
+        ]
+      },
+      "get": {
+        "operationId": "StudentPracticeController_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeAttemptListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student-practice"
+        ]
+      }
+    },
+    "/api/v1/student/practice-recommendations/{id}/quiz-attempts/{attemptId}": {
+      "get": {
+        "operationId": "StudentPracticeController_result",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attemptId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeAttemptDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student-practice"
+        ]
+      }
     }
   },
   "info": {
@@ -5702,6 +6736,1032 @@
           "rating",
           "content",
           "createdAt"
+        ]
+      },
+      "PracticeNamedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "PracticeTopicDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "course": {
+            "$ref": "#/components/schemas/PracticeNamedDto"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "course"
+        ]
+      },
+      "PracticeResourceQuizDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "questionCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "questionCount"
+        ]
+      },
+      "PracticeResourceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "expectedMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "topic": {
+            "$ref": "#/components/schemas/PracticeTopicDto"
+          },
+          "quiz": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PracticeResourceQuizDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "expectedMinutes",
+          "topic",
+          "quiz"
+        ]
+      },
+      "PracticeResourcesDto": {
+        "type": "object",
+        "properties": {
+          "topics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeTopicDto"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeResourceDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "topics",
+          "items",
+          "meta"
+        ]
+      },
+      "PracticeResourceDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "expectedMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "topic": {
+            "$ref": "#/components/schemas/PracticeTopicDto"
+          },
+          "quiz": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PracticeResourceQuizDto"
+              }
+            ]
+          },
+          "theoryContent": {
+            "type": "string"
+          },
+          "exampleContent": {
+            "type": "string"
+          },
+          "practiceGuide": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "expectedMinutes",
+          "topic",
+          "quiz",
+          "theoryContent",
+          "exampleContent",
+          "practiceGuide"
+        ]
+      },
+      "PracticeOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ]
+      },
+      "PracticeQuestionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SINGLE",
+              "MULTIPLE"
+            ]
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeOptionDto"
+            }
+          },
+          "correctOptionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "explanation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "prompt",
+          "options",
+          "correctOptionIds",
+          "explanation"
+        ]
+      },
+      "PracticeQuizDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeQuestionDto"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "questions"
+        ]
+      },
+      "PracticeAnswerDto": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string"
+          },
+          "optionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "questionId",
+          "optionIds"
+        ]
+      },
+      "PreviewPracticeQuizDto": {
+        "type": "object",
+        "properties": {
+          "customQuiz": {
+            "$ref": "#/components/schemas/PracticeQuizDto"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeAnswerDto"
+            }
+          }
+        },
+        "required": [
+          "customQuiz",
+          "answers"
+        ]
+      },
+      "PracticeReviewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SINGLE",
+              "MULTIPLE"
+            ]
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeOptionDto"
+            }
+          },
+          "selectedOptionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "correctOptionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isCorrect": {
+            "type": "boolean"
+          },
+          "explanation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "prompt",
+          "options",
+          "selectedOptionIds",
+          "correctOptionIds",
+          "isCorrect",
+          "explanation"
+        ]
+      },
+      "PracticeGradeDto": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "number"
+          },
+          "correctAnswers": {
+            "type": "number"
+          },
+          "totalQuestions": {
+            "type": "number"
+          },
+          "review": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeReviewDto"
+            }
+          }
+        },
+        "required": [
+          "score",
+          "correctAnswers",
+          "totalQuestions",
+          "review"
+        ]
+      },
+      "PracticePersonDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "fullName"
+        ]
+      },
+      "PracticeAttachmentDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "size": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "filename",
+          "size"
+        ]
+      },
+      "PracticeTeacherViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "classId": {
+            "type": "string"
+          },
+          "studentId": {
+            "type": "string"
+          },
+          "topicId": {
+            "type": "string"
+          },
+          "lessonId": {
+            "type": "string",
+            "nullable": true
+          },
+          "selectedQuizId": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string"
+          },
+          "expectedMinutes": {
+            "type": "number"
+          },
+          "targetDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "quizMode": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "LESSON",
+              "CUSTOM"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "READY",
+              "PUBLISHED"
+            ]
+          },
+          "version": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "teacher": {
+            "$ref": "#/components/schemas/PracticePersonDto"
+          },
+          "student": {
+            "$ref": "#/components/schemas/PracticePersonDto"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/PracticeTopicDto"
+          },
+          "attachment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PracticeAttachmentDto"
+              }
+            ]
+          },
+          "latestScore": {
+            "type": "number",
+            "nullable": true
+          },
+          "customQuiz": {
+            "$ref": "#/components/schemas/PracticeQuizDto"
+          },
+          "sourceReportId": {
+            "type": "string",
+            "nullable": true
+          },
+          "recommendationIndex": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "classId",
+          "studentId",
+          "topicId",
+          "lessonId",
+          "selectedQuizId",
+          "title",
+          "instructions",
+          "expectedMinutes",
+          "targetDate",
+          "quizMode",
+          "status",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "publishedAt",
+          "completedAt",
+          "teacher",
+          "student",
+          "topic",
+          "attachment",
+          "latestScore",
+          "customQuiz",
+          "sourceReportId",
+          "recommendationIndex"
+        ]
+      },
+      "PracticeTeacherListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeTeacherViewDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "items",
+          "meta"
+        ]
+      },
+      "CreatePracticeDto": {
+        "type": "object",
+        "properties": {
+          "studentId": {
+            "type": "string"
+          },
+          "topicId": {
+            "type": "string"
+          },
+          "lessonId": {
+            "type": "string",
+            "nullable": true
+          },
+          "selectedQuizId": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string"
+          },
+          "quizMode": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "LESSON",
+              "CUSTOM"
+            ]
+          },
+          "customQuiz": {
+            "$ref": "#/components/schemas/PracticeQuizDto"
+          },
+          "expectedMinutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10080
+          },
+          "targetDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "sourceReportId": {
+            "type": "string",
+            "nullable": true
+          },
+          "recommendationIndex": {
+            "type": "number",
+            "nullable": true
+          },
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "studentId",
+          "topicId",
+          "title",
+          "instructions",
+          "quizMode",
+          "expectedMinutes",
+          "targetDate",
+          "requestId"
+        ]
+      },
+      "PracticeTeacherAttemptDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "attemptNumber": {
+            "type": "number",
+            "minimum": 1
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "score": {
+            "type": "number"
+          },
+          "correctAnswers": {
+            "type": "number"
+          },
+          "totalQuestions": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "attemptNumber",
+          "submittedAt",
+          "score",
+          "correctAnswers",
+          "totalQuestions"
+        ]
+      },
+      "PracticeTeacherAttemptListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeTeacherAttemptDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "items",
+          "meta"
+        ]
+      },
+      "UpdatePracticeDto": {
+        "type": "object",
+        "properties": {
+          "studentId": {
+            "type": "string"
+          },
+          "topicId": {
+            "type": "string"
+          },
+          "lessonId": {
+            "type": "string",
+            "nullable": true
+          },
+          "selectedQuizId": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string"
+          },
+          "quizMode": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "LESSON",
+              "CUSTOM"
+            ]
+          },
+          "customQuiz": {
+            "$ref": "#/components/schemas/PracticeQuizDto"
+          },
+          "expectedMinutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10080
+          },
+          "targetDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "sourceReportId": {
+            "type": "string",
+            "nullable": true
+          },
+          "recommendationIndex": {
+            "type": "number",
+            "nullable": true
+          },
+          "version": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "READY"
+            ]
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "PracticeVersionDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "PracticeScheduleDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "expectedMinutes": {
+            "type": "number"
+          },
+          "targetDate": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "version",
+          "expectedMinutes",
+          "targetDate"
+        ]
+      },
+      "PracticeStudentQuestionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SINGLE",
+              "MULTIPLE"
+            ]
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeOptionDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "prompt",
+          "options"
+        ]
+      },
+      "PracticeStudentQuizDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeStudentQuestionDto"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "questions"
+        ]
+      },
+      "PracticeStudentViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "classId": {
+            "type": "string"
+          },
+          "studentId": {
+            "type": "string"
+          },
+          "topicId": {
+            "type": "string"
+          },
+          "lessonId": {
+            "type": "string",
+            "nullable": true
+          },
+          "selectedQuizId": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "instructions": {
+            "type": "string"
+          },
+          "expectedMinutes": {
+            "type": "number"
+          },
+          "targetDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "quizMode": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "LESSON",
+              "CUSTOM"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "READY",
+              "PUBLISHED"
+            ]
+          },
+          "version": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "teacher": {
+            "$ref": "#/components/schemas/PracticePersonDto"
+          },
+          "student": {
+            "$ref": "#/components/schemas/PracticePersonDto"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/PracticeTopicDto"
+          },
+          "attachment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PracticeAttachmentDto"
+              }
+            ]
+          },
+          "latestScore": {
+            "type": "number",
+            "nullable": true
+          },
+          "customQuiz": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PracticeStudentQuizDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "classId",
+          "studentId",
+          "topicId",
+          "lessonId",
+          "selectedQuizId",
+          "title",
+          "instructions",
+          "expectedMinutes",
+          "targetDate",
+          "quizMode",
+          "status",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "publishedAt",
+          "completedAt",
+          "teacher",
+          "student",
+          "topic",
+          "attachment",
+          "latestScore",
+          "customQuiz"
+        ]
+      },
+      "PracticeStudentListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeStudentViewDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "items",
+          "meta"
+        ]
+      },
+      "SubmitPracticeQuizDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeAnswerDto"
+            }
+          }
+        },
+        "required": [
+          "requestId",
+          "answers"
+        ]
+      },
+      "PracticeAttemptDto": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "number"
+          },
+          "correctAnswers": {
+            "type": "number"
+          },
+          "totalQuestions": {
+            "type": "number"
+          },
+          "review": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeReviewDto"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "score",
+          "correctAnswers",
+          "totalQuestions",
+          "review",
+          "id",
+          "submittedAt"
+        ]
+      },
+      "PracticeAttemptListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeAttemptDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "items",
+          "meta"
         ]
       }
     }

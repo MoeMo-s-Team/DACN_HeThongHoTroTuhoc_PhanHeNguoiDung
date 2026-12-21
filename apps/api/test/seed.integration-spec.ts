@@ -284,6 +284,15 @@ describe('development seed (PostgreSQL)', () => {
         payload: { preview: { tasks: [{ topic: { id: legacyTopicId, name: 'Databases' } }] } },
         expiresAt: new Date('2027-01-01T00:00:00.000Z'), retentionUntil: new Date('2027-01-02T00:00:00.000Z'),
       } });
+      const teacherReport = await prisma.classAnalysisReport.create({ data: {
+        classId: ids.classOne,
+        inputSnapshot: { topicAverageScores: [{ topicId: legacyTopicId, topicName: 'Databases', averageScore: 42 }] },
+        analysisResult: { summary: 'Historical analysis', weakTopics: [{ topicId: legacyTopicId, topicName: 'Databases', reason: 'Original reason' }] },
+      } });
+      const adminReport = await prisma.feedbackAnalysis.create({ data: {
+        inputSnapshot: { filter: { topicId: legacyTopicId }, feedbackIds: [], totalFeedback: 0, tagStatistics: [] },
+        analysisResult: { summary: 'Historical feedback', issueGroups: [{ description: `Review ${legacyTopicId}` }], priorityAreas: [] },
+      } });
       const before = {
         attempts: await prisma.quizAttempt.count(),
         assessments: await prisma.assessmentResult.count(),
@@ -296,6 +305,8 @@ describe('development seed (PostgreSQL)', () => {
         const mergedSeed = run('pnpm', ['exec', 'tsx', 'prisma/seed.ts'], databaseUrl);
         if (mergedSeed.status !== 0) throw new Error(`Merge seed failed: ${mergedSeed.output}`);
         expect(mergedSeed.status).toBe(0);
+        expect(await prisma.classAnalysisReport.findUnique({ where: { id: teacherReport.id } })).toEqual(teacherReport);
+        expect(await prisma.feedbackAnalysis.findUnique({ where: { id: adminReport.id } })).toEqual(adminReport);
       }
 
       expect(await prisma.topic.count({ where: { courseId: MVP_COURSE_ID } })).toBe(9);
@@ -338,6 +349,28 @@ describe('development seed (PostgreSQL)', () => {
       }
       expect(await prisma.lesson.findUnique({ where: { id: '21000000-0000-4000-8000-000000000012' }, select: { theoryContent: true } }))
         .toMatchObject({ theoryContent: expect.stringContaining('Chủ đề cung cấp kiến thức nền tảng') });
+    });
+  });
+
+  it('rejects unexpected duplicate Database names without partially consolidating live references', async () => {
+    await withIsolatedDatabase(async (prisma, databaseUrl) => {
+      const initialSeed = run('pnpm', ['exec', 'tsx', 'prisma/seed.ts'], databaseUrl);
+      if (initialSeed.status !== 0) throw new Error(`Initial seed failed: ${initialSeed.output}`);
+      const legacyTopicId = '20000000-0000-4000-8000-000000000003';
+      await prisma.topic.createMany({ data: [
+        { id: legacyTopicId, courseId: MVP_COURSE_ID, name: 'Databases' },
+        { id: '20000000-0000-4000-8000-000000000099', courseId: MVP_COURSE_ID, name: 'Database' },
+      ] });
+      await prisma.assessmentResult.create({ data: {
+        id: '80000000-0000-4000-8000-000000000099', studentId: ids.studentOne,
+        topicId: legacyTopicId, score: 42, evaluatedAt: new Date('2026-12-01T00:00:00.000Z'),
+      } });
+      const before = await snapshot(prisma);
+      const rejectedSeed = run('pnpm', ['exec', 'tsx', 'prisma/seed.ts'], databaseUrl);
+      expect(rejectedSeed.error).toBeUndefined();
+      expect(rejectedSeed.status).not.toBe(0);
+      expect(rejectedSeed.output).toContain('Topic merge stopped');
+      expect(await snapshot(prisma)).toEqual(before);
     });
   });
 

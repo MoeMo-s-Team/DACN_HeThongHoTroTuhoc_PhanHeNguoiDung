@@ -145,4 +145,10 @@ The requesting user explicitly authorized implementation on 2026-12-15 after rev
 **Decision Date:** 2026-12-15  
 **Notes:** Approval was given by the user after CP-007 was presented for review.
 
+## 12. Owner presentation amendment — 2026-12-22
+
+Owner directly requested that each Topic header show its existing assessment score and classification (Tốt/Cần củng cố/Ưu tiên) together with the Topic name, without expanding it. The expanded Topic retains evaluation date and task drilldown, avoiding duplicated score/classification. Task-only Topics show no-assessment text rather than a fabricated score.
+
+Owner also requested that **Tiến độ nhiệm vụ** identify overdue Topics. Amend §5's aggregate-only placement to additionally show a concise overdue summary from the existing server-provided `overdueTasks` array: Course, Topic, task title and due date; keep detailed expandable task lists in the Topic drilldown. Empty/no-plan states remain explicit. No new metrics or frontend overdue calculation; no API/schema/state/permission changes. This records the owner's direct amendment to CP-007, not an agent approval or baseline edit. Trace UC/FR-TEA-002, BR-027, API-TEA-STUDENT-002 and SCR-TEA-004.
+
 
