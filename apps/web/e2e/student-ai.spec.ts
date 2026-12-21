@@ -28,32 +28,65 @@ test('Student learning analysis renders the API AI response', async ({ page }) =
   await expect(page.getByText('Luyện thêm bài tập về cây nhị phân.')).toBeVisible();
 });
 
-test('StudyPlan Generation shows a preview and writes only after confirmation', async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.setItem('studyContextDraft', JSON.stringify({
-    goal: 'Học cây', availableMinutesPerWeek: 300, targetDeadline: '2098-12-01T00:00:00.000Z',
-  })));
+test('StudyPlan Generation starts from goals and navigates to the saved plan after apply', async ({ page }) => {
   await loginAsStudent(page);
-  await page.route('**/api/v1/student/study-plans/current', (route) => route.fulfill({ json: { plan: null, tasks: [] } }));
-  await page.route('**/api/v1/student/study-plans/generate', (route) => route.fulfill({ json: {
-    planPreviewRef: 'preview-1', expiresAt: '2098-01-01T00:00:00.000Z', preview: {
-      planTitle: 'Kế hoạch cây', goal: 'Học cây', availableMinutesPerWeek: 300, targetDeadline: '2098-12-01T00:00:00.000Z',
-      tasks: [{ previewTaskId: 'preview-task-1', topic: { id: 'topic-1', name: 'Cây' }, title: 'Ôn cây', goal: 'Nắm khái niệm',
-        expectedMinutes: 60, dueDate: '2098-11-01T00:00:00.000Z', priority: 'HIGH', reason: null }],
-    },
+  await page.setViewportSize({ width: 1280, height: 900 });
+  let applied = false;
+  await page.route('**/api/v1/student/study-plans/current', (route) => route.fulfill({ json: applied ? {
+    plan: { id: 'plan-2', title: 'Kế hoạch cây mới', goal: 'Học cây mới', availableMinutesPerWeek: 300,
+      startDate: '2098-01-01T00:00:00.000Z', endDate: '2098-12-01T00:00:00.000Z', status: 'ACTIVE' },
+    tasks: [{ id: 'task-1', topic: { id: 'topic-1', name: 'Cây' }, lessonId: null, lessonTitle: null,
+      title: 'Ôn cây', goal: 'Nắm khái niệm', expectedMinutes: 60, dueDate: '2098-11-01T00:00:00.000Z',
+      priority: 'HIGH', status: 'TODO', completedAt: null }],
+  } : { plan: { id: 'plan-1', title: 'Kế hoạch cũ', goal: 'Mục tiêu cũ', availableMinutesPerWeek: 120,
+    startDate: '2098-01-01T00:00:00.000Z', endDate: '2098-12-01T00:00:00.000Z', status: 'ACTIVE' }, tasks: [] } }));
+  await page.route('**/api/v1/student/study-context/validate', (route) => route.fulfill({ json: {
+    goal: 'Học cây mới', availableMinutesPerWeek: 300, targetDeadline: '2098-12-01T00:00:00.000Z',
   } }));
+  let generateCount = 0;
+  await page.route('**/api/v1/student/study-plans/generate', (route) => {
+    generateCount += 1;
+    return route.fulfill({ json: {
+      planPreviewRef: 'preview-1', expiresAt: '2098-01-01T00:00:00.000Z', preview: {
+        planTitle: 'Kế hoạch cây mới', goal: 'Học cây mới', availableMinutesPerWeek: 300, targetDeadline: '2098-12-01T00:00:00.000Z',
+        tasks: [{ previewTaskId: 'preview-task-1', topic: { id: 'topic-1', name: 'Cây' }, title: 'Ôn cây', goal: 'Nắm khái niệm',
+          expectedMinutes: 60, dueDate: '2098-11-01T00:00:00.000Z', priority: 'HIGH', reason: null }],
+      },
+    } });
+  });
   let applyCount = 0;
   await page.route('**/api/v1/student/study-plans/apply', async (route) => {
     applyCount += 1;
-    await route.fulfill({ json: { replayed: false, plan: { id: 'plan-1' }, tasks: [] } });
+    applied = true;
+    await route.fulfill({ json: { replayed: false, plan: { id: 'plan-2' }, tasks: [] } });
   });
 
-  await page.goto('/sinh-vien/ke-hoach-hoc-tap');
-  await page.getByRole('button', { name: 'Tạo kế hoạch bằng AI' }).click();
+  await page.goto('/sinh-vien/muc-tieu-hoc-tap');
+  await page.getByLabel('Mục tiêu học tập *').fill('  Học cây mới  ');
+  await page.getByLabel('Số giờ có thể học / tuần *').fill('5');
+  await page.getByLabel('Deadline mục tiêu *').fill('2098-12-01');
+  await page.getByRole('button', { name: 'Xác nhận & tiếp tục' }).click();
+  await expect(page.getByText('Mục tiêu đã được xác nhận.')).toBeVisible();
+  await expect(page).toHaveURL(/\/sinh-vien\/muc-tieu-hoc-tap$/);
+  const currentGoal = page.getByRole('region', { name: 'Mục tiêu hiện tại', exact: true });
+  await expect(currentGoal).toContainText('Học cây mới');
+  const contextGrid = currentGoal.locator('..');
+  await expect.poll(() => contextGrid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect.poll(() => contextGrid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(1);
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  await page.getByRole('button', { name: 'Tạo kế hoạch mới bằng AI' }).click();
   await expect(page.getByText('Bản xem trước do AI đề xuất · Chưa lưu')).toBeVisible();
   await page.getByRole('button', { name: 'Xác nhận áp dụng' }).click();
   expect(applyCount).toBe(0);
   await page.getByRole('button', { name: 'Lưu kế hoạch' }).click();
-  await expect(page.getByText('Kế hoạch đã được lưu.')).toBeVisible();
+  await expect(page).toHaveURL(/\/sinh-vien\/ke-hoach-hoc-tap$/);
+  await expect(page.getByRole('heading', { name: 'Kế hoạch cây mới' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ôn cây' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tạo kế hoạch mới bằng AI' })).not.toBeVisible();
+  await expect(page.getByText('Tạo kế hoạch mới từ mục tiêu hiện tại')).not.toBeVisible();
+  expect(generateCount).toBe(1);
   expect(applyCount).toBe(1);
 });
 
