@@ -28,6 +28,48 @@ function forbidden() {
 export class StudentTasksService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async completeTasksForTopic(tx: Prisma.TransactionClient, studentId: string, topicId: string): Promise<void> {
+    const plan = await tx.studyPlan.findFirst({
+      where: { studentId, status: { in: ['ACTIVE', 'COMPLETED'] } },
+      select: { id: true, status: true },
+    });
+    if (!plan) return;
+
+    const tasks = await tx.studyTask.findMany({
+      where: { studyPlanId: plan.id, topicId, status: 'TODO' },
+      select: { id: true, status: true, completedAt: true },
+    });
+    if (!tasks.length) return;
+
+    const now = new Date();
+    for (const task of tasks) await this.writeStatus(tx, task, 'COMPLETED', now);
+    await this.refreshPlan(tx, plan.id, plan.status);
+  }
+
+  private writeStatus(
+    tx: Prisma.TransactionClient,
+    task: { id: string; status: StudyTaskStatus; completedAt: Date | null },
+    status: StudyTaskStatus,
+    now: Date,
+  ) {
+    const completedAt = status === 'TODO' ? null : task.status === 'COMPLETED' ? task.completedAt ?? now : now;
+    return tx.studyTask.update({ where: { id: task.id }, data: { status, completedAt } });
+  }
+
+  private async refreshPlan(tx: Prisma.TransactionClient, studyPlanId: string, currentStatus: string) {
+    const tasks = await tx.studyTask.findMany({
+      where: { studyPlanId },
+      orderBy: { dueDate: 'asc' },
+      include: { topic: { select: { id: true, name: true } } },
+    });
+    const allCompleted = tasks.length > 0 && tasks.every((item) => item.status === 'COMPLETED');
+    const planStatus: 'ACTIVE' | 'COMPLETED' = allCompleted ? 'COMPLETED' : 'ACTIVE';
+    if (currentStatus !== planStatus) {
+      await tx.studyPlan.update({ where: { id: studyPlanId }, data: { status: planStatus } });
+    }
+    return { planStatus, tasks };
+  }
+
   async list(user: AuthUser): Promise<StudentStudyTasksResponseDto> {
     if (user.role !== 'STUDENT') throw forbidden();
 
@@ -89,22 +131,10 @@ export class StudentTasksService {
             });
           }
 
-          const completedAt = status === 'TODO'
-            ? null
-            : task.status === 'COMPLETED' ? task.completedAt ?? new Date() : new Date();
-          const updated = await tx.studyTask.update({ where: { id: taskId }, data: { status, completedAt } });
-          const tasks = await tx.studyTask.findMany({
-            where: { studyPlanId: task.studyPlanId },
-            orderBy: { dueDate: 'asc' },
-            include: { topic: { select: { id: true, name: true } } },
-          });
-          const allCompleted = tasks.length > 0 && tasks.every((item) => item.status === 'COMPLETED');
-          const planStatus = status === 'COMPLETED' && allCompleted ? 'COMPLETED' : 'ACTIVE';
-          if (task.studyPlan.status !== planStatus) {
-            await tx.studyPlan.update({ where: { id: task.studyPlanId }, data: { status: planStatus } });
-          }
-
-          const metrics = calculateProgress(tasks, new Date());
+          const now = new Date();
+          const updated = await this.writeStatus(tx, task, status, now);
+          const { planStatus, tasks } = await this.refreshPlan(tx, task.studyPlanId, task.studyPlan.status);
+          const metrics = calculateProgress(tasks, now);
           return {
             task: { id: updated.id, status: updated.status, completedAt: updated.completedAt },
             planStatus,

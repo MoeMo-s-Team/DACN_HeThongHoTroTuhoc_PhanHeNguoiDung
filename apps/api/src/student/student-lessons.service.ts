@@ -3,10 +3,18 @@ import { Prisma } from '@prisma/client';
 import { AuthUser } from '../auth/auth.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { getStudentTopicMastery } from './student-topic-mastery.service';
-import { masteryResultView } from './student-dashboard.service';
+import { classifyAssessmentScore, masteryResultView } from './student-dashboard.service';
+import { StudentTasksService } from './student-tasks.service';
 
 type Answer = { questionId: string; optionId: string };
 type Option = { id: string; label: string };
+const maxSerializationAttempts = 3;
+
+function hasPrismaCode(error: unknown, code: string): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError
+    ? error.code === code
+    : typeof error === 'object' && error !== null && 'code' in error && error.code === code;
+}
 
 function forbidden() {
   return new ForbiddenException({ code: 'FORBIDDEN_RESOURCE', message: 'Không có quyền truy cập tài nguyên này.', details: null });
@@ -30,7 +38,7 @@ function optionsOf(value: unknown): Option[] {
 
 @Injectable()
 export class StudentLessonsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly tasks: StudentTasksService) {}
 
   private assertStudent(user: AuthUser) {
     if (user.role !== 'STUDENT') throw forbidden();
@@ -119,24 +127,35 @@ export class StudentLessonsService {
     });
     const correctAnswers = review.filter((item) => item.isCorrect).length;
     const score = Math.round(correctAnswers / review.length * 10000) / 100;
-    const result = await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "users" WHERE "id" = ${user.id}::uuid FOR UPDATE`;
-      const attempt = await tx.quizAttempt.create({
-        data: { studentId: user.id, quizId, correctAnswers, totalQuestions: review.length, score, review },
-      });
-      const topicMastery = (await getStudentTopicMastery(tx, user.id)).find((item) => item.topic.id === quiz.lesson.topic.id);
-      if (!topicMastery) throw new Error('Submitted quiz did not contribute to Topic mastery.');
-      return {
-        id: attempt.id,
-        totalQuestions: attempt.totalQuestions,
-        correctAnswers: attempt.correctAnswers,
-        score: Number(attempt.score),
-        submittedAt: attempt.submittedAt,
-        review: attempt.review,
-        topicMastery: masteryResultView(topicMastery),
-      };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
-    return result;
+    for (let attemptNumber = 1; attemptNumber <= maxSerializationAttempts; attemptNumber += 1) {
+      try {
+        return await this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "users" WHERE "id" = ${user.id}::uuid FOR UPDATE`;
+          const attempt = await tx.quizAttempt.create({
+            data: { studentId: user.id, quizId, correctAnswers, totalQuestions: review.length, score, review },
+          });
+          const topicMastery = (await getStudentTopicMastery(tx, user.id)).find((item) => item.topic.id === quiz.lesson.topic.id);
+          if (!topicMastery) throw new Error('Submitted quiz did not contribute to Topic mastery.');
+          const topicMasteryView = masteryResultView(topicMastery);
+          if (classifyAssessmentScore(topicMastery.score) === 'GOOD') {
+            await this.tasks.completeTasksForTopic(tx, user.id, topicMastery.topic.id);
+          }
+          return {
+            id: attempt.id,
+            totalQuestions: attempt.totalQuestions,
+            correctAnswers: attempt.correctAnswers,
+            score: Number(attempt.score),
+            submittedAt: attempt.submittedAt,
+            review: attempt.review,
+            topicMastery: topicMasteryView,
+          };
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      } catch (error) {
+        if (!hasPrismaCode(error, 'P2034') || attemptNumber === maxSerializationAttempts) throw error;
+      }
+    }
+
+    throw new Error('Quiz submission exhausted serialization retries.');
   }
 
   async attempt(user: AuthUser, attemptId: string) {

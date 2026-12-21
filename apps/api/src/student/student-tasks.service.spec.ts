@@ -12,14 +12,16 @@ const student: AuthUser = {
   status: 'ACTIVE',
 };
 const topic = { id: '20000000-0000-4000-8000-000000000001', name: 'Algorithms' };
+const otherTopic = { id: '20000000-0000-4000-8000-000000000002', name: 'Databases' };
 const planId = '40000000-0000-4000-8000-000000000001';
 const taskId = '60000000-0000-4000-8000-000000000001';
 const now = new Date('2026-11-02T10:00:00.000Z');
 
-function task(id: string, status: 'TODO' | 'COMPLETED' = 'TODO', dueDate = new Date(now.getTime() + 86_400_000)) {
+function task(id: string, status: 'TODO' | 'COMPLETED' = 'TODO', dueDate = new Date(now.getTime() + 86_400_000), taskTopic = topic) {
   return {
     id,
     studyPlanId: planId,
+    topicId: taskTopic.id,
     title: `Task ${id}`,
     goal: 'Practice',
     expectedMinutes: 30,
@@ -27,7 +29,7 @@ function task(id: string, status: 'TODO' | 'COMPLETED' = 'TODO', dueDate = new D
     priority: 'MEDIUM' as const,
     status,
     completedAt: status === 'COMPLETED' ? now : null,
-    topic,
+    topic: taskTopic,
   };
 }
 
@@ -37,6 +39,39 @@ function createHarness(options: { planStatus?: 'ACTIVE' | 'COMPLETED' | 'ARCHIVE
     tasks: options.tasks ?? [task(taskId)],
   };
   const studyPlan = { findFirst: jest.fn() };
+  const topicTx = {
+    studyPlan: {
+      findFirst: jest.fn(async ({ where }: { where: { studentId: string; status: { in: string[] } } }) =>
+        where.studentId === student.id && where.status.in.includes(state.planStatus)
+          ? { id: planId, status: state.planStatus }
+          : null),
+      update: jest.fn(async ({ data }: { data: { status: 'ACTIVE' | 'COMPLETED' } }) => {
+        state.planStatus = data.status;
+        return { id: planId, status: state.planStatus };
+      }),
+    },
+    studyTask: {
+      findMany: jest.fn(async ({ where }: { where: { studyPlanId: string; topicId?: string; status?: string } }) => state.tasks.filter((item) =>
+        item.studyPlanId === where.studyPlanId
+        && (!where.topicId || item.topicId === where.topicId)
+        && (!where.status || item.status === where.status))),
+      update: jest.fn(async ({ where, data }: { where: { id: string }; data: Partial<ReturnType<typeof task>> }) => {
+        const index = state.tasks.findIndex((item) => item.id === where.id);
+        state.tasks[index] = { ...state.tasks[index], ...data };
+        return state.tasks[index];
+      }),
+      updateMany: jest.fn(async ({ where, data }: { where: { studyPlanId: string; topicId?: string; status?: string }; data: Partial<ReturnType<typeof task>> }) => {
+        let count = 0;
+        state.tasks = state.tasks.map((item) => {
+          if (item.studyPlanId !== where.studyPlanId || (where.topicId && item.topicId !== where.topicId)
+            || (where.status && item.status !== where.status)) return item;
+          count += 1;
+          return { ...item, ...data };
+        });
+        return { count };
+      }),
+    },
+  };
   const transactions: Array<{ planStatus: string; tasks: ReturnType<typeof task>[] }> = [];
   const prisma = {
     studyPlan,
@@ -69,7 +104,7 @@ function createHarness(options: { planStatus?: 'ACTIVE' | 'COMPLETED' | 'ARCHIVE
     }),
   };
   const service = new StudentTasksService(prisma as unknown as PrismaService);
-  return { service, prisma, studyPlan, transactions, get state() { return state; } };
+  return { service, prisma, studyPlan, topicTx, transactions, get state() { return state; } };
 }
 
 describe('StudentTasksService', () => {
@@ -137,6 +172,46 @@ describe('StudentTasksService', () => {
     expect(harness.prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
       isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
     });
+  });
+
+  it('completes only TODO tasks linked to the GOOD Topic in the current plan', async () => {
+    const previouslyCompleted = task('already-done', 'COMPLETED');
+    previouslyCompleted.completedAt = new Date('2026-10-20T08:00:00.000Z');
+    const harness = createHarness({ tasks: [task('topic-task-a'), task('topic-task-b'), previouslyCompleted, task('other-topic-task', 'TODO', undefined, otherTopic)] });
+    const service = harness.service as unknown as {
+      completeTasksForTopic(tx: unknown, studentId: string, topicId: string): Promise<void>;
+    };
+
+    await service.completeTasksForTopic(harness.topicTx, student.id, topic.id);
+
+    expect(harness.state.tasks.filter((item) => item.topicId === topic.id).every((item) => item.status === 'COMPLETED')).toBe(true);
+    expect(harness.state.tasks.find((item) => item.id === 'already-done')?.completedAt).toEqual(new Date('2026-10-20T08:00:00.000Z'));
+    expect(harness.state.tasks.find((item) => item.id === 'other-topic-task')).toMatchObject({ status: 'TODO', completedAt: null });
+    expect(harness.state.planStatus).toBe('ACTIVE');
+  });
+
+  it('completes the plan when Topic completion finishes every remaining task', async () => {
+    const harness = createHarness({ tasks: [task(taskId)] });
+    const service = harness.service as unknown as {
+      completeTasksForTopic(tx: unknown, studentId: string, topicId: string): Promise<void>;
+    };
+
+    await service.completeTasksForTopic(harness.topicTx, student.id, topic.id);
+
+    expect(harness.state.tasks[0]).toMatchObject({ status: 'COMPLETED', completedAt: expect.any(Date) });
+    expect(harness.state.planStatus).toBe('COMPLETED');
+  });
+
+  it('does not change tasks when the Student has no current plan', async () => {
+    const harness = createHarness({ planStatus: 'ARCHIVED', tasks: [task(taskId)] });
+    const service = harness.service as unknown as {
+      completeTasksForTopic(tx: unknown, studentId: string, topicId: string): Promise<void>;
+    };
+
+    await service.completeTasksForTopic(harness.topicTx, student.id, topic.id);
+
+    expect(harness.state.tasks[0]).toMatchObject({ status: 'TODO', completedAt: null });
+    expect(harness.topicTx.studyTask.findMany).not.toHaveBeenCalled();
   });
 
   it('undoes completion, clears completedAt, and reactivates a completed plan', async () => {

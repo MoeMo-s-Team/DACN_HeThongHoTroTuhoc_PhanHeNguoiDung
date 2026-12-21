@@ -17,22 +17,33 @@ const questions = [
 describe('StudentLessonsService', () => {
   const quizAttempt = { create: jest.fn(), findFirst: jest.fn() };
   const topic = { findMany: jest.fn() };
+  const taskService = { completeTasksForTopic: jest.fn() };
+  let lastTransactionClient: unknown;
   const prisma = {
     lesson: { findMany: jest.fn(), findFirst: jest.fn() },
     quiz: { findUnique: jest.fn(), findFirst: jest.fn() },
     quizAttempt,
     topic,
-    $transaction: jest.fn(async (callback: (tx: { quizAttempt: typeof quizAttempt; topic: typeof topic; $queryRaw: jest.Mock }) => unknown) => callback({
-      quizAttempt, topic, $queryRaw: jest.fn().mockResolvedValue([{ id: student.id }]),
-    })),
+    $transaction: jest.fn(async (callback: (tx: { quizAttempt: typeof quizAttempt; topic: typeof topic; $queryRaw: jest.Mock }) => unknown) => {
+      const tx = { quizAttempt, topic, $queryRaw: jest.fn().mockResolvedValue([{ id: student.id }]) };
+      lastTransactionClient = tx;
+      return callback(tx);
+    }),
   };
-  const service = new StudentLessonsService(prisma as unknown as PrismaService);
+  const service = new (StudentLessonsService as unknown as new (
+    prisma: PrismaService,
+    tasks: typeof taskService,
+  ) => StudentLessonsService)(prisma as unknown as PrismaService, taskService);
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => { jest.clearAllMocks(); lastTransactionClient = undefined; });
 
-  const masteryRows = () => [{ id: 'topic1', name: 'Databases', lessons: [{ id: 'lesson1', quiz: { attempts: [
-    { id: 'attempt1', score: new Prisma.Decimal('66.67'), submittedAt: new Date('2026-01-01T00:00:00Z') },
+  const masteryRows = (score = '66.67') => [{ id: 'topic1', name: 'Databases', lessons: [{ id: 'lesson1', quiz: { attempts: [
+    { id: 'attempt1', score: new Prisma.Decimal(score), submittedAt: new Date('2026-01-01T00:00:00Z') },
   ] } }], assessmentResults: [] }];
+
+  const submitQuiz = () => service.submit(student, 'quiz1', [
+    { questionId: 'q1', optionId: 'a' }, { questionId: 'q2', optionId: 'a' }, { questionId: 'q3', optionId: 'a' },
+  ]);
 
   it('does not return correct answers before submission', async () => {
     prisma.quiz.findFirst.mockResolvedValue({ id: 'quiz1', lessonId: 'lesson1', title: 'Quiz', questions });
@@ -52,6 +63,36 @@ describe('StudentLessonsService', () => {
     expect(prisma.quizAttempt.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ studentId: student.id, quizId: 'quiz1', correctAnswers: 2, totalQuestions: 3, review: expect.any(Array) }),
     }));
+    expect(taskService.completeTasksForTopic).not.toHaveBeenCalled();
+  });
+
+  it('completes Topic tasks for an aggregated score of exactly 80 using the quiz transaction', async () => {
+    prisma.quiz.findUnique.mockResolvedValue({ id: 'quiz1', lessonId: 'lesson1', lesson: { isPublished: true, topic: { id: 'topic1' } }, questions });
+    prisma.quizAttempt.create.mockImplementation(async ({ data }: any) => ({ id: 'attempt1', ...data }));
+    topic.findMany.mockResolvedValue(masteryRows('80'));
+
+    await submitQuiz();
+
+    expect(taskService.completeTasksForTopic).toHaveBeenCalledWith(lastTransactionClient, student.id, 'topic1');
+  });
+
+  it('does not complete Topic tasks for an aggregated score of 79.99', async () => {
+    prisma.quiz.findUnique.mockResolvedValue({ id: 'quiz1', lessonId: 'lesson1', lesson: { isPublished: true, topic: { id: 'topic1' } }, questions });
+    prisma.quizAttempt.create.mockImplementation(async ({ data }: any) => ({ id: 'attempt1', ...data }));
+    topic.findMany.mockResolvedValue(masteryRows('79.99'));
+
+    await submitQuiz();
+
+    expect(taskService.completeTasksForTopic).not.toHaveBeenCalled();
+  });
+
+  it('propagates task completion failure so the quiz transaction can roll back', async () => {
+    prisma.quiz.findUnique.mockResolvedValue({ id: 'quiz1', lessonId: 'lesson1', lesson: { isPublished: true, topic: { id: 'topic1' } }, questions });
+    prisma.quizAttempt.create.mockImplementation(async ({ data }: any) => ({ id: 'attempt1', ...data }));
+    topic.findMany.mockResolvedValue(masteryRows('80'));
+    taskService.completeTasksForTopic.mockRejectedValue(new Error('task completion failed'));
+
+    await expect(submitQuiz()).rejects.toThrow('task completion failed');
   });
 
   it('validates that every question has one valid answer', async () => {
