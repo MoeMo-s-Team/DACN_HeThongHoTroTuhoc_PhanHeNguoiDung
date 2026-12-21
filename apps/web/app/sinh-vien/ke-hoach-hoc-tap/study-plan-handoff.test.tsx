@@ -65,7 +65,7 @@ describe('StudyPlanHandoff', () => {
     expect(activeButton).toHaveFocus();
   });
 
-  it('opens one plan at a time, closes it on repeat, and preserves current-plan adjustment only', async () => {
+  it('opens one plan at a time and closes it on repeat without adjustment actions', async () => {
     vi.mocked(apiRequest).mockResolvedValue({ items: plans } as never);
     renderHandoff();
 
@@ -82,14 +82,13 @@ describe('StudyPlanHandoff', () => {
     expect(activeDetails).toHaveTextContent('60 phút');
     expect(activeDetails).toHaveTextContent('Chưa thực hiện');
     expect(activeDetails).toHaveTextContent('Hoàn thành');
-    expect(within(activeDetails).getByRole('link', { name: 'Điều chỉnh kế hoạch bằng AI' }))
-      .toHaveAttribute('href', '/sinh-vien/ke-hoach-hoc-tap/dieu-chinh');
+    expect(within(activeDetails).queryByRole('link', { name: 'Điều chỉnh kế hoạch bằng AI' })).not.toBeInTheDocument();
 
     const archivedRow = archivedToggle.closest('tr')!;
     fireEvent.click(archivedToggle);
     expect(screen.queryByRole('region', { name: 'Chi tiết Kế hoạch hiện tại' })).not.toBeInTheDocument();
     const archivedDetails = screen.getByRole('region', { name: 'Chi tiết Kế hoạch lưu trữ' });
-    expect(within(archivedDetails).getByRole('button', { name: 'Điều chỉnh kế hoạch bằng AI' })).toBeDisabled();
+    expect(within(archivedDetails).queryByRole('button', { name: 'Điều chỉnh kế hoạch bằng AI' })).not.toBeInTheDocument();
 
     fireEvent.click(within(archivedRow).getByRole('button', { name: 'Thu gọn' }));
     expect(screen.queryByRole('region', { name: 'Chi tiết Kế hoạch lưu trữ' })).not.toBeInTheDocument();

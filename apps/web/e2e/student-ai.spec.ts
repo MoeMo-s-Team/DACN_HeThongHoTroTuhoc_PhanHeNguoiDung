@@ -98,7 +98,7 @@ test('StudyPlan Generation starts from goals and navigates to the saved plan aft
   expect(applyCount).toBe(1);
 });
 
-test('Student study-plan list expands one row on mobile and keeps AI adjustment available', async ({ page }) => {
+test('Student study-plan list expands one row on mobile without adjustment actions', async ({ page }) => {
   await loginAsStudent(page);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.route('**/api/v1/student/study-plans', (route) => route.fulfill({ json: { items: [
@@ -109,22 +109,6 @@ test('Student study-plan list expands one row on mobile and keeps AI adjustment 
     { id: 'plan-archived', title: 'Kế hoạch lưu trữ', goal: 'Ôn đại số', availableMinutesPerWeek: 120,
       startDate: '2097-01-01T00:00:00.000Z', endDate: '2097-06-01T00:00:00.000Z', status: 'ARCHIVED', createdAt: '2097-01-01T00:00:00.000Z', tasks: [] },
   ] } }));
-  await page.route('**/api/v1/student/study-plans/current', (route) => route.fulfill({ json: {
-    plan: { id: 'plan-1', title: 'Kế hoạch hiện tại', goal: 'Học cây', endDate: '2098-12-01T00:00:00.000Z' },
-    tasks: [{ id: 'task-1', title: 'Ôn cây', topic: { id: 'topic-1', name: 'Cây' }, expectedMinutes: 60,
-      dueDate: '2098-11-01T00:00:00.000Z', priority: 'MEDIUM', status: 'TODO', completedAt: null }],
-  } }));
-  await page.route('**/api/v1/student/study-plan-adjustments/generate', (route) => route.fulfill({ json: {
-    adjustmentRef: 'adjustment-1', expiresAt: '2098-01-01T00:00:00.000Z', preview: { planId: 'plan-1', changes: [{
-      taskId: 'task-1', title: 'Ôn cây', expectedMinutes: 45, dueDate: '2098-11-01T00:00:00.000Z', priority: 'HIGH', reason: 'Điều chỉnh tiến độ',
-    }] },
-  } }));
-  let applyCount = 0;
-  await page.route('**/api/v1/student/study-plan-adjustments/apply', async (route) => {
-    applyCount += 1;
-    await route.fulfill({ json: { replayed: false, updatedTasks: [], progress: {} } });
-  });
-
   await page.goto('/sinh-vien/ke-hoach-hoc-tap');
   await expect(page.getByRole('table', { name: 'Danh sách kế hoạch học tập' })).toBeVisible();
   const plansTable = page.getByRole('table', { name: 'Danh sách kế hoạch học tập' });
@@ -140,54 +124,22 @@ test('Student study-plan list expands one row on mobile and keeps AI adjustment 
   await expect(activeRow.getByRole('button', { name: 'Thu gọn' })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('region', { name: 'Chi tiết Kế hoạch hiện tại' })).toContainText('Ôn cây');
   await expect(page.getByRole('region', { name: 'Chi tiết Kế hoạch hiện tại' })
-    .getByRole('link', { name: 'Điều chỉnh kế hoạch bằng AI' })).toHaveAttribute('href', '/sinh-vien/ke-hoach-hoc-tap/dieu-chinh');
+    .getByRole('link', { name: 'Điều chỉnh kế hoạch bằng AI' })).toHaveCount(0);
 
   const archivedRow = plansTable.getByRole('row').filter({ hasText: 'Kế hoạch lưu trữ' }).first();
   const archivedToggle = archivedRow.getByRole('button', { name: 'Xem chi tiết' });
   await archivedToggle.click();
   await expect(page.getByRole('region', { name: 'Chi tiết Kế hoạch hiện tại' })).not.toBeVisible();
   const archivedDetails = page.getByRole('region', { name: 'Chi tiết Kế hoạch lưu trữ' });
-  await expect(archivedDetails.getByRole('button', { name: 'Điều chỉnh kế hoạch bằng AI' })).toBeDisabled();
+  await expect(archivedDetails.getByRole('button', { name: 'Điều chỉnh kế hoạch bằng AI' })).toHaveCount(0);
   await archivedRow.getByRole('button', { name: 'Thu gọn' }).click();
   await expect(archivedDetails).not.toBeVisible();
 
-  await activeRow.getByRole('button', { name: 'Xem chi tiết' }).click();
-  await page.getByRole('link', { name: 'Điều chỉnh kế hoạch bằng AI' }).click();
-  await expect(page).toHaveURL(/\/sinh-vien\/ke-hoach-hoc-tap\/dieu-chinh$/);
-  await page.getByRole('button', { name: 'Yêu cầu AI đề xuất điều chỉnh' }).click();
-  await expect(page.getByText('Điều chỉnh tiến độ')).toBeVisible();
-  await page.getByRole('button', { name: 'Chấp nhận điều chỉnh' }).click();
-  await page.getByRole('button', { name: 'Xác nhận' }).click();
-  await expect(page.getByText('Điều chỉnh đã được áp dụng.')).toBeVisible();
-  expect(applyCount).toBe(1);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test('StudyPlan Adjustment requires confirmation before applying the AI proposal', async ({ page }) => {
+test('Student study-plan adjustment route is no longer available', async ({ page }) => {
   await loginAsStudent(page);
-  await page.route('**/api/v1/student/study-plans/current', (route) => route.fulfill({ json: {
-    plan: { id: 'plan-1', title: 'Kế hoạch', goal: 'Học cây', availableMinutesPerWeek: 300,
-      startDate: '2026-11-01T00:00:00.000Z', endDate: '2098-12-01T00:00:00.000Z', status: 'ACTIVE' },
-    tasks: [{ id: 'task-1', title: 'Ôn cây', goal: 'Nắm khái niệm', topic: { id: 'topic-1', name: 'Cây' }, expectedMinutes: 60,
-      dueDate: '2098-11-01T00:00:00.000Z', priority: 'MEDIUM', status: 'TODO', completedAt: null }],
-  } }));
-  await page.route('**/api/v1/student/study-plan-adjustments/generate', (route) => route.fulfill({ json: {
-    adjustmentRef: 'adjustment-1', expiresAt: '2098-01-01T00:00:00.000Z', preview: { planId: 'plan-1', changes: [{
-      taskId: 'task-1', title: 'Ôn cây', expectedMinutes: 45, dueDate: '2098-11-01T00:00:00.000Z', priority: 'HIGH', reason: 'Điều chỉnh tiến độ',
-    }] },
-  } }));
-  let applyCount = 0;
-  await page.route('**/api/v1/student/study-plan-adjustments/apply', async (route) => {
-    applyCount += 1;
-    await route.fulfill({ json: { replayed: false, updatedTasks: [], progress: {} } });
-  });
-
-  await page.goto('/sinh-vien/ke-hoach-hoc-tap/dieu-chinh');
-  await page.getByRole('button', { name: 'Yêu cầu AI đề xuất điều chỉnh' }).click();
-  await expect(page.getByText('Điều chỉnh tiến độ')).toBeVisible();
-  await page.getByRole('button', { name: 'Chấp nhận điều chỉnh' }).click();
-  expect(applyCount).toBe(0);
-  await page.getByRole('button', { name: 'Xác nhận' }).click();
-  await expect(page.getByText('Điều chỉnh đã được áp dụng.')).toBeVisible();
-  expect(applyCount).toBe(1);
+  const response = await page.goto('/sinh-vien/ke-hoach-hoc-tap/dieu-chinh');
+  expect(response?.status()).toBe(404);
 });

@@ -114,11 +114,6 @@ export function StudyPlanHandoff() {
                           <p className="text-sm font-semibold">{taskStatusLabel[task.status] ?? task.status}</p>
                         </li>)}
                       </ul> : <p className="mt-2 text-sm">Kế hoạch chưa có nội dung học.</p>}
-                      {plan.status === 'ARCHIVED' ? <button type="button" disabled className="mt-5 min-h-11 border border-ink bg-accent px-4 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-60">
-                        Điều chỉnh kế hoạch bằng AI
-                      </button> : <Link href="/sinh-vien/ke-hoach-hoc-tap/dieu-chinh" className="mt-5 inline-flex min-h-11 items-center border border-ink bg-accent px-4 py-2 font-semibold hover:bg-teal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2">
-                        Điều chỉnh kế hoạch bằng AI
-                      </Link>}
                     </section>
                   </td>
                 </tr>

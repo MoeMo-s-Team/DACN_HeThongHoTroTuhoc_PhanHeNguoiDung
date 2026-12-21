@@ -9,7 +9,7 @@ describe('StudentNavigation', () => {
   afterEach(cleanup);
 
   it('provides a keyboard-operable mobile disclosure and retains the active route', () => {
-    render(<StudentNavigation currentPath="/sinh-vien/ke-hoach-hoc-tap/dieu-chinh" />);
+    render(<StudentNavigation currentPath="/sinh-vien/ke-hoach-hoc-tap" />);
     const toggle = screen.getByRole('button', { name: 'Mở menu học tập' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);
@@ -19,7 +19,7 @@ describe('StudentNavigation', () => {
   });
 
   it('closes on Escape from the menu and returns focus to the toggle', () => {
-    render(<StudentNavigation currentPath="/sinh-vien/ke-hoach-hoc-tap/dieu-chinh" />);
+    render(<StudentNavigation currentPath="/sinh-vien/ke-hoach-hoc-tap" />);
     const toggle = screen.getByRole('button', { name: 'Mở menu học tập' });
     fireEvent.click(toggle);
     const navigation = screen.getByRole('navigation', { name: 'Điều hướng Student' });

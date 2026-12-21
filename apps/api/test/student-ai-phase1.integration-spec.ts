@@ -9,7 +9,6 @@ import { StudentLearningAnalysisService } from '../src/student/student-learning-
 import { StudyContextService } from '../src/student/study-context.service';
 import { StudyPlanGenerationService } from '../src/student/study-plan-generation.service';
 import { StudyPlanApplyService } from '../src/student/study-plan-apply.service';
-import { StudyPlanAdjustmentService } from '../src/student/study-plan-adjustment.service';
 
 describe('Student AI Phase 1 on isolated PostgreSQL test database', () => {
   const prisma = new PrismaClient({ datasourceUrl: requireTestDatabaseUrl() });
@@ -19,12 +18,11 @@ describe('Student AI Phase 1 on isolated PostgreSQL test database', () => {
   const deadline = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString();
   const dueDate = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
   const dashboard = new StudentDashboardService(prisma as unknown as PrismaService);
-  const infer = jest.fn(async (_user: unknown, task: string, input: Record<string, unknown>) => {
+  const infer = jest.fn(async (_user: unknown, task: string) => {
     if (task === 'STUDENT_LEARNING_ANALYSIS') return { reasons: ['Có dữ liệu đánh giá.', 'Tiếp tục ôn tập.'] };
     if (task === 'STUDENT_STUDY_PLAN_GENERATION') return { planTitle: 'Kế hoạch cá nhân', tasks: [{
       title: 'Ôn chủ đề', topicId, goal: 'Hiểu nội dung', expectedMinutes: 60, dueDate, priority: 'HIGH', reason: null,
     }] };
-    if (task === 'STUDENT_STUDY_PLAN_ADJUSTMENT') return { changes: [{ taskId: (input.todoTasks as Array<{ taskId: string }>)[0].taskId, expectedMinutes: 45 }] };
     throw new Error(`Unexpected task ${task}`);
   });
   const ai = {
@@ -38,7 +36,6 @@ describe('Student AI Phase 1 on isolated PostgreSQL test database', () => {
   const learning = new StudentLearningAnalysisService(dashboard, ai as never);
   const generation = new StudyPlanGenerationService(prisma as unknown as PrismaService, dashboard, new StudyContextService(), ai as never);
   const apply = new StudyPlanApplyService(prisma as unknown as PrismaService, ai as never);
-  const adjustment = new StudyPlanAdjustmentService(prisma as unknown as PrismaService, ai as never);
 
   beforeAll(async () => {
     await prisma.$connect();
@@ -82,7 +79,7 @@ describe('Student AI Phase 1 on isolated PostgreSQL test database', () => {
     expect(await prisma.studyPlan.count({ where: { studentId: student.id } })).toBe(0);
   });
 
-  it('generates, applies, reloads, and adjusts each Student plan with ownership protection', async () => {
+  it('generates, applies, and reloads each Student plan with ownership protection', async () => {
     for (const [index, student] of students.entries()) {
       const availableHoursPerWeek = index === 0 ? 6.333 : 7.25;
       const expectedMinutesPerWeek = index === 0 ? 380 : 435;
@@ -103,17 +100,6 @@ describe('Student AI Phase 1 on isolated PostgreSQL test database', () => {
       expect(reloaded.plan).toMatchObject({ id: (applied as { plan: { id: string } }).plan.id,
         title: `Đã chỉnh ${index}`, goal: `Tự học mục tiêu riêng ${index}`, availableMinutesPerWeek: expectedMinutesPerWeek });
       expect(reloaded.tasks).toHaveLength(1);
-      const adjustmentPreview = await adjustment.generate(student);
-      expect(adjustmentPreview.preview.changes).toHaveLength(1);
-      await expect(adjustment.apply(students[1 - index], { adjustmentRef: adjustmentPreview.adjustmentRef }))
-        .rejects.toMatchObject({ response: { code: 'CONTEXT_INVALID_OR_EXPIRED' } });
-      await adjustment.apply(student, { adjustmentRef: adjustmentPreview.adjustmentRef });
-      expect((await apply.getCurrent(student)).tasks[0].expectedMinutes).toBe(45);
-      infer.mockResolvedValueOnce({ changes: [{ taskId: reloaded.tasks[0].id, expectedMinutes: 45 }] });
-      const noOp = await adjustment.generate(student);
-      expect(noOp.preview.changes).toEqual([]);
-      await adjustment.apply(student, { adjustmentRef: noOp.adjustmentRef });
-      expect((await apply.getCurrent(student)).tasks[0].expectedMinutes).toBe(45);
     }
   });
 });
