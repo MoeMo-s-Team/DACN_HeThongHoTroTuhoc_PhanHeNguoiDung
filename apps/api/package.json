@@ -13,7 +13,7 @@
     "benchmark:teacher-ai": "tsx scripts/benchmark-teacher-ai.ts",
     "benchmark:teacher-evidence": "tsx scripts/benchmark-teacher-evidence.ts",
     "benchmark:ai-profile": "tsx scripts/benchmark-ai-profile.ts",
-    "openapi:generate": "ts-node scripts/generate-openapi.ts ../../packages/contracts/openapi.json",
+    "openapi:generate": "tsx scripts/generate-openapi.ts ../../packages/contracts/openapi.json",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts"

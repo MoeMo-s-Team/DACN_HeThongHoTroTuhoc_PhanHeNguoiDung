@@ -15,10 +15,12 @@ import { StudentLearningAnalysisController } from './student-learning-analysis.c
 import { StudentLearningAnalysisService } from './student-learning-analysis.service';
 import { StudyPlanAdjustmentController } from './study-plan-adjustment.controller';
 import { StudyPlanAdjustmentService } from './study-plan-adjustment.service';
+import { StudentLessonsController } from './student-lessons.controller';
+import { StudentLessonsService } from './student-lessons.service';
 
 @Module({
   imports: [AuthModule, AiModule],
-  controllers: [StudentDashboardController, StudyContextController, StudentTasksController, StudyPlanGenerationController, StudyPlanApplyController, StudentLearningAnalysisController, StudyPlanAdjustmentController],
-  providers: [StudentDashboardService, StudyContextService, StudentTasksService, StudyPlanGenerationService, StudyPlanApplyService, StudentLearningAnalysisService, StudyPlanAdjustmentService],
+  controllers: [StudentDashboardController, StudyContextController, StudentTasksController, StudentLessonsController, StudyPlanGenerationController, StudyPlanApplyController, StudentLearningAnalysisController, StudyPlanAdjustmentController],
+  providers: [StudentDashboardService, StudyContextService, StudentTasksService, StudentLessonsService, StudyPlanGenerationService, StudyPlanApplyService, StudentLearningAnalysisService, StudyPlanAdjustmentService],
 })
 export class StudentModule {}

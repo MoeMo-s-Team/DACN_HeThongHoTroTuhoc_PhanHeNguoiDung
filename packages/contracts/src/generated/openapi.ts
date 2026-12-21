@@ -148,6 +148,86 @@ export interface paths {
         patch: operations["StudentTasksController_updateStatus"];
         trace?: never;
     };
+    "/api/v1/student/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StudentLessonsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student/lessons/{lessonId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StudentLessonsController_lesson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student/lessons/{lessonId}/quiz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StudentLessonsController_quiz"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student/quizzes/{quizId}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StudentLessonsController_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student/quiz-attempts/{attemptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StudentLessonsController_attempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/student/study-plans/generate": {
         parameters: {
             query?: never;
@@ -532,6 +612,10 @@ export interface components {
         AssessmentResultViewDto: {
             topic: components["schemas"]["TopicViewDto"];
             score: number;
+            assessmentScore: number | null;
+            quizAverageScore: number | null;
+            quizzedLessons: number | null;
+            totalLessons: number | null;
             /** @enum {string} */
             classification: "GOOD" | "NEEDS_REINFORCEMENT" | "PRIORITY";
             /** Format: date-time */
@@ -560,6 +644,8 @@ export interface components {
         StudyTaskViewDto: {
             id: string;
             topic: components["schemas"]["TopicViewDto"];
+            lessonId: string | null;
+            lessonTitle: string | null;
             title: string;
             goal: string;
             expectedMinutes: number;
@@ -628,6 +714,114 @@ export interface components {
             planStatus: "ACTIVE" | "COMPLETED";
             progress: components["schemas"]["ProgressViewDto"];
         };
+        LessonCourseDto: {
+            id: string;
+            name: string;
+        };
+        LessonTopicDto: {
+            id: string;
+            name: string;
+            course: components["schemas"]["LessonCourseDto"];
+        };
+        LessonSummaryDto: {
+            id: string;
+            title: string;
+            description: string;
+            expectedMinutes?: number | null;
+            topic: components["schemas"]["LessonTopicDto"];
+            quizId: string | null;
+            /** @enum {string} */
+            status: "NOT_STARTED" | "COMPLETED";
+            lastScore: number | null;
+        };
+        StudentLessonsResponseDto: {
+            items: components["schemas"]["LessonSummaryDto"][];
+        };
+        LessonQuizAttemptDto: {
+            id: string;
+            score: number;
+            /** Format: date-time */
+            submittedAt: string;
+        };
+        LessonQuizDto: {
+            id: string;
+            title: string;
+            attempts: components["schemas"]["LessonQuizAttemptDto"][];
+        };
+        StudentLessonDetailDto: {
+            id: string;
+            title: string;
+            description: string;
+            expectedMinutes?: number | null;
+            topic: components["schemas"]["LessonTopicDto"];
+            quizId: string | null;
+            /** @enum {string} */
+            status: "NOT_STARTED" | "COMPLETED";
+            lastScore: number | null;
+            theoryContent: string;
+            exampleContent: string;
+            practiceGuide?: string | null;
+            quiz: components["schemas"]["LessonQuizDto"] | null;
+        };
+        QuizOptionDto: {
+            id: string;
+            label: string;
+        };
+        QuizQuestionDto: {
+            id: string;
+            prompt: string;
+            position: number;
+            options: components["schemas"]["QuizOptionDto"][];
+        };
+        StudentQuizDto: {
+            id: string;
+            lessonId: string;
+            title: string;
+            questions: components["schemas"]["QuizQuestionDto"][];
+        };
+        QuizAnswerDto: {
+            questionId: string;
+            optionId: string;
+        };
+        SubmitQuizAttemptDto: {
+            answers: components["schemas"]["QuizAnswerDto"][];
+        };
+        QuizReviewItemDto: {
+            questionId: string;
+            prompt: string;
+            selectedOptionId: string;
+            selectedOptionLabel: string;
+            correctOptionId: string;
+            correctOptionLabel: string;
+            isCorrect: boolean;
+            explanation: string;
+        };
+        QuizAttemptResultDto: {
+            id: string;
+            totalQuestions: number;
+            correctAnswers: number;
+            score: number;
+            /** Format: date-time */
+            submittedAt: string;
+            review: components["schemas"]["QuizReviewItemDto"][];
+            topicMastery: components["schemas"]["AssessmentResultViewDto"];
+        };
+        AttemptLessonDto: {
+            id: string;
+            title: string;
+        };
+        QuizAttemptDetailDto: {
+            id: string;
+            totalQuestions: number;
+            correctAnswers: number;
+            score: number;
+            /** Format: date-time */
+            submittedAt: string;
+            review: components["schemas"]["QuizReviewItemDto"][];
+            topicMastery: components["schemas"]["AssessmentResultViewDto"];
+            lesson: components["schemas"]["AttemptLessonDto"];
+            quizTitle: string;
+        };
         GenerateStudyPlanRequestDto: {
             /** @example Cải thiện kiến thức cấu trúc dữ liệu */
             goal: string;
@@ -679,6 +873,8 @@ export interface components {
         AppliedStudyTaskDto: {
             id: string;
             topic: Record<string, never>;
+            lessonId: string | null;
+            lessonTitle: string | null;
             title: string;
             goal: string;
             expectedMinutes: number;
@@ -1728,6 +1924,233 @@ export interface operations {
                      *       "details": null
                      *     }
                      */
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentLessonsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentLessonsResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentLessonsController_lesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lessonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentLessonDetailDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentLessonsController_quiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lessonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentQuizDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentLessonsController_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitQuizAttemptDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizAttemptResultDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentLessonsController_attempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizAttemptDetailDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
                 };
             };

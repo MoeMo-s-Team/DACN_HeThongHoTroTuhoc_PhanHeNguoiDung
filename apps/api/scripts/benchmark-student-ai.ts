@@ -12,7 +12,7 @@ import { AiTaskKey, getAiTaskDefinition } from '../src/ai/ai-task.registry';
 import { buildStudentAiBenchmarkFixtures, selectStudentBenchmarkRun, StudentBenchmarkOutcome, summarizeBenchmarkOutcomes } from '../src/ai/student-ai-benchmark.fixtures';
 
 const repoRoot = resolve(__dirname, '../../..');
-const schemaDir = join(repoRoot, 'apps/api/src/ai/schemas/release1');
+const schemaDir = join(repoRoot, 'apps/api/src/ai/schemas');
 const manifestPath = join(repoRoot, 'deployment/model-manifest.json');
 const runtimeTimeoutMs = 60_000;
 type Manifest = {
@@ -53,23 +53,33 @@ function hashFile(path: string) {
 }
 
 export function listServingSourceFiles(root = repoRoot, validatorSchemaDirectory = schemaDir) {
-  const runtimeSchemaDirectory = join(root, 'ai/app/schemas/release1');
-  const runtimeSchemas = readdirSync(runtimeSchemaDirectory).filter((file) => file.endsWith('.schema.json')).sort();
-  const validatorSchemas = readdirSync(validatorSchemaDirectory).filter((file) => file.endsWith('.schema.json')).sort();
-  if (runtimeSchemas.length !== 15 || JSON.stringify(runtimeSchemas) !== JSON.stringify(validatorSchemas)
-    || runtimeSchemas.some((file) => hashFile(join(runtimeSchemaDirectory, file)) !== hashFile(join(validatorSchemaDirectory, file)))) {
-    throw new Error('FastAPI and NestJS Release 1 schemas do not match');
+  const versions = ['release1', 'release2'];
+  const schemaFiles = versions.flatMap((version) => {
+    const runtimeSchemaDirectory = join(root, 'ai/app/schemas', version);
+    const validatorDirectory = join(validatorSchemaDirectory, version);
+    const runtimeSchemas = readdirSync(runtimeSchemaDirectory).filter((file) => file.endsWith('.schema.json')).sort();
+    const validatorSchemas = readdirSync(validatorDirectory).filter((file) => file.endsWith('.schema.json')).sort();
+    if (JSON.stringify(runtimeSchemas) !== JSON.stringify(validatorSchemas)
+      || runtimeSchemas.some((file) => hashFile(join(runtimeSchemaDirectory, file)) !== hashFile(join(validatorDirectory, file)))) {
+      throw new Error(`FastAPI and NestJS ${version} schemas do not match`);
+    }
+    return runtimeSchemas.map((file) => ({ version, file }));
+  });
+  if (schemaFiles.length !== 17) {
+    throw new Error('AI schema overlay inventory is invalid');
   }
   return [
     { checkoutPath: 'ai/app/main.py', containerPath: '/app/app/main.py' },
     { checkoutPath: 'ai/app/config.py', containerPath: '/app/app/config.py' },
     { checkoutPath: 'ai/app/engine/ollama.py', containerPath: '/app/app/engine/ollama.py' },
     { checkoutPath: 'ai/app/tasks/registry.py', containerPath: '/app/app/tasks/registry.py' },
-    { checkoutPath: 'ai/app/schemas/release1/SHA256SUMS', containerPath: '/app/app/schemas/release1/SHA256SUMS' },
-    ...runtimeSchemas.map((file) => ({
-      checkoutPath: `ai/app/schemas/release1/${file}`,
-      containerPath: `/app/app/schemas/release1/${file}`,
-    })),
+    ...versions.flatMap((version) => [
+      { checkoutPath: `ai/app/schemas/${version}/SHA256SUMS`, containerPath: `/app/app/schemas/${version}/SHA256SUMS` },
+      ...schemaFiles.filter((item) => item.version === version).map(({ file }) => ({
+        checkoutPath: `ai/app/schemas/${version}/${file}`,
+        containerPath: `/app/app/schemas/${version}/${file}`,
+      })),
+    ]),
     { checkoutPath: 'deployment/model-manifest.json', containerPath: '/app/model-manifest.json' },
   ];
 }
@@ -84,8 +94,8 @@ function docker(args: string[]) {
   return execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
-function loadSchema(file: string, ajv: Ajv2020) {
-  return ajv.compile(JSON.parse(readFileSync(join(schemaDir, file), 'utf8')));
+function loadSchema(version: string, file: string, ajv: Ajv2020) {
+  return ajv.compile(JSON.parse(readFileSync(join(schemaDir, version, file), 'utf8')));
 }
 
 function assertSchema(valid: ReturnType<Ajv2020['compile']>, value: unknown, label: string) {
@@ -141,7 +151,7 @@ async function run() {
 
   const ajv = new Ajv2020({ strict: true, allErrors: true, coerceTypes: false, removeAdditional: false, useDefaults: false });
   addFormats(ajv);
-  const outputValidator = new AiOutputValidator(schemaDir);
+  const outputValidator = new AiOutputValidator(join(schemaDir, 'release1'));
   const report = {
     reportVersion: '1.0',
     status: selection.status,
@@ -169,8 +179,8 @@ async function run() {
   for (const { task, fixtures } of selection.taskFixtures) {
     const definition = getAiTaskDefinition(task)!;
     if (manifest.promptVersions[task] !== definition.promptVersion) throw new Error(`Manifest promptVersion mismatch for ${task}`);
-    const inputSchema = loadSchema(definition.inputSchema, ajv);
-    const outputSchema = loadSchema(definition.outputSchema, ajv);
+    const inputSchema = loadSchema(definition.schemaPackVersion, definition.inputSchema, ajv);
+    const outputSchema = loadSchema(definition.schemaPackVersion, definition.outputSchema, ajv);
     for (const fixture of fixtures) assertSchema(inputSchema, fixture.input, `${fixture.id} input`);
     const outcomes: StudentBenchmarkOutcome[] = [];
     const cases: Record<string, unknown>[] = [];

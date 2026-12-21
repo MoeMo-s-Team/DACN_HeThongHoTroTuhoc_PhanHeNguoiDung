@@ -6,6 +6,7 @@ import { AdminService } from '../src/admin/admin.service';
 import { AppModule } from '../src/app.module';
 import { AuthUser } from '../src/auth/auth.service';
 import { AiOutputValidator } from '../src/ai/ai-output.validator';
+import { getAiTaskDefinition } from '../src/ai/ai-task.registry';
 import { AiRequestLogService } from '../src/ai/ai-request-log.service';
 import { aiAttemptError } from '../src/ai/ai-errors';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -29,7 +30,7 @@ describe('AIRequestLog terminal lifecycle (PostgreSQL)', () => {
   };
   const envelope = (feature: string, requestId: string, output: Record<string, unknown>) => ({
     contractVersion: '1.0', requestId, task: feature, output,
-    runtime: { modelId: 'test-model', promptVersion: 'test-prompt' },
+    runtime: { modelId: 'test-model', promptVersion: getAiTaskDefinition(feature)!.promptVersion },
   });
   let module: TestingModule;
   let prisma: PrismaService;

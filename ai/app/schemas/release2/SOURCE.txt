@@ -1,0 +1,4 @@
+CR-008 Schema Pack Release 2 overlay
+Authority: docs/implementation/releases/CR-008/Change_Request_CR-008_v1.0_approved.md
+Scope: STUDENT_STUDY_PLAN_ADJUSTMENT input adds optional topicMastery and todoTasks.topicId; output schema is unchanged from Release 1.
+Release 1 files and checksums remain unchanged. The backend always supplies topicMastery.

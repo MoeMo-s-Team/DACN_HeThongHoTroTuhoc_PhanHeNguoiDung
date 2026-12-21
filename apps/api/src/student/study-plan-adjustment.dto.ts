@@ -18,7 +18,7 @@ export class ApplyStudyPlanAdjustmentRequestDto {
 export class ApplyStudyPlanAdjustmentResponseDto {
   @ApiProperty({ type: Boolean }) replayed!: boolean;
   @ApiProperty({ type: () => Object, isArray: true }) updatedTasks!: Array<{
-    id: string; expectedMinutes: number; dueDate: string; priority: string; status: 'TODO'; completedAt: null;
+    id: string; expectedMinutes: number; dueDate: string; priority: string; status: 'TODO'; completedAt: null; lessonId: string | null; lessonTitle: string | null;
   }>;
   @ApiProperty({ type: () => Object }) progress!: Record<string, number | boolean>;
 }

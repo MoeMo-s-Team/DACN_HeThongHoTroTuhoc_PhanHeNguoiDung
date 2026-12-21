@@ -11,7 +11,8 @@ describe('Student AI benchmark fixtures', () => {
     const files = listServingSourceFiles();
     expect(files).toContainEqual({ checkoutPath: 'ai/app/engine/ollama.py', containerPath: '/app/app/engine/ollama.py' });
     expect(files).toContainEqual({ checkoutPath: 'ai/app/schemas/release1/student-study-plan-generation.output.schema.json', containerPath: '/app/app/schemas/release1/student-study-plan-generation.output.schema.json' });
-    expect(files.filter(({ checkoutPath }) => checkoutPath.endsWith('.schema.json'))).toHaveLength(15);
+    expect(files).toContainEqual({ checkoutPath: 'ai/app/schemas/release2/student-study-plan-adjustment.input.schema.json', containerPath: '/app/app/schemas/release2/student-study-plan-adjustment.input.schema.json' });
+    expect(files.filter(({ checkoutPath }) => checkoutPath.endsWith('.schema.json'))).toHaveLength(17);
     expect(() => assertServingSourceHashesMatch(['main-hash', 'schema-hash'], ['main-hash', 'changed-schema'])).toThrow(/does not match/);
   });
 
@@ -44,7 +45,7 @@ describe('Student AI benchmark fixtures', () => {
     for (const task of AI_TASK_KEYS.slice(0, 3)) {
       const fixtures = buildStudentAiBenchmarkFixtures(task);
       const definition = getAiTaskDefinition(task)!;
-      const schema = JSON.parse(readFileSync(join(__dirname, 'schemas/release1', definition.inputSchema), 'utf8'));
+      const schema = JSON.parse(readFileSync(join(__dirname, 'schemas', definition.schemaPackVersion, definition.inputSchema), 'utf8'));
       const validate = ajv.compile(schema);
       expect(fixtures).toHaveLength(20);
       expect(fixtures.filter((fixture) => fixture.kind === 'normal')).toHaveLength(10);

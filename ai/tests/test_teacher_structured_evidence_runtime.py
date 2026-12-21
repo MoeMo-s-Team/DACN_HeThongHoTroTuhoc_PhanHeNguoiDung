@@ -2,8 +2,8 @@ import json
 from pathlib import Path
 
 import pytest
-from jsonschema import Draft202012Validator
 from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator
 from test_runtime_contract import (
     ROOT,
     FakeEngine,
@@ -72,8 +72,11 @@ def structured_candidate() -> dict:
 def structured_manifest(tmp_path: Path) -> Path:
     manifest = json.loads((ROOT / "deployment/model-manifest.teacher-7b-4060.json").read_text())
     manifest["taskSchemaPacks"] = {
-        key: (SCHEMA_PACK if key == TASK else "release1") for key in manifest["promptVersions"]
+        key: SCHEMA_PACK if key == TASK else "release2" if key == "STUDENT_STUDY_PLAN_ADJUSTMENT" else "release1"
+        for key in manifest["promptVersions"]
     }
+    manifest["promptVersions"]["STUDENT_LEARNING_ANALYSIS"] = "stu-learning-analysis-v3"
+    manifest["promptVersions"]["STUDENT_STUDY_PLAN_ADJUSTMENT"] = "stu-study-adjust-v2"
     manifest["promptVersions"][TASK] = PROMPT_VERSION
     path = tmp_path / "teacher-structured-evidence-manifest.json"
     path.write_text(json.dumps(manifest), encoding="utf-8")
@@ -335,7 +338,8 @@ def test_candidate_schema_runtime_files_match_api_assets_and_manifest_binding(mo
     for schema_path in api_schema_dir.glob("*.schema.json"):
         assert (runtime_schema_dir / schema_path.name).read_bytes() == schema_path.read_bytes()
 
-    manifest = json.loads((ROOT / "deployment/model-manifest.teacher-structured-evidence-v3-candidate.json").read_text())
+    manifest_path = ROOT / "deployment/model-manifest.teacher-structured-evidence-v3-candidate.json"
+    manifest = json.loads(manifest_path.read_text())
     source_manifest = json.loads((ROOT / "deployment/model-manifest.teacher-7b-4060.json").read_text())
     assert manifest["modelName"] == source_manifest["modelName"]
     assert manifest["modelDigest"] == source_manifest["modelDigest"]

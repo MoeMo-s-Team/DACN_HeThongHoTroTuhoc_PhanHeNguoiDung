@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { AI_TASK_KEYS, AiTaskKey } from './ai-task.registry';
+import { AI_TASK_KEYS, AiTaskKey, getAiTaskDefinition } from './ai-task.registry';
 import { AiOutputValidator } from './ai-output.validator';
 import { AiRequestLogService } from './ai-request-log.service';
 import { aiAttemptError } from './ai-errors';
@@ -22,35 +22,33 @@ const stems: Record<AiTaskKey, string> = {
 const fixture = (task: AiTaskKey, kind: 'input' | 'output') => JSON.parse(readFileSync(join(
   __dirname, '__fixtures__', 'release1', 'valid', `${stems[task]}.${kind}.json`,
 ), 'utf8')) as Record<string, unknown>;
-function teacherEvidencePayload() {
-  const source = fixture('TEACHER_CLASS_ANALYSIS', 'input');
-  const input = buildTeacherAnalysisInput({
-    classId: String(source.classId),
-    studentCount: Number(source.studentCount),
-    classAverageScore: source.classAverageScore as number | null,
-    topicAverageScores: source.topicAverageScores as never,
-    classCompletionRate: source.classCompletionRate as number | null,
-    overdueTaskCount: Number(source.overdueTaskCount),
-    needsAttentionStudents: (source.needsAttentionStudents as Array<{ studentId: string }>).map((student) => ({ ...student, reasons: ['AVERAGE_SCORE_BELOW_60'] })),
-    progressWarnings: source.progressWarnings as never,
-  });
-  return {
-    input,
-    output: {
-      taskContractVersion: 'structured-evidence-v1',
-      highlights: [],
-      attentionGroups: [],
-      recommendations: [{ action: 'CHECK_CLASS_NEEDS', evidenceIds: [input.evidenceCatalog.find(({ kind }) => kind === 'CLASS_CONTEXT')!.evidenceId] }],
-    },
-  };
-}
 const learningAnalysisMvpOutput = {
   strengths: [], areasToImprove: [], priorityTopics: [],
-  reasons: ['Dựa trên kết quả học tập gần đây.', 'Ôn lại Data structures bằng ví dụ nhỏ.'],
+  reasons: ['Dựa trên kết quả học tập gần đây.', 'Hãy luyện thêm ví dụ và giải thích từng bước.'],
 };
+function teacherEvidencePayload() {
+  const source = fixture('TEACHER_CLASS_ANALYSIS', 'input') as Parameters<typeof buildTeacherAnalysisInput>[0];
+  const input = buildTeacherAnalysisInput({
+    classId: source.classId,
+    studentCount: source.studentCount,
+    classAverageScore: source.classAverageScore,
+    topicAverageScores: source.topicAverageScores,
+    classCompletionRate: source.classCompletionRate,
+    overdueTaskCount: source.overdueTaskCount,
+    needsAttentionStudents: source.needsAttentionStudents
+      .map((student) => ({ ...student, reasons: ['AVERAGE_SCORE_BELOW_60'] })),
+    progressWarnings: source.progressWarnings,
+  });
+  const classContext = input.evidenceCatalog.find(({ kind }) => kind === 'CLASS_CONTEXT')!;
+  return {
+    input,
+    output: { taskContractVersion: 'structured-evidence-v1', highlights: [], attentionGroups: [],
+      recommendations: [{ action: 'CHECK_CLASS_NEEDS', evidenceIds: [classContext.evidenceId] }] },
+  };
+}
 const validEnvelope = (feature: AiTaskKey, output: Record<string, unknown>, id = requestId) => ({
   contractVersion: '1.0', requestId: id, task: feature, output,
-  runtime: { modelId: 'test-model', promptVersion: 'test-prompt' },
+  runtime: { modelId: 'test-model', promptVersion: getAiTaskDefinition(feature)!.promptVersion },
 });
 
 describe('AiRequestLogService', () => {
@@ -167,10 +165,10 @@ describe('AiRequestLogService', () => {
   });
 
   it.each(AI_TASK_KEYS)('writes terminal SUCCESS only after validating the released envelope and output for %s', async (feature) => {
-    const teacher = feature === 'TEACHER_CLASS_ANALYSIS' ? teacherEvidencePayload() : undefined;
-    const input = teacher?.input ?? fixture(feature, 'input');
+    const teacherPayload = feature === 'TEACHER_CLASS_ANALYSIS' ? teacherEvidencePayload() : undefined;
+    const input = teacherPayload?.input ?? fixture(feature, 'input');
     const output = feature === 'STUDENT_LEARNING_ANALYSIS' ? learningAnalysisMvpOutput
-      : teacher?.output ?? fixture(feature, 'output');
+      : teacherPayload?.output ?? fixture(feature, 'output');
     const dispatch = jest.fn().mockResolvedValue(validEnvelope(feature, output));
     await expect(service.runAttempt({ userId, feature, requestId, input, dispatch })).resolves.toEqual(output);
     expect(dispatch).toHaveBeenCalledTimes(1);
@@ -205,6 +203,20 @@ describe('AiRequestLogService', () => {
     expect(JSON.parse(String(diagnosticLogger.mock.calls[0][0]))).toMatchObject({
       code: 'AI_INFERENCE_DIAGNOSTIC', requestId, taskKey: feature,
       errorCategory: 'success_envelope', validatorRule: 'const', validatorPath,
+    });
+  });
+
+  it('rejects a successful envelope from a stale prompt version', async () => {
+    const feature = 'STUDENT_LEARNING_ANALYSIS';
+    const response = validEnvelope(feature, learningAnalysisMvpOutput);
+    response.runtime.promptVersion = 'stu-learning-analysis-v2';
+
+    await expect(service.runAttempt({
+      userId, feature, requestId, input: fixture(feature, 'input'), dispatch: async () => response,
+    })).rejects.toMatchObject({ response: { code: 'AI_INVALID_STRUCTURE' } });
+
+    expect(JSON.parse(String(diagnosticLogger.mock.calls[0][0]))).toMatchObject({
+      errorCategory: 'success_envelope', validatorRule: 'const', validatorPath: '/runtime/promptVersion',
     });
   });
 

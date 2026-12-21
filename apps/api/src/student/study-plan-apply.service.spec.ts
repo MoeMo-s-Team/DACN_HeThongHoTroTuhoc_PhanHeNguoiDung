@@ -28,6 +28,7 @@ describe('StudyPlanApplyService', () => {
           endDate: new Date('2099-01-01T00:00:00.000Z'), status: 'ACTIVE', createdAt: new Date('2026-12-10T00:00:00.000Z'), tasks: [] }),
       },
       topic: { findMany: jest.fn().mockResolvedValue([{ id: 'topic-1' }]) },
+      lesson: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const prisma = { $transaction: jest.fn((callback) => callback(transaction)) };
     return { transaction, prisma };

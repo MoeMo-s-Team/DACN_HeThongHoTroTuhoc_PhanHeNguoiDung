@@ -1,6 +1,6 @@
 # Local AI Runtime
 
-**Status:** Task 7 implementation PASS. Installation on this workspace is not a clean-machine acceptance result. This package is not a capacity profile and does not enable NestJS inference dispatch.
+**Status:** Task 7 implementation PASS. Installation on this workspace is not a clean-machine acceptance result. This package is not a certified capacity profile. NestJS Admin inference can be enabled for local development only with `AI_ADMIN_UNCERTIFIED_DEV_ENABLED=true`, `NODE_ENV=development`, and the `dacn` database; this bypasses only the missing-profile release gate and does not represent certification. Production remains fail-closed.
 
 The runtime path is `Next.js → NestJS → FastAPI /v1/infer → Ollama`. CPU-local Ollama is the default. The optional Compose overlay uses NVIDIA GPU reservations. Ollama has no host-published port; FastAPI is bound to `127.0.0.1` only. The runtime has no PostgreSQL dependency or credentials.
 
@@ -69,4 +69,4 @@ For a separate real-runtime smoke, start the stack and send one small official f
 - **Runtime returns 504 / `INFERENCE_FAILED`:** the one generation exceeded the runtime's 60-second deadline. There is no automatic retry.
 - **Port 8001 is occupied:** set `AI_RUNTIME_PORT` in `.env` and use that URL for `AI_RUNTIME_BASE_URL`.
 
-Installability and AI Conformance/Capacity remain separate gates under CR-005. CPU exploratory runs and T4 smoke evidence are not certification; application dispatch remains blocked until a matching profile is approved.
+Installability and AI Conformance/Capacity remain separate gates under CR-005. CPU exploratory runs and T4 smoke evidence are not certification. The explicit Admin development override allows a real local demo while leaving production dispatch blocked until a matching profile is approved.

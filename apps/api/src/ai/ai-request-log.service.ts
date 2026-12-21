@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { AI_TASK_KEYS, AiTaskKey } from './ai-task.registry';
+import { AI_TASK_KEYS, AiTaskKey, getAiTaskDefinition } from './ai-task.registry';
 import { AiAttemptException, normalizeAiAttemptError } from './ai-errors';
 import { AiOutputValidator } from './ai-output.validator';
 
@@ -123,6 +123,7 @@ export class AiRequestLogService {
     if (response.runtime.modelId.length < 1) throw invalid('/runtime/modelId', 'minLength');
     if (typeof response.runtime.promptVersion !== 'string') throw invalid('/runtime/promptVersion', 'type');
     if (response.runtime.promptVersion.length < 1) throw invalid('/runtime/promptVersion', 'minLength');
+    if (response.runtime.promptVersion !== getAiTaskDefinition(feature)?.promptVersion) throw invalid('/runtime/promptVersion', 'const');
     return response.output;
   }
 

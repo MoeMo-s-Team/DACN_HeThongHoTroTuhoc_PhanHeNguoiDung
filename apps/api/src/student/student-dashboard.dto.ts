@@ -8,6 +8,10 @@ export class TopicViewDto {
 export class AssessmentResultViewDto {
   @ApiProperty({ type: () => TopicViewDto }) topic!: TopicViewDto;
   @ApiProperty({ type: Number }) score!: number;
+  @ApiProperty({ type: Number, nullable: true }) assessmentScore!: number | null;
+  @ApiProperty({ type: Number, nullable: true }) quizAverageScore!: number | null;
+  @ApiProperty({ type: Number, nullable: true }) quizzedLessons!: number | null;
+  @ApiProperty({ type: Number, nullable: true }) totalLessons!: number | null;
   @ApiProperty({ enum: ['GOOD', 'NEEDS_REINFORCEMENT', 'PRIORITY'] })
   classification!: 'GOOD' | 'NEEDS_REINFORCEMENT' | 'PRIORITY';
   @ApiProperty({ type: String, format: 'date-time' }) evaluatedAt!: Date;
@@ -21,6 +25,8 @@ export class StudentAssessmentResultsResponseDto {
 export class StudyTaskViewDto {
   @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ type: () => TopicViewDto }) topic!: TopicViewDto;
+  @ApiProperty({ type: String, nullable: true }) lessonId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) lessonTitle!: string | null;
   @ApiProperty({ type: String }) title!: string;
   @ApiProperty({ type: String }) goal!: string;
   @ApiProperty({ type: Number }) expectedMinutes!: number;

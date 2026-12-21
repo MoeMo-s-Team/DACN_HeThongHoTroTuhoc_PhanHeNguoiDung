@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AuthUser } from '../auth/auth.service';
-import { AiCapacityPreflightConfig, assertAiCapacityProfileAvailable, createAiRuntimeUnavailableError, DACN_DEVELOPMENT_AI_EXPIRES_AT, DACN_PHASE1_AI_EXPIRES_AT, isDacnDevelopmentEnabled, isDacnPhase1Enabled } from './ai-capacity-preflight';
+import { AiCapacityPreflightConfig, assertAiCapacityProfileAvailable, createAiRuntimeUnavailableError, DACN_DEVELOPMENT_AI_EXPIRES_AT, DACN_PHASE1_AI_EXPIRES_AT, isAiAdminDevelopmentEnabled, isDacnDevelopmentEnabled, isDacnPhase1Enabled } from './ai-capacity-preflight';
 import { AiRequestLogService } from './ai-request-log.service';
 import { AiTaskKey } from './ai-task.registry';
 import { AiGateway } from './ai.gateway';
@@ -27,8 +27,11 @@ export class AiService {
       // Teacher application services retain class ownership and minimum-data checks.
       if (user.role !== 'TEACHER' || user.status !== 'ACTIVE') throw createAiRuntimeUnavailableError();
     } else {
-      if (isDacnPhase1Enabled(preflightConfig) && (user.role !== 'STUDENT' || user.status !== 'ACTIVE')) throw createAiRuntimeUnavailableError();
-      if (this.capacityConfig.databaseName === 'dacn' && !isDacnPhase1Enabled(preflightConfig)
+      if (feature.startsWith('ADMIN_') && (user.role !== 'ADMINISTRATOR' || user.status !== 'ACTIVE')) throw createAiRuntimeUnavailableError();
+      if (feature.startsWith('STUDENT_') && isDacnPhase1Enabled(preflightConfig)
+        && (user.role !== 'STUDENT' || user.status !== 'ACTIVE')) throw createAiRuntimeUnavailableError();
+      if (feature.startsWith('ADMIN_') && !isAiAdminDevelopmentEnabled(preflightConfig)) throw createAiRuntimeUnavailableError();
+      if (feature.startsWith('STUDENT_') && this.capacityConfig.databaseName === 'dacn' && !isDacnPhase1Enabled(preflightConfig)
         && !await this.syntheticDataScope.isAllowed(user, feature, input)) throw createAiRuntimeUnavailableError();
     }
     const requestId = randomUUID();

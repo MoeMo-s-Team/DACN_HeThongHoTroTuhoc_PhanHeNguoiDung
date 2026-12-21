@@ -3,11 +3,16 @@ TASKS = {
         "input_schema": "student-learning-analysis.input.schema.json",
         "output_schema": "student-learning-analysis.output.schema.json",
         "generation_schema": "student-learning-analysis.mvp.output.schema.json",
-        "prompt_version": "stu-learning-analysis-v1",
+        "prompt_version": "stu-learning-analysis-v3",
         "instruction": (
             "Do not classify topics, select topic IDs, or generate strengths, weaknesses, or priority topics; "
             "the backend owns those results. "
-            "Return one brief overall comment and 1 to 3 practical suggestions in Vietnamese in the reasons array. "
+            "Write every reasons entry in natural Vietnamese with Vietnamese diacritics. "
+            "Never write Chinese or another language, even if input terms are English. "
+            "Return one brief overall comment and 1 to 3 practical suggestions in the reasons array. "
+            "Do not mention topic names, scores, mastery classifications, strengths, or weaknesses. "
+            "Do not include numeric claims. "
+            "The backend displays those authoritative results separately. "
             "Use only the supplied assessment context. Do not invent scores, classifications, progress, or facts. "
             "Set strengths, areasToImprove, and priorityTopics to empty arrays."
         ),
@@ -22,10 +27,14 @@ TASKS = {
         ),
     },
     "STUDENT_STUDY_PLAN_ADJUSTMENT": {
+        "schema_pack_version": "release2",
         "input_schema": "student-study-plan-adjustment.input.schema.json",
         "output_schema": "student-study-plan-adjustment.output.schema.json",
-        "prompt_version": "stu-study-adjust-v1",
-        "instruction": "Propose changes only to supplied TODO task IDs and mutable fields.",
+        "prompt_version": "stu-study-adjust-v2",
+        "instruction": (
+            "Use the supplied effective Topic mastery as context. "
+            "Propose changes only to supplied TODO task IDs and mutable fields."
+        ),
     },
     "TEACHER_CLASS_ANALYSIS": {
         "input_schema": "teacher-class-analysis.input.schema.json",
@@ -90,6 +99,8 @@ def resolve_task_definition(task, settings, input_data):
         return None
 
     definition = TASKS[task]
-    if prompt_version != definition["prompt_version"] or schema_pack != "release1":
+    if prompt_version != definition["prompt_version"] or schema_pack != definition.get(
+        "schema_pack_version", "release1"
+    ):
         return None
     return definition

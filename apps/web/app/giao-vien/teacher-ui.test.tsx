@@ -242,7 +242,7 @@ describe('Teacher UI Flow', () => {
     expect(await screen.findByText('Danh sách sinh viên: Lớp 10A1')).toBeInTheDocument();
     expect(screen.getByText('Trần Văn An')).toBeInTheDocument();
     expect(screen.getByText('Lê Thị Bình')).toBeInTheDocument();
-    expect(screen.getByText('Cần chú ý')).toBeInTheDocument();
+    expect(screen.getAllByText('Cần chú ý')).toHaveLength(2);
     expect(screen.getByText('Bình thường')).toBeInTheDocument();
   });
 

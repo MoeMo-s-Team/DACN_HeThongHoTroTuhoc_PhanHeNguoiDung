@@ -47,12 +47,14 @@ export function StudentAssessmentResults() {
               <th scope="col" className="py-3 pr-4">Chủ đề</th>
               <th scope="col" className="py-3 pr-4">Điểm</th>
               <th scope="col" className="py-3 pr-4">Đánh giá</th>
+              <th scope="col" className="py-3 pr-4">Độ bao phủ Quiz</th>
               <th scope="col" className="py-3">Cập nhật</th>
             </tr></thead>
             <tbody>{query.data.items.map((result) => <tr key={result.topic.id} className="border-b border-ink/30">
               <th scope="row" className="py-3 pr-4 font-semibold">{result.topic.name}</th>
               <td className="py-3 pr-4">{result.score}</td>
               <td className="py-3 pr-4"><span className="inline-block border border-ink px-2 py-1">{assessmentClassificationLabel[result.classification]}</span></td>
+              <td className="py-3 pr-4">{result.quizzedLessons == null ? '—' : `${result.quizzedLessons}/${result.totalLessons}`}</td>
               <td className="whitespace-nowrap py-3">{formatDate(result.evaluatedAt)}</td>
             </tr>)}</tbody>
           </table>

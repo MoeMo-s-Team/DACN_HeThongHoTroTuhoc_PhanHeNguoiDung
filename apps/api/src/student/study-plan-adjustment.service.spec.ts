@@ -1,4 +1,5 @@
 import { AuthUser } from '../auth/auth.service';
+import { Prisma } from '@prisma/client';
 import { StudyPlanAdjustmentService } from './study-plan-adjustment.service';
 
 describe('StudyPlanAdjustmentService', () => {
@@ -93,7 +94,7 @@ describe('StudyPlanAdjustmentService', () => {
   });
 
   it('calculates progress from the same verified plan and its tasks sent to AI', async () => {
-    const todoTask = { id: '60000000-0000-4000-8000-000000000004', title: 'Review JavaScript', goal: 'Complete: Review JavaScript',
+    const todoTask = { id: '60000000-0000-4000-8000-000000000004', topicId: 'topic-js', title: 'Review JavaScript', goal: 'Complete: Review JavaScript',
       expectedMinutes: 45, dueDate: new Date('2026-12-01T00:00:00.000Z'), priority: 'HIGH', status: 'TODO' };
     const completedTask = { id: '60000000-0000-4000-8000-000000000005', title: 'Practice algorithms', goal: 'Complete: Practice algorithms',
       expectedMinutes: 60, dueDate: new Date('2026-12-02T00:00:00.000Z'), priority: 'MEDIUM', status: 'COMPLETED' };
@@ -101,6 +102,13 @@ describe('StudyPlanAdjustmentService', () => {
       endDate: new Date('2099-12-31T00:00:00.000Z'), goal: 'Build strong foundations', tasks: [todoTask, completedTask] };
     const prisma = {
       studyPlan: { findMany: jest.fn().mockResolvedValue([plan]) },
+      $transaction: jest.fn((callback) => callback({ topic: { findMany: jest.fn().mockResolvedValue([{
+        id: 'topic-js', name: 'JavaScript', assessmentResults: [{ id: 'assessment-1', score: new Prisma.Decimal(80), evaluatedAt: new Date('2026-11-20T00:00:00Z') }],
+        lessons: [
+          { id: 'lesson-js-1', quiz: { attempts: [{ id: 'attempt-1', score: new Prisma.Decimal(100), submittedAt: new Date('2026-11-21T00:00:00Z') }] } },
+          { id: 'lesson-js-2', quiz: null },
+        ],
+      }]) } })),
       temporaryContext: { create: jest.fn().mockResolvedValue({}) },
     };
     const ai = { infer: jest.fn().mockResolvedValue({ changes: [{ taskId: todoTask.id, expectedMinutes: 30 }] }), isDacnDatabase: () => true, isDacnPhase1Enabled: () => false };
@@ -110,11 +118,12 @@ describe('StudyPlanAdjustmentService', () => {
 
     expect(ai.infer).toHaveBeenCalledWith(expect.objectContaining({ id: '10000000-0000-4000-8000-000000000006' }),
       'STUDENT_STUDY_PLAN_ADJUSTMENT', expect.objectContaining({
-        todoTasks: [{ taskId: todoTask.id, title: todoTask.title, expectedMinutes: 45, dueDate: todoTask.dueDate.toISOString(), priority: 'HIGH' }],
+        todoTasks: [{ taskId: todoTask.id, topicId: 'topic-js', title: todoTask.title, expectedMinutes: 45, dueDate: todoTask.dueDate.toISOString(), priority: 'HIGH' }],
         actualProgress: 50,
         expectedProgress: 100,
         overdueTasks: 1,
         remainingMinutes: 45,
+        topicMastery: [{ topicId: 'topic-js', topicName: 'JavaScript', score: 94, classification: 'GOOD', quizzedLessons: 1, totalLessons: 2 }],
       }));
   });
 
@@ -125,6 +134,7 @@ describe('StudyPlanAdjustmentService', () => {
       endDate: new Date('2027-01-30T00:00:00.000Z'), goal: 'Mục tiêu riêng', tasks: [task] };
     const prisma = {
       studyPlan: { findMany: jest.fn().mockResolvedValue([plan]) },
+      $transaction: jest.fn((callback) => callback({ topic: { findMany: jest.fn().mockResolvedValue([]) } })),
       temporaryContext: { create: jest.fn().mockResolvedValue({}) },
     };
     const ai = { infer: jest.fn().mockResolvedValue({ changes: [{ taskId: task.id, expectedMinutes: 45 }] }),
@@ -146,6 +156,7 @@ describe('StudyPlanAdjustmentService', () => {
       endDate: new Date('2099-01-30T00:00:00.000Z'), goal: 'Build core computing knowledge', tasks: [task] };
     const prisma = {
       studyPlan: { findMany: jest.fn().mockResolvedValue([plan]) },
+      $transaction: jest.fn((callback) => callback({ topic: { findMany: jest.fn().mockResolvedValue([]) } })),
       temporaryContext: { create: jest.fn().mockResolvedValue({}) },
     };
     const ai = { infer: jest.fn().mockResolvedValue({ changes: [{ taskId: task.id, expectedMinutes: 45 }] }),

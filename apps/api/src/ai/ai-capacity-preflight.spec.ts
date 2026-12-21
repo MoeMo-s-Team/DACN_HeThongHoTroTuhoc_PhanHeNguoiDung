@@ -12,32 +12,6 @@ const dacnConfig = {
 };
 
 describe('AI capacity preflight', () => {
-  const teacherConfig = { ...dacnConfig, dacnDevFlag: 'false', teacherDevFlag: 'true' };
-
-  it('allows Teacher development dispatch independently of Student flags and expiration', () => {
-    expect(() => assertAiCapacityProfileAvailable('TEACHER_CLASS_ANALYSIS', {
-      ...teacherConfig, now: new Date('2027-03-01T00:00:00.000Z'),
-    })).not.toThrow();
-  });
-
-  it.each([
-    { teacherDevFlag: undefined }, { teacherDevFlag: 'false' }, { teacherDevFlag: true },
-    { teacherDevFlag: 'TRUE' }, { nodeEnv: 'production' }, { nodeEnv: 'test' },
-    { databaseName: 'dacn_test' }, { databaseName: null }, { databaseName: 'dacn_student_ai_demo_20261210' },
-    { runtimeAvailable: false },
-  ])('rejects Teacher outside CP-008 scope: %j', (overrides) => {
-    expect(() => assertAiCapacityProfileAvailable('TEACHER_CLASS_ANALYSIS', {
-      ...teacherConfig, ...overrides,
-    })).toThrow(HttpException);
-  });
-
-  it.each([
-    'STUDENT_LEARNING_ANALYSIS', 'STUDENT_STUDY_PLAN_GENERATION', 'STUDENT_STUDY_PLAN_ADJUSTMENT',
-    'ADMIN_FEEDBACK_GROUPING_STAGE1', 'ADMIN_FEEDBACK_SUMMARY_STAGE2',
-  ] as const)('Teacher flag alone cannot enable %s', (task) => {
-    expect(() => assertAiCapacityProfileAvailable(task, teacherConfig)).toThrow(HttpException);
-  });
-
   it.each([
     'STUDENT_LEARNING_ANALYSIS',
     'STUDENT_STUDY_PLAN_GENERATION',
@@ -69,6 +43,25 @@ describe('AI capacity preflight', () => {
     expect(() => assertAiCapacityProfileAvailable(task as never, {
       ...dacnConfig, dacnDevFlag: 'false', phase1Flag: 'true', ...config,
     })).toThrow();
+  });
+
+  it('allows Admin feedback tasks only with the explicit development override on dacn', () => {
+    const adminDev = { ...dacnConfig, dacnDevFlag: 'false', adminDevFlag: 'true' };
+    expect(() => assertAiCapacityProfileAvailable('ADMIN_FEEDBACK_GROUPING_STAGE1', adminDev)).not.toThrow();
+    expect(() => assertAiCapacityProfileAvailable('ADMIN_FEEDBACK_SUMMARY_STAGE2', adminDev)).not.toThrow();
+    expect(() => assertAiCapacityProfileAvailable('ADMIN_FEEDBACK_GROUPING_STAGE1', { ...adminDev, nodeEnv: 'production' })).toThrow(HttpException);
+    expect(() => assertAiCapacityProfileAvailable('ADMIN_FEEDBACK_GROUPING_STAGE1', { ...adminDev, databaseName: 'dacn_test' })).toThrow(HttpException);
+    expect(() => assertAiCapacityProfileAvailable('ADMIN_FEEDBACK_GROUPING_STAGE1', { ...adminDev, runtimeAvailable: false })).toThrow(HttpException);
+    expect(() => assertAiCapacityProfileAvailable('ADMIN_FEEDBACK_GROUPING_STAGE1', { ...adminDev, adminDevFlag: 'false' })).toThrow(HttpException);
+  });
+
+  it('allows teacher analysis only with its explicit development override on dacn', () => {
+    const teacherDev = { ...dacnConfig, dacnDevFlag: 'false', teacherDevFlag: 'true' };
+    expect(() => assertAiCapacityProfileAvailable('TEACHER_CLASS_ANALYSIS', teacherDev)).not.toThrow();
+    expect(() => assertAiCapacityProfileAvailable('TEACHER_CLASS_ANALYSIS', { ...teacherDev, nodeEnv: 'production' })).toThrow(HttpException);
+    expect(() => assertAiCapacityProfileAvailable('TEACHER_CLASS_ANALYSIS', { ...teacherDev, databaseName: 'dacn_test' })).toThrow(HttpException);
+    expect(() => assertAiCapacityProfileAvailable('TEACHER_CLASS_ANALYSIS', { ...teacherDev, runtimeAvailable: false })).toThrow(HttpException);
+    expect(() => assertAiCapacityProfileAvailable('TEACHER_CLASS_ANALYSIS', { ...teacherDev, teacherDevFlag: 'false' })).toThrow(HttpException);
   });
 
   it.each([

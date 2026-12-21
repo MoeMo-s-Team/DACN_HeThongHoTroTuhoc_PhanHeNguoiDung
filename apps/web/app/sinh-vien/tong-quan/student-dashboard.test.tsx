@@ -25,6 +25,10 @@ const response: DashboardResponse = {
   assessmentResults: [{
     topic: { id: 'topic-1', name: 'Algorithms' },
     score: 80,
+    assessmentScore: 80,
+    quizAverageScore: null,
+    quizzedLessons: null,
+    totalLessons: null,
     classification: 'GOOD',
     evaluatedAt: '2026-10-31T00:00:00.000Z',
   }],
@@ -48,6 +52,8 @@ const response: DashboardResponse = {
   nearDueTasks: [{
     id: 'task-near',
     topic: { id: 'topic-1', name: 'Algorithms' },
+    lessonId: null,
+    lessonTitle: null,
     title: 'Practice trees',
     goal: 'Understand binary trees',
     expectedMinutes: 45,
@@ -59,6 +65,8 @@ const response: DashboardResponse = {
   overdueTaskItems: [{
     id: 'task-overdue',
     topic: { id: 'topic-1', name: 'Algorithms' },
+    lessonId: null,
+    lessonTitle: null,
     title: 'Review sorting',
     goal: 'Compare sorting algorithms',
     expectedMinutes: 30,

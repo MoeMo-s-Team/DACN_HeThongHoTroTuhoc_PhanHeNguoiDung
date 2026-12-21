@@ -21,9 +21,9 @@ vi.mock('../../auth/api', () => ({ apiRequest: vi.fn() }));
 type Results = components['schemas']['StudentAssessmentResultsResponseDto'];
 
 const response: Results = { items: [
-  { topic: { id: 'topic-1', name: 'Algorithms' }, score: 0, classification: 'PRIORITY', evaluatedAt: '2026-10-31T03:00:00.000Z' },
-  { topic: { id: 'topic-2', name: 'Databases' }, score: 60, classification: 'NEEDS_REINFORCEMENT', evaluatedAt: '2026-10-30T03:00:00.000Z' },
-  { topic: { id: 'topic-3', name: 'Networking' }, score: 100, classification: 'GOOD', evaluatedAt: '2026-10-29T03:00:00.000Z' },
+  { topic: { id: 'topic-1', name: 'Algorithms' }, score: 0, assessmentScore: 0, quizAverageScore: null, quizzedLessons: null, totalLessons: null, classification: 'PRIORITY', evaluatedAt: '2026-10-31T03:00:00.000Z' },
+  { topic: { id: 'topic-2', name: 'Databases' }, score: 60, assessmentScore: 60, quizAverageScore: null, quizzedLessons: null, totalLessons: null, classification: 'NEEDS_REINFORCEMENT', evaluatedAt: '2026-10-30T03:00:00.000Z' },
+  { topic: { id: 'topic-3', name: 'Networking' }, score: 100, assessmentScore: 100, quizAverageScore: null, quizzedLessons: null, totalLessons: null, classification: 'GOOD', evaluatedAt: '2026-10-29T03:00:00.000Z' },
 ] };
 
 function renderResults() {

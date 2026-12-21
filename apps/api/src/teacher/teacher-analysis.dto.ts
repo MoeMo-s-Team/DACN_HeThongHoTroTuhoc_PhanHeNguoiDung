@@ -1,32 +1,32 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 export class TeacherAnalysisWeakTopicDto {
-  @ApiProperty() topicId!: string;
-  @ApiProperty() topicName!: string;
-  @ApiProperty() reason!: string;
+  @ApiProperty({ type: String }) topicId!: string;
+  @ApiProperty({ type: String }) topicName!: string;
+  @ApiProperty({ type: String }) reason!: string;
 }
 export class TeacherAnalysisProgressIssueDto {
-  @ApiProperty() studentId!: string;
-  @ApiProperty() description!: string;
+  @ApiProperty({ type: String }) studentId!: string;
+  @ApiProperty({ type: String }) description!: string;
 }
 export class TeacherAnalysisAttentionGroupDto {
-  @ApiProperty() title!: string;
+  @ApiProperty({ type: String }) title!: string;
   @ApiProperty({ type: [String] }) studentIds!: string[];
-  @ApiProperty() description!: string;
+  @ApiProperty({ type: String }) description!: string;
 }
 export class TeacherAnalysisRecommendationDto {
-  @ApiProperty() title!: string;
-  @ApiProperty() description!: string;
+  @ApiProperty({ type: String }) title!: string;
+  @ApiProperty({ type: String }) description!: string;
 }
 export class TeacherAnalysisResultDto {
-  @ApiProperty() summary!: string;
+  @ApiProperty({ type: String }) summary!: string;
   @ApiProperty({ type: [TeacherAnalysisWeakTopicDto] }) weakTopics!: TeacherAnalysisWeakTopicDto[];
   @ApiProperty({ type: [TeacherAnalysisProgressIssueDto] }) progressIssues!: TeacherAnalysisProgressIssueDto[];
   @ApiProperty({ type: [TeacherAnalysisAttentionGroupDto] }) attentionGroups!: TeacherAnalysisAttentionGroupDto[];
   @ApiProperty({ type: [TeacherAnalysisRecommendationDto] }) recommendations!: TeacherAnalysisRecommendationDto[];
 }
 export class TeacherAnalysisResponseDto {
-  @ApiProperty() analysisRef!: string;
+  @ApiProperty({ type: String }) analysisRef!: string;
   @ApiProperty({ type: String, format: 'date-time' }) expiresAt!: string;
   @ApiProperty({ type: TeacherAnalysisResultDto }) result!: TeacherAnalysisResultDto;
 }

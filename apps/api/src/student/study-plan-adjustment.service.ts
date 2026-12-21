@@ -6,8 +6,10 @@ import { AiService } from '../ai/ai.service';
 import { createAiRuntimeUnavailableError } from '../ai/ai-capacity-preflight';
 import { isApprovedDacnStudyPlanId, isApprovedDacnStudyTaskId } from '../ai/ai-synthetic-data-scope';
 import { PrismaService } from '../prisma/prisma.service';
-import { calculateProgress } from './student-dashboard.service';
+import { calculateProgress, classifyAssessmentScore } from './student-dashboard.service';
+import { getStudentTopicMasterySnapshot } from './student-topic-mastery.service';
 import { ApplyStudyPlanAdjustmentRequestDto } from './study-plan-adjustment.dto';
+import { matchStudyTaskLesson } from './study-task-lesson-matcher';
 
 const contextLifetimeMs = 60 * 60 * 1000;
 type AdjustmentChange = { taskId: string; expectedMinutes?: number; dueDate?: string; priority?: 'LOW' | 'MEDIUM' | 'HIGH'; reason?: string };
@@ -52,9 +54,20 @@ export class StudyPlanAdjustmentService {
     const todoTasks = plan.tasks.filter((task) => task.status === StudyTaskStatus.TODO);
     if (!todoTasks.length) throw ineligible('NO_TODO_TASKS');
     const metrics = calculateProgress(plan.tasks, now);
+    const taskTopicIds = new Set(todoTasks.map((task) => task.topicId));
+    const topicMastery = (await getStudentTopicMasterySnapshot(this.prisma, user.id))
+      .filter((item) => taskTopicIds.has(item.topic.id))
+      .map((item) => ({
+        topicId: item.topic.id,
+        topicName: item.topic.name,
+        score: item.score.toNumber(),
+        classification: classifyAssessmentScore(item.score),
+        quizzedLessons: item.quizAverageScore === null ? null : item.completedLessons,
+        totalLessons: item.quizAverageScore === null ? null : item.totalLessons,
+      }));
     const input = {
       plan: { startDate: plan.startDate.toISOString(), endDate: plan.endDate.toISOString() },
-      todoTasks: todoTasks.map((task) => ({ taskId: task.id, title: task.title, expectedMinutes: task.expectedMinutes,
+      todoTasks: todoTasks.map((task) => ({ taskId: task.id, topicId: task.topicId, title: task.title, expectedMinutes: task.expectedMinutes,
         dueDate: task.dueDate.toISOString(), priority: task.priority })),
       actualProgress: metrics.actualProgress,
       expectedProgress: metrics.expectedProgress,
@@ -62,6 +75,7 @@ export class StudyPlanAdjustmentService {
       goal: plan.goal,
       // shortcut: remainingMinutes is the sum of TODO task estimates until a calendar-time metric is defined.
       remainingMinutes: todoTasks.reduce((total, task) => total + task.expectedMinutes, 0),
+      topicMastery,
     };
     const output = await this.ai.infer(user, 'STUDENT_STUDY_PLAN_ADJUSTMENT', input);
     const taskById = new Map(plan.tasks.map((task) => [task.id, task]));
@@ -134,12 +148,16 @@ export class StudyPlanAdjustmentService {
         const expectedMinutes = change.expectedMinutes ?? task.expectedMinutes;
         const priority = change.priority ?? task.priority;
         if (!Number.isInteger(expectedMinutes) || expectedMinutes <= 0 || dueDate < plan.startDate || dueDate > plan.endDate) throw stalePlan();
-        return { taskId: task.id, expectedMinutes, dueDate, priority };
+        return { taskId: task.id, topicId: task.topicId, title: task.title, goal: task.goal, expectedMinutes, dueDate, priority };
       });
-      for (const change of currentTasks) {
+      const topicIds = [...new Set(currentTasks.map((task) => task.topicId))];
+      const lessons = await tx.lesson.findMany({ where: { topicId: { in: topicIds }, isPublished: true },
+        select: { id: true, topicId: true, title: true, description: true, isPublished: true } });
+      const tasksWithLessons = currentTasks.map((task) => ({ ...task, lesson: matchStudyTaskLesson(task, lessons) }));
+      for (const change of tasksWithLessons) {
         const updated = await tx.studyTask.updateMany({
           where: { id: change.taskId, studyPlanId: plan.id, status: StudyTaskStatus.TODO },
-          data: { expectedMinutes: change.expectedMinutes, dueDate: change.dueDate, priority: change.priority },
+          data: { expectedMinutes: change.expectedMinutes, dueDate: change.dueDate, priority: change.priority, lessonId: change.lesson?.id ?? null },
         });
         if (updated.count !== 1) throw stalePlan();
       }
@@ -147,8 +165,9 @@ export class StudyPlanAdjustmentService {
       const progress = calculateProgress(tasks, now);
       const result = {
         replayed: false,
-        updatedTasks: currentTasks.map((change) => ({ id: change.taskId, expectedMinutes: change.expectedMinutes,
-          dueDate: change.dueDate.toISOString(), priority: change.priority, status: StudyTaskStatus.TODO, completedAt: null })),
+        updatedTasks: tasksWithLessons.map((change) => ({ id: change.taskId, expectedMinutes: change.expectedMinutes,
+          dueDate: change.dueDate.toISOString(), priority: change.priority, status: StudyTaskStatus.TODO, completedAt: null,
+          lessonId: change.lesson?.id ?? null, lessonTitle: change.lesson?.title ?? null })),
         progress: {
           completedTasks: progress.completedTasks, totalTasks: progress.totalTasks, completionPercentage: progress.completionPercentage,
           actualProgress: progress.actualProgress, expectedProgress: progress.expectedProgress, overdueTasks: progress.overdueTasks,

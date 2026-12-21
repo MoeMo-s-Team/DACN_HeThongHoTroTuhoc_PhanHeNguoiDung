@@ -42,7 +42,7 @@ class RuntimeSettings:
         for task, definition in TASKS.items():
             legacy_tuple = (
                 prompt_versions[task] == definition["prompt_version"]
-                and task_schema_packs[task] == "release1"
+                and task_schema_packs[task] == definition.get("schema_pack_version", "release1")
             )
             structured_teacher_tuple = (
                 task == "TEACHER_CLASS_ANALYSIS"

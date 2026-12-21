@@ -25,6 +25,8 @@ type UpdateResponse = components['schemas']['UpdateStudyTaskStatusResponseDto'];
 const task: Task = {
   id: 'task-1',
   topic: { id: 'topic-1', name: 'Algorithms' },
+  lessonId: null,
+  lessonTitle: null,
   title: 'Review sorting',
   goal: 'Compare algorithms',
   expectedMinutes: 45,
@@ -172,6 +174,20 @@ describe('StudentTasks', () => {
     expect(screen.getByText('Ưu tiên Cao')).toBeInTheDocument();
     expect(screen.getByText('Cần hoàn thành')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Đánh dấu hoàn thành: Review sorting' })).not.toBeChecked();
+  });
+
+  it('links a task with an associated lesson to the shared lesson page', async () => {
+    vi.mocked(apiRequest).mockResolvedValue({ ...list, items: [{ ...task, lessonId: 'lesson-1', lessonTitle: 'SQL SELECT' }] });
+    renderTasks();
+    expect(await screen.findByRole('link', { name: 'Vào bài học: SQL SELECT' })).toHaveAttribute('href', '/sinh-vien/bai-hoc/lesson-1');
+  });
+
+  it('keeps unlinked tasks available for manual completion', async () => {
+    vi.mocked(apiRequest).mockResolvedValue(list);
+    renderTasks();
+    expect(await screen.findByRole('checkbox', { name: 'Đánh dấu hoàn thành: Review sorting' })).toBeEnabled();
+    expect(screen.queryByRole('link', { name: /Vào bài học/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Tôi đã học được gì?')).not.toBeInTheDocument();
   });
 
   it('shows the failed update without changing task status and lets the Student retry', async () => {

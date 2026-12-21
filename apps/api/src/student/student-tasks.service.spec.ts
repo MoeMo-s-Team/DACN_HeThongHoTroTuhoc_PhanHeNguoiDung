@@ -94,6 +94,7 @@ describe('StudentTasksService', () => {
     const currentTask = {
       id: taskId,
       topic,
+      lesson: { id: 'lesson-1', title: 'SQL SELECT' },
       title: `Task ${taskId}`,
       goal: 'Practice',
       expectedMinutes: 30,
@@ -108,7 +109,11 @@ describe('StudentTasksService', () => {
     await expect(harness.service.list(student)).resolves.toEqual({
       planId,
       planStatus: 'ACTIVE',
-      items: [currentTask],
+      items: [{
+        id: taskId, topic, lessonId: 'lesson-1', lessonTitle: 'SQL SELECT', title: currentTask.title,
+        goal: currentTask.goal, expectedMinutes: currentTask.expectedMinutes, dueDate: currentTask.dueDate,
+        priority: currentTask.priority, status: currentTask.status, completedAt: currentTask.completedAt,
+      }],
     });
     expect(harness.studyPlan.findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: { studentId: student.id, status: { in: ['ACTIVE', 'COMPLETED'] } },
@@ -154,7 +159,7 @@ describe('StudentTasksService', () => {
     const list = await harness.service.list(student);
     const response = await harness.service.updateStatus(student, overdue.id, 'TODO');
 
-    expect(list.items.map((item: ReturnType<typeof task>) => item.status)).toEqual(['TODO', 'TODO', 'TODO']);
+    expect(list.items.map((item) => item.status)).toEqual(['TODO', 'TODO', 'TODO']);
     expect(response.planStatus).toBe('ACTIVE');
     expect(response.progress).toMatchObject({ totalTasks: 3, overdueTasks: 1 });
     expect(response.progress.expectedProgress).toBeCloseTo(200 / 3);

@@ -25,6 +25,10 @@ const TEACHER_EVIDENCE_SCHEMA_FILES = [
   'teacher-class-analysis.input.schema.json',
   'teacher-class-analysis.output.schema.json',
 ].sort();
+const RELEASE2_SCHEMA_FILES = [
+  'student-study-plan-adjustment.input.schema.json',
+  'student-study-plan-adjustment.output.schema.json',
+].sort();
 
 type ValidationIssue = { path: string; keyword: string };
 export type AiOutputValidation =
@@ -47,6 +51,7 @@ export class AiOutputValidator {
   constructor(
     schemaDirectory = join(__dirname, 'schemas', 'release1'),
     teacherEvidenceSchemaDirectory = join(__dirname, 'schemas', 'teacher-evidence1'),
+    release2SchemaDirectory = join(__dirname, 'schemas', 'release2'),
   ) {
     this.ajv = new Ajv2020({
       strict: true,
@@ -58,6 +63,7 @@ export class AiOutputValidator {
     addFormats(this.ajv);
 
     this.loadSchemaPack(schemaDirectory, 'release1', RELEASED_SCHEMA_FILES);
+    this.loadSchemaPack(release2SchemaDirectory, 'release2', RELEASE2_SCHEMA_FILES);
     this.loadSchemaPack(teacherEvidenceSchemaDirectory, 'teacher-evidence1', TEACHER_EVIDENCE_SCHEMA_FILES);
     for (const task of AI_TASK_KEYS) {
       const definition = getAiTaskDefinition(task);
@@ -72,7 +78,7 @@ export class AiOutputValidator {
     return `${pack}/${file}`;
   }
 
-  private loadSchemaPack(directory: string, pack: 'release1' | 'teacher-evidence1', expectedFiles: string[]): void {
+  private loadSchemaPack(directory: string, pack: 'release1' | 'release2' | 'teacher-evidence1', expectedFiles: string[]): void {
     const files = readdirSync(directory).filter((name) => name.endsWith('.schema.json')).sort();
     if (JSON.stringify(files) !== JSON.stringify(expectedFiles)) throw new Error(`AI ${pack} schema inventory is invalid`);
     for (const file of files) {

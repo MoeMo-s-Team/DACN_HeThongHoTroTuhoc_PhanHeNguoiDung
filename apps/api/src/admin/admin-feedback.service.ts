@@ -1,19 +1,17 @@
-import { BadRequestException, ConflictException, Injectable, UnauthorizedException, ForbiddenException, UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { ContextStatus, ContextType, FeedbackTag, Prisma } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
 import { AuthUser } from '../auth/auth.service';
-import { readAnalysisContext } from './admin-analysis-context';
-import { projectAdminIssueGroups } from './admin-feedback-analysis';
-import { aiAttemptError } from '../ai/ai-errors';
 import { AiService } from '../ai/ai.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { assertAdministrator } from './admin.service';
 import { paginationMeta } from './admin.dto';
 import { AdminFeedbackAnalysisFilterDto, AdminFeedbackAnalysisRequestDto, AdminFeedbackQueryDto, AdminFeedbackResponseDto, SaveAdminFeedbackAnalysisDto } from './admin-feedback.dto';
-import { AdminFeedbackAnalysisResponseDto, SaveAdminFeedbackAnalysisResponseDto } from './admin-history.dto';
+import { AdminFeedbackAnalysisResponseDto, FeedbackAnalysisInputSnapshotDto, FeedbackAnalysisResultDto, SaveAdminFeedbackAnalysisResponseDto } from './admin-history.dto';
 
 const analysisLifetimeMs = 60 * 60 * 1000;
 const tags = ['AI_PERFORMANCE', 'STUDY_PLAN', 'UI_UX', 'LEARNING_ANALYTICS', 'OTHER'] as const;
+type StoredAnalysis = { inputSnapshot: FeedbackAnalysisInputSnapshotDto; analysisResult: FeedbackAnalysisResultDto };
 
 function analysisContextInvalid() {
   return new ConflictException({ code: 'CONTEXT_INVALID_OR_EXPIRED', message: 'Kết quả phân tích không còn hợp lệ hoặc đã hết hạn.', details: null });
@@ -89,23 +87,26 @@ export class AdminFeedbackService {
 
     const feedback = dataset.rows.map(({ id: feedbackId, ...item }) => ({ feedbackId, ...item }));
     const grouped = await this.ai.infer(user, 'ADMIN_FEEDBACK_GROUPING_STAGE1', { feedback });
-    const issueGroups = projectAdminIssueGroups(
-      grouped.issueGroups as Array<{ title: string; summary: string; feedbackIds: string[] }>,
-    );
+    const seen = new Set<string>();
+    const issueGroups = (grouped.issueGroups as Array<{ title: string; summary: string; feedbackIds: string[] }>).flatMap((group) => {
+      const feedbackIds = group.feedbackIds.filter((id) => {
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+      return feedbackIds.length ? [{ title: group.title, summary: group.summary, feedbackIds, count: feedbackIds.length }] : [];
+    });
     const result = await this.ai.infer(user, 'ADMIN_FEEDBACK_SUMMARY_STAGE2', {
       feedback, totalFeedback: dataset.totalFeedback, tagStatistics: dataset.tagStatistics, issueGroups,
     });
-    const inputSnapshot = { filter: { ...filter }, feedbackIds: dataset.rows.map((item) => item.id), totalFeedback: dataset.totalFeedback, tagStatistics: dataset.tagStatistics };
-    const analysisResult = { issueGroups, summary: result.summary as string, priorityAreas: result.priorityAreas as string[], recommendations: result.recommendations as { title: string; description: string }[] };
+    const inputSnapshot = { filter, feedbackIds: dataset.rows.map((item) => item.id), totalFeedback: dataset.totalFeedback, tagStatistics: dataset.tagStatistics };
+    const analysisResult = { issueGroups, summary: result.summary as string, priorityAreas: result.priorityAreas as string[], recommendations: result.recommendations as FeedbackAnalysisResultDto['recommendations'] };
     const now = new Date();
     const expiresAt = new Date(now.getTime() + analysisLifetimeMs);
-    const payload = { inputSnapshot, analysisResult };
-    const boundContext = readAnalysisContext(payload);
-    if (!boundContext) throw aiAttemptError('AI_INVALID_STRUCTURE');
     const analysisRef = randomUUID();
     await this.prisma.temporaryContext.create({ data: {
-      opaqueRef: analysisRef, contextType: ContextType.ADMIN_FEEDBACK_ANALYSIS, ownerUserId: user.id, resourceKey: boundContext.resourceKey,
-      payload,
+      opaqueRef: analysisRef, contextType: ContextType.ADMIN_FEEDBACK_ANALYSIS, ownerUserId: user.id, resourceKey: user.id,
+      payload: { inputSnapshot, analysisResult } as unknown as Prisma.InputJsonValue,
       expiresAt, retentionUntil: expiresAt,
     } });
     return { analysisRef, expiresAt: expiresAt.toISOString(), dataset: { filter, totalFeedback: dataset.totalFeedback, tagStatistics: dataset.tagStatistics }, ...analysisResult };
@@ -117,14 +118,8 @@ export class AdminFeedbackService {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "temporary_contexts" WHERE "opaque_ref" = ${request.analysisRef} FOR UPDATE`;
       const context = await tx.temporaryContext.findUnique({ where: { opaqueRef: request.analysisRef } });
-      if (!context || context.ownerUserId !== user.id
+      if (!context || context.ownerUserId !== user.id || context.resourceKey !== user.id
         || context.contextType !== ContextType.ADMIN_FEEDBACK_ANALYSIS) throw analysisContextInvalid();
-      const current = await tx.user.findUnique({ where: { id: user.id }, select: { role: true, status: true } });
-      if (!current) throw new UnauthorizedException({ code: 'AUTH_REQUIRED', message: 'Yêu cầu đăng nhập hợp lệ.', details: null });
-      if (current.status !== 'ACTIVE') throw new ForbiddenException({ code: 'ACCOUNT_DISABLED', message: 'Tài khoản đã bị vô hiệu hóa.', details: null });
-      assertAdministrator({ ...user, role: current.role });
-      const payload = readAnalysisContext(context.payload);
-      if (!payload || payload.resourceKey !== context.resourceKey) throw analysisContextInvalid();
       if (context.status === ContextStatus.CONSUMED) {
         if (context.retentionUntil <= new Date()) throw analysisContextInvalid();
         if (context.requestFingerprint !== requestFingerprint || !context.replayResult) throw contextConsumed();
@@ -132,6 +127,7 @@ export class AdminFeedbackService {
       }
       const now = new Date();
       if (context.expiresAt <= now) throw analysisContextInvalid();
+      const payload = context.payload as unknown as StoredAnalysis;
       const analysis = await tx.feedbackAnalysis.create({ data: {
         inputSnapshot: payload.inputSnapshot as unknown as Prisma.InputJsonValue,
         analysisResult: payload.analysisResult as unknown as Prisma.InputJsonValue,

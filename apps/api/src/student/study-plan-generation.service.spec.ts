@@ -43,6 +43,60 @@ describe('StudyPlanGenerationService', () => {
     expect(result.planPreviewRef).toBeTruthy();
   });
 
+  it('corrects a SQL task assigned to JavaScript before creating the preview', async () => {
+    const topics = [
+      { id: 'db', name: 'Databases', lessons: [{ title: 'SELECT and WHERE', description: 'SQL query examples' }] },
+      { id: 'js', name: 'JavaScript', lessons: [{ title: 'JavaScript functions', description: 'Variables and functions' }] },
+    ];
+    const prisma = {
+      topic: { findMany: jest.fn().mockResolvedValue(topics) },
+      temporaryContext: { create: jest.fn().mockImplementation(async ({ data }) => ({ opaqueRef: data.opaqueRef })) },
+    };
+    const dashboard = { getAssessmentResults: jest.fn().mockResolvedValue(assessments) };
+    const ai = { infer: jest.fn().mockResolvedValue({ planTitle: 'SQL plan', tasks: [{
+      title: 'Truy vấn SQL cơ bản', topicId: 'js', goal: 'Thực hành SELECT và WHERE', expectedMinutes: 60,
+      dueDate: '2098-12-01T00:00:00.000Z', priority: 'HIGH', reason: null,
+    }] }), isDacnPhase1Enabled: () => false, isDacnDevelopmentScopeEnabled: () => false,
+    dacnDevelopmentScopeExpiresAt: () => new Date('2026-12-18T00:00:00+07:00'), dacnPhase1ExpiresAt: () => new Date('2027-01-01T00:00:00+07:00') };
+    const service = new StudyPlanGenerationService(prisma as never, dashboard as never, new StudyContextService(), ai as never);
+
+    const result = await service.generate(student, request);
+
+    expect(result.preview.tasks[0].topic).toEqual({ id: 'db', name: 'Databases' });
+    expect(prisma.temporaryContext.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
+      payload: expect.objectContaining({ preview: expect.objectContaining({ tasks: [expect.objectContaining({ topic: { id: 'db', name: 'Databases' } })] }) }),
+    }) }));
+  });
+
+  it('does not persist a preview when inference times out', async () => {
+    const prisma = {
+      topic: { findMany: jest.fn().mockResolvedValue([{ id: 'topic-1', name: 'Trees', lessons: [] }]) },
+      temporaryContext: { create: jest.fn() },
+    };
+    const dashboard = { getAssessmentResults: jest.fn().mockResolvedValue(assessments) };
+    const ai = { infer: jest.fn().mockRejectedValue(new Error('AI_TIMEOUT')), isDacnPhase1Enabled: () => false,
+      isDacnDevelopmentScopeEnabled: () => false, dacnDevelopmentScopeExpiresAt: () => new Date('2027-01-01'),
+      dacnPhase1ExpiresAt: () => new Date('2027-01-01') };
+    const service = new StudyPlanGenerationService(prisma as never, dashboard as never, new StudyContextService(), ai as never);
+
+    await expect(service.generate(student, request)).rejects.toThrow('AI_TIMEOUT');
+    expect(prisma.temporaryContext.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects ambiguous or unsupported task Topics without persisting a preview', async () => {
+    const topic = { id: 'databases', name: 'Databases', lessons: [{ title: 'SQL SELECT', description: 'SQL querying' }] };
+    const similarlyNamed = { id: 'database', name: 'Database', lessons: [{ title: 'SQL SELECT', description: 'SQL querying' }] };
+    const prisma = { topic: { findMany: jest.fn().mockResolvedValue([topic, similarlyNamed]) }, temporaryContext: { create: jest.fn() } };
+    const dashboard = { getAssessmentResults: jest.fn().mockResolvedValue(assessments) };
+    const ai = { infer: jest.fn().mockResolvedValue({ planTitle: 'SQL plan', tasks: [{ title: 'SQL SELECT', topicId: 'databases', goal: 'Query SQL data', expectedMinutes: 60,
+      dueDate: '2098-12-01T00:00:00.000Z', priority: 'HIGH', reason: null }] }), isDacnPhase1Enabled: () => false,
+      isDacnDevelopmentScopeEnabled: () => false, dacnDevelopmentScopeExpiresAt: () => new Date('2027-01-01'), dacnPhase1ExpiresAt: () => new Date('2027-01-01') };
+    const service = new StudyPlanGenerationService(prisma as never, dashboard as never, new StudyContextService(), ai as never);
+
+    await expect(service.generate(student, request)).rejects.toMatchObject({ response: { code: 'AI_INVALID_STRUCTURE' } });
+    expect(prisma.temporaryContext.create).not.toHaveBeenCalled();
+  });
+
   it('marks free-text preview edits unavailable for the approved dacn development scope', async () => {
     const prisma = {
       topic: { findMany: jest.fn().mockResolvedValue([{ id: 'topic-1', name: 'Trees' }]) },

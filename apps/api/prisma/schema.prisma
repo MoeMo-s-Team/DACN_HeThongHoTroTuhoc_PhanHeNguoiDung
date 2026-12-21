@@ -75,6 +75,7 @@ model User {
   feedback          Feedback[]
   aiRequestLogs     AIRequestLog[]
   temporaryContexts TemporaryContext[]
+  quizAttempts     QuizAttempt[]
 
   @@index([role])
   @@index([status])
@@ -120,9 +121,70 @@ model Topic {
   course            Course @relation(fields: [courseId], references: [id], onDelete: Restrict)
   assessmentResults AssessmentResult[]
   studyTasks        StudyTask[]
+  lessons           Lesson[]
 
   @@index([courseId])
   @@map("topics")
+}
+
+model Lesson {
+  id              String @id @default(uuid()) @db.Uuid
+  topicId         String @map("topic_id") @db.Uuid
+  title           String
+  description     String
+  expectedMinutes Int?   @map("expected_minutes")
+  theoryContent   String @map("theory_content")
+  exampleContent  String @map("example_content")
+  practiceGuide   String? @map("practice_guide")
+  isPublished     Boolean @default(true) @map("is_published")
+  topic           Topic @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  quiz            Quiz?
+  studyTasks      StudyTask[]
+
+  @@index([topicId, isPublished])
+  @@map("lessons")
+}
+
+model Quiz {
+  id        String @id @default(uuid()) @db.Uuid
+  lessonId  String @unique @map("lesson_id") @db.Uuid
+  title     String
+  lesson    Lesson @relation(fields: [lessonId], references: [id], onDelete: Restrict)
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id              String @id @default(uuid()) @db.Uuid
+  quizId          String @map("quiz_id") @db.Uuid
+  prompt          String
+  options         Json @db.JsonB
+  correctOptionId String @map("correct_option_id")
+  explanation     String
+  position        Int
+  quiz            Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@unique([quizId, position])
+  @@map("quiz_questions")
+}
+
+model QuizAttempt {
+  id             String   @id @default(uuid()) @db.Uuid
+  studentId      String   @map("student_id") @db.Uuid
+  quizId         String   @map("quiz_id") @db.Uuid
+  correctAnswers Int      @map("correct_answers")
+  totalQuestions Int      @map("total_questions")
+  score          Decimal  @db.Decimal(5, 2)
+  review         Json     @db.JsonB
+  submittedAt    DateTime @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  student        User     @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  quiz           Quiz     @relation(fields: [quizId], references: [id], onDelete: Restrict)
+
+  @@index([studentId, submittedAt(sort: Desc)])
+  @@index([studentId, quizId, submittedAt(sort: Desc)])
+  @@map("quiz_attempts")
 }
 
 model AssessmentResult {
@@ -160,6 +222,7 @@ model StudyTask {
   id              String          @id @default(uuid()) @db.Uuid
   studyPlanId     String          @map("study_plan_id") @db.Uuid
   topicId         String          @map("topic_id") @db.Uuid
+  lessonId        String?         @map("lesson_id") @db.Uuid
   title           String
   goal            String
   expectedMinutes Int             @map("expected_minutes")
@@ -169,10 +232,12 @@ model StudyTask {
   completedAt     DateTime?       @map("completed_at") @db.Timestamptz(3)
   studyPlan       StudyPlan       @relation(fields: [studyPlanId], references: [id], onDelete: Restrict)
   topic           Topic           @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  lesson          Lesson?         @relation(fields: [lessonId], references: [id], onDelete: SetNull)
 
   @@index([studyPlanId, status])
   @@index([studyPlanId, dueDate])
   @@index([topicId])
+  @@index([lessonId])
   @@map("study_tasks")
 }
 

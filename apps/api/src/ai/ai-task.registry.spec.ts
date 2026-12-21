@@ -19,7 +19,7 @@ describe('AI task registry', () => {
       expect.objectContaining({ inputSchema: expect.stringContaining('admin-feedback-summary-stage2.input.schema.json'), outputSchema: expect.stringContaining('admin-feedback-summary-stage2.output.schema.json') }),
     ]));
     expect(AI_TASK_KEYS.map((key) => getAiTaskDefinition(key)?.promptVersion)).toEqual([
-      'stu-learning-analysis-v1', 'stu-study-plan-v1', 'stu-study-adjust-v1',
+      'stu-learning-analysis-v3', 'stu-study-plan-v1', 'stu-study-adjust-v2',
       'tea-class-evidence-v3', 'adm-feedback-group-v1', 'adm-feedback-summary-v1',
     ]);
     expect(getAiTaskDefinition('TEACHER_CLASS_ANALYSIS')).toMatchObject({

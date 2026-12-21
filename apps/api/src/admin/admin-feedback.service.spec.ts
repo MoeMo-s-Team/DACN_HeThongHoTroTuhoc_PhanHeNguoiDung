@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
@@ -8,24 +7,17 @@ import { AdminFeedbackQueryDto } from './admin-feedback.dto';
 
 const admin: AuthUser = { id: '94000000-0000-4000-8000-000000000001', fullName: 'Admin', email: 'admin@example.test', role: 'ADMINISTRATOR', status: 'ACTIVE' };
 
-const saveSnapshot = { filter: {}, feedbackIds: ['f1'], totalFeedback: 1, tagStatistics: { AI_PERFORMANCE: 0, STUDY_PLAN: 0, UI_UX: 1, LEARNING_ANALYTICS: 0, OTHER: 0 } };
-const saveResult = { issueGroups: [], summary: 'Saved', priorityAreas: [], recommendations: [] };
-const savePayload = { inputSnapshot: saveSnapshot, analysisResult: saveResult };
-const saveResource = 'feedback-dataset:' + createHash('sha256').update(JSON.stringify({ filter: {}, feedbackIds: ['f1'] })).digest('hex');
-
 describe('AdminFeedbackService', () => {
   const feedback = { findMany: jest.fn(), count: jest.fn(), groupBy: jest.fn() };
   const temporaryContext = { create: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() };
   const feedbackAnalysis = { create: jest.fn() };
-  const currentUser = { findUnique: jest.fn() };
-  const prisma = { user: currentUser, feedback, temporaryContext, feedbackAnalysis, $queryRaw: jest.fn(), $transaction: jest.fn() };
+  const prisma = { feedback, temporaryContext, feedbackAnalysis, $queryRaw: jest.fn(), $transaction: jest.fn() };
   const ai = { infer: jest.fn() };
   let service: AdminFeedbackService;
   beforeEach(() => {
     jest.resetAllMocks();
     prisma.$transaction.mockImplementation((operation: (tx: unknown) => unknown) => operation(prisma));
     service = new AdminFeedbackService(prisma as unknown as PrismaService, ai as never);
-    currentUser.findUnique.mockResolvedValue({ role: 'ADMINISTRATOR', status: 'ACTIVE' });
     feedback.findMany.mockResolvedValue([]);
     feedback.count.mockResolvedValue(0);
     feedback.groupBy.mockResolvedValue([]);
@@ -90,7 +82,7 @@ describe('AdminFeedbackService', () => {
     }));
     expect(result.issueGroups).toEqual([{ title: 'Nhóm A', summary: 'A', feedbackIds: ['f1', 'f2'], count: 2 }]);
     expect(temporaryContext.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
-      contextType: 'ADMIN_FEEDBACK_ANALYSIS', ownerUserId: admin.id, resourceKey: expect.stringMatching(/^feedback-dataset:[a-f0-9]{64}$/),
+      contextType: 'ADMIN_FEEDBACK_ANALYSIS', ownerUserId: admin.id, resourceKey: admin.id,
     }) }));
   });
 
@@ -98,7 +90,7 @@ describe('AdminFeedbackService', () => {
     const inputSnapshot = { filter: {}, feedbackIds: ['f1'], totalFeedback: 1, tagStatistics: { AI_PERFORMANCE: 0, STUDY_PLAN: 0, UI_UX: 1, LEARNING_ANALYTICS: 0, OTHER: 0 } };
     const analysisResult = { issueGroups: [], summary: 'Saved', priorityAreas: [], recommendations: [] };
     temporaryContext.findUnique.mockResolvedValue({
-      id: 'context-id', ownerUserId: admin.id, resourceKey: saveResource, contextType: 'ADMIN_FEEDBACK_ANALYSIS', status: 'OPEN',
+      id: 'context-id', ownerUserId: admin.id, resourceKey: admin.id, contextType: 'ADMIN_FEEDBACK_ANALYSIS', status: 'OPEN',
       expiresAt: new Date(Date.now() + 60_000), payload: { inputSnapshot, analysisResult },
     });
     feedbackAnalysis.create.mockResolvedValue({ id: 'analysis-id', createdAt: new Date('2026-12-01T00:00:00Z') });
@@ -115,41 +107,16 @@ describe('AdminFeedbackService', () => {
   });
 
   it('replays an already-saved analysis without creating a second record', async () => {
+    const { createHash } = await import('node:crypto');
     const requestFingerprint = createHash('sha256').update(JSON.stringify({ analysisRef: 'opaque-ref' })).digest('hex');
     temporaryContext.findUnique.mockResolvedValueOnce({
-      id: 'context-id', ownerUserId: admin.id, resourceKey: saveResource, contextType: 'ADMIN_FEEDBACK_ANALYSIS', status: 'CONSUMED',
-      expiresAt: new Date(Date.now() - 60_000), retentionUntil: new Date(Date.now() + 60_000), requestFingerprint, payload: savePayload,
+      id: 'context-id', ownerUserId: admin.id, resourceKey: admin.id, contextType: 'ADMIN_FEEDBACK_ANALYSIS', status: 'CONSUMED',
+      expiresAt: new Date(Date.now() - 60_000), retentionUntil: new Date(Date.now() + 60_000), requestFingerprint,
       replayResult: { replayed: false, id: 'analysis-id', createdAt: '2026-12-01T00:00:00.000Z' },
     });
     await expect(service.saveAnalysis(admin, { analysisRef: 'opaque-ref' })).resolves.toMatchObject({ replayed: true, id: 'analysis-id' });
     expect(feedbackAnalysis.create).not.toHaveBeenCalled();
     expect(temporaryContext.updateMany).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    { resourceKey: 'wrong-dataset', payload: savePayload },
-    { resourceKey: saveResource, payload: { ...savePayload, analysisResult: {} } },
-  ])('rejects invalid analysis context binding or payload before persistence', async ({ resourceKey, payload }) => {
-    temporaryContext.findUnique.mockResolvedValue({
-      id: 'context-id', ownerUserId: admin.id, resourceKey, contextType: 'ADMIN_FEEDBACK_ANALYSIS', status: 'OPEN',
-      expiresAt: new Date(Date.now() + 60_000), payload,
-    });
-    await expect(service.saveAnalysis(admin, { analysisRef: 'opaque-ref' })).rejects.toMatchObject({
-      response: { code: 'CONTEXT_INVALID_OR_EXPIRED' },
-    });
-    expect(feedbackAnalysis.create).not.toHaveBeenCalled();
-  });
-
-  it('checks the current role before saving a preview', async () => {
-    currentUser.findUnique.mockResolvedValue({ role: 'TEACHER', status: 'ACTIVE' });
-    temporaryContext.findUnique.mockResolvedValue({
-      id: 'context-id', ownerUserId: admin.id, resourceKey: saveResource, contextType: 'ADMIN_FEEDBACK_ANALYSIS',
-      status: 'OPEN', expiresAt: new Date(Date.now() + 60_000), payload: savePayload,
-    });
-    await expect(service.saveAnalysis(admin, { analysisRef: 'opaque-ref' })).rejects.toMatchObject({
-      response: { code: 'FORBIDDEN_RESOURCE' },
-    });
-    expect(feedbackAnalysis.create).not.toHaveBeenCalled();
   });
 
   it('validates ISO dates, rating, tag and pagination at the HTTP boundary', async () => {

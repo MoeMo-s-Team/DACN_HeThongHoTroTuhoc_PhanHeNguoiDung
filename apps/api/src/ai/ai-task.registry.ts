@@ -13,7 +13,7 @@ export type AiTaskDefinition = {
   inputSchema: string;
   outputSchema: string;
   contractVersion: '1.0';
-  schemaPackVersion: 'release1' | 'teacher-evidence1';
+  schemaPackVersion: 'release1' | 'release2' | 'teacher-evidence1';
   taskContractVersion?: string;
   promptVersion: string;
   validateSemantics: (input: Record<string, unknown>, output: Record<string, unknown>) => AiSemanticFailure | undefined;
@@ -27,6 +27,7 @@ export type AiSemanticFailure = {
 };
 
 const hasNonBlank = (value: unknown) => typeof value === 'string' && value.trim().length > 0;
+const hasVietnameseDiacritics = (value: string) => /[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/i.test(value);
 const objects = (value: unknown) => value as Record<string, unknown>[];
 const object = (value: unknown) => value as Record<string, unknown>;
 const unique = (values: unknown[]) => new Set(values).size === values.length;
@@ -43,7 +44,7 @@ const definitions: Record<AiTaskKey, AiTaskDefinition> = {
     outputSchema: 'student-learning-analysis.output.schema.json',
     contractVersion: '1.0',
     schemaPackVersion: 'release1',
-    promptVersion: 'stu-learning-analysis-v1',
+    promptVersion: 'stu-learning-analysis-v3',
     validateSemantics: (_input, output) => {
       for (const field of ['strengths', 'areasToImprove', 'priorityTopics'] as const) {
         if ((output[field] as unknown[]).length) return invalid('AI must not classify assessment topics', `/${field}`, 'backend_owned_classification');
@@ -52,6 +53,19 @@ const definitions: Record<AiTaskKey, AiTaskDefinition> = {
       if (reasons.length < 2) return incomplete('AI must return one comment and one to three suggestions', '/reasons', 'comment_and_suggestion_count');
       if (reasons.length > 4) return invalid('AI must return no more than three suggestions', '/reasons', 'max_suggestions');
       if (reasons.some((item) => !hasNonBlank(item))) return incomplete('AI output contains blank required text', '/reasons/*', 'non_blank_required_text');
+      const assessments = objects(_input.assessments);
+      const normalized = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const forbiddenClassifications = /\d|\b(good|strong|weak|priority|tot|manh|yeu|uu tien)\b|\b(tat ca|moi)\b.{0,30}\b(chu de|topic)\b|\b(chu de|topic)\b.{0,30}\b(tat ca|moi)\b/;
+      for (const [index, reason] of reasons.entries()) {
+        if (!hasVietnameseDiacritics(String(reason)) || /[^\p{Script=Latin}\p{N}\p{P}\p{Z}\p{S}]/u.test(String(reason))) {
+          return invalid('AI commentary must be Vietnamese', `/reasons/${index}`, 'vietnamese_language');
+        }
+        const text = normalized(String(reason));
+        if (assessments.some((item) => typeof item.topicName === 'string' && text.includes(normalized(item.topicName)))
+          || forbiddenClassifications.test(text)) {
+          return invalid('AI commentary must not state Topic names or mastery classifications', `/reasons/${index}`, 'backend_owned_mastery');
+        }
+      }
       return undefined;
     },
   },
@@ -75,8 +89,8 @@ const definitions: Record<AiTaskKey, AiTaskDefinition> = {
     inputSchema: 'student-study-plan-adjustment.input.schema.json',
     outputSchema: 'student-study-plan-adjustment.output.schema.json',
     contractVersion: '1.0',
-    schemaPackVersion: 'release1',
-    promptVersion: 'stu-study-adjust-v1',
+    schemaPackVersion: 'release2',
+    promptVersion: 'stu-study-adjust-v2',
     validateSemantics: (input, output) => {
       const tasks = objects(output.changes);
       const allowedIds = objects(input.todoTasks).map((item) => item.taskId);

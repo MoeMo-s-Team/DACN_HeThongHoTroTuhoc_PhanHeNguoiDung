@@ -17,14 +17,33 @@ const topic = { id: '20000000-0000-4000-8000-000000000001', name: 'Algorithms' }
 
 describe('StudentDashboardService', () => {
   const assessmentResult = { findMany: jest.fn() };
+  const topicQuery = { findMany: jest.fn() };
   const studyPlan = { findFirst: jest.fn() };
   let service: StudentDashboardService;
+  const prisma = {
+    assessmentResult,
+    studyPlan,
+    $transaction: jest.fn(async (callback: (tx: { topic: typeof topicQuery }) => unknown) => callback({ topic: topicQuery })),
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
     assessmentResult.findMany.mockResolvedValue([]);
     studyPlan.findFirst.mockResolvedValue(null);
-    service = new StudentDashboardService({ assessmentResult, studyPlan } as unknown as PrismaService);
+    topicQuery.findMany.mockImplementation(async () => {
+      const results = await assessmentResult.findMany({
+        where: { studentId: student.id, topic: { courseId: MVP_COURSE_ID } },
+        orderBy: { evaluatedAt: 'desc' },
+      });
+      const byTopic = new Map<string, { id: string; name: string; assessmentResults: unknown[] }>();
+      for (const result of results) {
+        const record = byTopic.get(result.topicId) ?? { ...result.topic, assessmentResults: [] };
+        record.assessmentResults.push({ id: result.id ?? result.evaluatedAt.toISOString(), score: result.score, evaluatedAt: result.evaluatedAt });
+        byTopic.set(result.topicId, record);
+      }
+      return [...byTopic.values()].map((result) => ({ ...result, lessons: [] }));
+    });
+    service = new StudentDashboardService(prisma as unknown as PrismaService);
   });
 
   it('uses only the authenticated Student ID and chooses the newest result for each Topic', async () => {
@@ -42,6 +61,10 @@ describe('StudentDashboardService', () => {
     expect(result.assessmentResults).toEqual([{
       topic,
       score: 59,
+      assessmentScore: 59,
+      quizAverageScore: null,
+      quizzedLessons: null,
+      totalLessons: null,
       classification: 'PRIORITY',
       evaluatedAt: new Date('2026-10-31T00:00:00.000Z'),
     }]);
