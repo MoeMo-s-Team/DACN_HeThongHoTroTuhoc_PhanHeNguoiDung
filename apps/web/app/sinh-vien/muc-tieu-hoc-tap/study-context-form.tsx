@@ -29,6 +29,7 @@ export function StudyContextForm() {
   const [serverError, setServerError] = useState('');
   const [draft, setDraft] = useState<StudyContextDraft | null>(null);
   const [validated, setValidated] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const current = useQuery({
     queryKey: ['student', 'study-plan-current'],
     queryFn: () => apiRequest<CurrentPlan>('/student/study-plans/current'),
@@ -93,9 +94,10 @@ export function StudyContextForm() {
         } : null}
         draft={draft}
         onApplied={() => setDraft(null)}
+        onPreviewOpenChange={setPreviewOpen}
       />
     </div>}
-    <form className="mt-6 max-w-2xl space-y-5" onSubmit={submit} noValidate>
+    {!previewOpen && <form className="mt-6 max-w-2xl space-y-5" onSubmit={submit} noValidate>
     <h2 className="text-xl font-bold">Tạo mục tiêu mới</h2>
     <div>
       <label className="mb-2 block text-sm font-semibold" htmlFor="goal">Mục tiêu học tập *</label>
@@ -134,6 +136,6 @@ export function StudyContextForm() {
       className="min-h-11 border border-ink bg-accent px-5 py-3 font-semibold shadow-[2px_2px_0_#000] hover:bg-teal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
       {isSubmitting ? 'Đang xác nhận…' : 'Xác nhận & tiếp tục'}
     </button>
-    </form>
+    </form>}
   </>;
 }

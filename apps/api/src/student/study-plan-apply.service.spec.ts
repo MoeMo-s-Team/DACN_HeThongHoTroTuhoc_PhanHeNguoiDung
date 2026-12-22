@@ -137,8 +137,8 @@ describe('StudyPlanApplyService', () => {
   it('replays a consumed preview unchanged without creating a second plan', async () => {
     const { transaction, prisma } = createTransaction({ preview: syntheticPreview });
     const service = new StudyPlanApplyService(prisma as never, { isDacnDatabase: () => false } as never);
-    const request = { planPreviewRef: 'preview-ref' };
-    const original = await service.apply(student, request);
+    const request = { planPreviewRef: 'preview-ref', taskEdits: [{ previewTaskId: 'preview-task', goal: '  Review graph traversal  ' }] };
+    const original = await service.apply(student, request as never);
     const consumed = transaction.temporaryContext.updateMany.mock.calls[0][0].data;
     transaction.temporaryContext.findUnique.mockResolvedValue({
       id: 'context-1', opaqueRef: 'preview-ref', ownerUserId: student.id, resourceKey: student.id,
@@ -147,9 +147,24 @@ describe('StudyPlanApplyService', () => {
       replayResult: consumed.replayResult,
     });
 
-    const replay = await service.apply(student, request);
+    const replay = await service.apply(student, request as never);
     expect(replay).toMatchObject({ ...original, replayed: true });
+    expect(transaction.studyPlan.create.mock.calls[0][0].data.tasks.create[0].goal).toBe('Review graph traversal');
+    await expect(service.apply(student, {
+      planPreviewRef: 'preview-ref', taskEdits: [{ previewTaskId: 'preview-task', goal: 'Different goal' }],
+    } as never)).rejects.toMatchObject({ response: { code: 'CONTEXT_ALREADY_CONSUMED' } });
     expect(transaction.studyPlan.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('persists a trimmed task goal edit', async () => {
+    const { transaction, prisma } = createTransaction({ preview: syntheticPreview });
+    const service = new StudyPlanApplyService(prisma as never, { isDacnDatabase: () => false } as never);
+
+    await service.apply(student, {
+      planPreviewRef: 'preview-ref', taskEdits: [{ previewTaskId: 'preview-task', goal: '  Explore graph traversal  ' }],
+    } as never);
+
+    expect(transaction.studyPlan.create.mock.calls[0][0].data.tasks.create[0].goal).toBe('Explore graph traversal');
   });
 
   it('rejects a Phase 1 preview after its server-side opt-in is disabled', async () => {
@@ -221,6 +236,19 @@ describe('StudyPlanApplyService', () => {
       planPreviewRef: 'preview-ref',
       taskEdits: [{ previewTaskId: 'preview-task', title: 'Databases Fundamentals' }],
     })).rejects.toMatchObject({ response: { code: 'CONTEXT_INVALID_OR_EXPIRED' } });
+
+    expect(transaction.studyPlan.update).not.toHaveBeenCalled();
+    expect(transaction.studyPlan.create).not.toHaveBeenCalled();
+    expect(transaction.temporaryContext.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects an edited task goal in a synthetic preview without persisting a plan', async () => {
+    const { transaction, prisma } = createTransaction({ preview: syntheticPreview, dacnSyntheticScope: 'CP-002-DACN-SYNTHETIC' });
+    const service = new StudyPlanApplyService(prisma as never, { isDacnDatabase: () => true } as never);
+
+    await expect(service.apply(student, {
+      planPreviewRef: 'preview-ref', taskEdits: [{ previewTaskId: 'preview-task', goal: 'New goal' }],
+    } as never)).rejects.toMatchObject({ response: { code: 'CONTEXT_INVALID_OR_EXPIRED' } });
 
     expect(transaction.studyPlan.update).not.toHaveBeenCalled();
     expect(transaction.studyPlan.create).not.toHaveBeenCalled();

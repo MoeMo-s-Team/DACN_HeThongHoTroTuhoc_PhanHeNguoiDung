@@ -6,6 +6,7 @@ import { ArrayUnique, IsArray, IsDateString, IsEnum, IsInt, IsNotEmpty, IsOption
 export class StudyPlanTaskEditDto {
   @ApiProperty({ type: String }) @IsString() @IsNotEmpty() previewTaskId!: string;
   @ApiPropertyOptional({ type: String }) @IsOptional() @Transform(({ value }) => typeof value === 'string' ? value.trim() : value) @IsString() @IsNotEmpty() title?: string;
+  @ApiPropertyOptional({ type: String }) @IsOptional() @Transform(({ value }) => typeof value === 'string' ? value.trim() : value) @IsString() @IsNotEmpty() goal?: string;
   @ApiPropertyOptional({ type: Number, minimum: 1 }) @IsOptional() @IsInt() @IsPositive() expectedMinutes?: number;
   @ApiPropertyOptional({ type: String, format: 'date-time' }) @IsOptional() @IsDateString() dueDate?: string;
   @ApiPropertyOptional({ enum: Priority }) @IsOptional() @IsEnum(Priority) priority?: Priority;

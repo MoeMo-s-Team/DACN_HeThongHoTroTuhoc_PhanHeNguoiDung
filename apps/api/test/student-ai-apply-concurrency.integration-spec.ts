@@ -78,6 +78,30 @@ describe('Student AI Apply concurrency (PostgreSQL)', () => {
     expect(await prisma.temporaryContext.findUniqueOrThrow({ where: { opaqueRef: ref } })).toMatchObject({ status: 'CONSUMED' });
   });
 
+  it('replays an identical normalized task-goal edit and rejects a different goal without a second plan', async () => {
+    const ref = randomUUID();
+    await createPreview(ref);
+    const first = await plans.apply(student, {
+      planPreviewRef: ref, taskEdits: [{ previewTaskId: 'preview-task', goal: '  Learn graph traversal  ' }],
+    } as never);
+    const replay = await plans.apply(student, {
+      planPreviewRef: ref, taskEdits: [{ previewTaskId: 'preview-task', goal: 'Learn graph traversal' }],
+    } as never);
+    const firstApplied = first as { plan: { id: string }; tasks: Array<{ id: string; goal: string }> };
+    const replayApplied = replay as { plan: { id: string }; tasks: Array<{ id: string; goal: string }> };
+
+    expect(first.replayed).toBe(false);
+    expect(replay.replayed).toBe(true);
+    expect(replayApplied.plan.id).toBe(firstApplied.plan.id);
+    expect(replayApplied.tasks.map((task) => task.id)).toEqual(firstApplied.tasks.map((task) => task.id));
+    expect(firstApplied.tasks[0].goal).toBe('Learn graph traversal');
+
+    await expect(plans.apply(student, {
+      planPreviewRef: ref, taskEdits: [{ previewTaskId: 'preview-task', goal: 'Study another topic' }],
+    } as never)).rejects.toMatchObject({ response: { code: 'CONTEXT_ALREADY_CONSUMED' } });
+    expect(await prisma.studyPlan.count({ where: { studentId } })).toBe(1);
+  });
+
   it('persists trusted synthetic lineage IDs atomically with plan/tasks and preview consumption', async () => {
     const ref = randomUUID();
     await createPreview(ref, 'Synthetic preview', 60, true);

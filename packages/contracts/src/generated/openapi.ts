@@ -931,6 +931,7 @@ export interface components {
         StudyPlanTaskEditDto: {
             previewTaskId: string;
             title?: string;
+            goal?: string;
             expectedMinutes?: number;
             /** Format: date-time */
             dueDate?: string;

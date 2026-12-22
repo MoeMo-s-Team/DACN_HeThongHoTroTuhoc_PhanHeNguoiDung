@@ -98,6 +98,7 @@ describe('StudyContextForm', () => {
         startDate: '2099-01-01T00:00:00.000Z', endDate: '2099-12-31T00:00:00.000Z', status: 'ACTIVE',
       }, tasks: [] } as never;
       if (path === '/student/study-plans/generate') return preview as never;
+      if (path === '/student/lessons') return { items: [] } as never;
       return { goal: 'Học cấu trúc dữ liệu', availableMinutesPerWeek: 450, targetDeadline: '2099-12-01T00:00:00.000Z' } as never;
     });
     renderForm();
@@ -122,6 +123,48 @@ describe('StudyContextForm', () => {
     })));
   });
 
+  it('hides the goal form during preview and restores it on close, reject, and apply', async () => {
+    const preview = { planPreviewRef: 'preview-visibility', expiresAt: '2099-01-01T00:00:00.000Z', preview: {
+      planTitle: 'Kế hoạch mới', goal: 'Học cấu trúc dữ liệu', availableMinutesPerWeek: 450,
+      targetDeadline: '2099-12-01T00:00:00.000Z', tasks: [],
+    } };
+    vi.mocked(apiRequest).mockImplementation(async (path) => {
+      if (path === '/student/study-plans/current') return { plan: null, tasks: [] } as never;
+      if (path === '/student/study-context/validate') return {
+        goal: 'Học cấu trúc dữ liệu', availableMinutesPerWeek: 450, targetDeadline: '2099-12-01T00:00:00.000Z',
+      } as never;
+      if (path === '/student/study-plans/generate') return preview as never;
+      if (path === '/student/lessons') return { items: [] } as never;
+      if (path === '/student/study-plans/apply') return { replayed: false, plan: { id: 'plan-1' }, tasks: [] } as never;
+      throw new Error(`Unexpected API path ${path}`);
+    });
+    renderForm();
+
+    fireEvent.change(screen.getByLabelText('Mục tiêu học tập *'), { target: { value: 'Học cấu trúc dữ liệu' } });
+    fireEvent.change(screen.getByLabelText('Deadline mục tiêu *'), { target: { value: '2099-12-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận & tiếp tục' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo kế hoạch bằng AI' }));
+    expect(await screen.findByRole('textbox', { name: 'Tên kế hoạch' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Tạo mục tiêu mới' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng bản xem trước' }));
+    expect(await screen.findByRole('heading', { name: 'Tạo mục tiêu mới' })).toBeInTheDocument();
+    expect(apiRequest).not.toHaveBeenCalledWith('/student/study-plans/apply', expect.anything());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo kế hoạch bằng AI' }));
+    expect(await screen.findByRole('textbox', { name: 'Tên kế hoạch' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Từ chối đề xuất' }));
+    expect(await screen.findByRole('heading', { name: 'Tạo mục tiêu mới' })).toBeInTheDocument();
+    expect(apiRequest).not.toHaveBeenCalledWith('/student/study-plans/apply', expect.anything());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo kế hoạch bằng AI' }));
+    expect(await screen.findByRole('textbox', { name: 'Tên kế hoạch' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận áp dụng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu kế hoạch' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/sinh-vien/ke-hoach-hoc-tap'));
+    expect(await screen.findByRole('heading', { name: 'Tạo mục tiêu mới' })).toBeInTheDocument();
+  });
+
   it('discards a generated preview when a different goal is validated', async () => {
     let validatedGoal = '';
     vi.mocked(apiRequest).mockImplementation(async (path, options) => {
@@ -134,6 +177,7 @@ describe('StudyContextForm', () => {
         planTitle: 'Kế hoạch Mục tiêu A', goal: 'Mục tiêu A', availableMinutesPerWeek: 480,
         targetDeadline: '2099-12-01T23:59:59.999Z', tasks: [],
       } } as never;
+      if (path === '/student/lessons') return { items: [] } as never;
       throw new Error(`Unexpected API path ${path}`);
     });
     renderForm();
@@ -144,6 +188,7 @@ describe('StudyContextForm', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Tạo kế hoạch bằng AI' }));
     expect(await screen.findByRole('textbox', { name: 'Tên kế hoạch' })).toHaveValue('Kế hoạch Mục tiêu A');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng bản xem trước' }));
     fireEvent.change(screen.getByLabelText('Mục tiêu học tập *'), { target: { value: 'Mục tiêu B' } });
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận & tiếp tục' }));
 
@@ -164,6 +209,7 @@ describe('StudyContextForm', () => {
       if (path === '/student/study-plans/generate') {
         return new Promise((resolve) => { finishGeneration = resolve; }) as never;
       }
+      if (path === '/student/lessons') return { items: [] } as never;
       throw new Error(`Unexpected API path ${path}`);
     });
     renderForm();

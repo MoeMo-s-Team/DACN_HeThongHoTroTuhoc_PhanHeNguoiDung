@@ -3,7 +3,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
-const apiBase = 'http://127.0.0.1:3101/api/v1';
+const apiBase = `http://127.0.0.1:${process.env.E2E_API_PORT ?? 3101}/api/v1`;
 const targetId = '97000000-0000-4000-8000-000000000001';
 const analysisId = '98000000-0000-4000-8000-000000000001';
 
@@ -123,7 +123,7 @@ test.describe('Administrator Phase 1', () => {
 
   test('validates URL filters and works at narrow width in a non-UTC timezone', async ({ browser }, testInfo) => {
     test.setTimeout(90_000);
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Ho_Chi_Minh', baseURL: 'http://127.0.0.1:3100' });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Ho_Chi_Minh', baseURL: `http://127.0.0.1:${process.env.E2E_WEB_PORT ?? 3100}` });
     const page = await context.newPage();
     try {
       await login(page);

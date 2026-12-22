@@ -4283,6 +4283,9 @@
           "title": {
             "type": "string"
           },
+          "goal": {
+            "type": "string"
+          },
           "expectedMinutes": {
             "type": "number",
             "minimum": 1
