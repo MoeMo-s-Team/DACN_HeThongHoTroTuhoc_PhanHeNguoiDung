@@ -71,6 +71,7 @@ export class AdminHistoryResponseDto {
 }
 
 export class AdminHistoryDetailDto {
+  @ApiPropertyOptional({ type: Boolean }) editedBeforeSave?: boolean;
   @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ type: () => FeedbackAnalysisInputSnapshotDto }) inputSnapshot!: FeedbackAnalysisInputSnapshotDto;
   @ApiProperty({ type: () => FeedbackAnalysisResultDto }) analysisResult!: FeedbackAnalysisResultDto;

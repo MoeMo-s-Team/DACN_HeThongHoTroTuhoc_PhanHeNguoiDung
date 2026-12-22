@@ -19,6 +19,7 @@ function HistoryDetails({ data }: Readonly<{ data: components['schemas']['AdminH
   const result = data.analysisResult;
   return <>
     <p className="border-l-2 border-teal pl-3 text-sm font-semibold text-teal">Chỉ đọc · Kết quả AI đã lưu</p>
+    {data.editedBeforeSave && <p className="font-semibold">Đã chỉnh trước khi lưu</p>}
     <dl className="space-y-2 text-sm"><div><dt className="font-semibold">Mã phân tích</dt><dd className="font-mono">{data.id}</dd></div><div><dt className="font-semibold">Thời điểm lưu</dt><dd>{localDateTime(data.createdAt)}</dd></div></dl>
     <section className="border border-ink bg-white p-4">
       <h3 className="font-bold">Dữ liệu đầu vào đã lưu</h3>

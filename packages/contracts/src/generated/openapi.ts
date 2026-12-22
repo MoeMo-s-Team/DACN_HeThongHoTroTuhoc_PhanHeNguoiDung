@@ -1242,7 +1242,22 @@ export interface components {
             priorityAreas: string[];
             recommendations: components["schemas"]["FeedbackRecommendationDto"][];
         };
+        PriorityEditDto: {
+            index: number;
+            text: string;
+        };
+        RecommendationEditDto: {
+            index: number;
+            title?: string;
+            description?: string;
+        };
+        AdminTextEditsDto: {
+            summary?: string;
+            priorityAreas?: components["schemas"]["PriorityEditDto"][];
+            recommendations?: components["schemas"]["RecommendationEditDto"][];
+        };
         SaveAdminFeedbackAnalysisDto: {
+            edits?: components["schemas"]["AdminTextEditsDto"];
             analysisRef: string;
         };
         SaveAdminFeedbackAnalysisResponseDto: {
@@ -1275,6 +1290,7 @@ export interface components {
             recommendations: components["schemas"]["FeedbackRecommendationDto"][];
         };
         AdminHistoryDetailDto: {
+            editedBeforeSave?: boolean;
             id: string;
             inputSnapshot: components["schemas"]["FeedbackAnalysisInputSnapshotDto"];
             analysisResult: components["schemas"]["FeedbackAnalysisResultDto"];

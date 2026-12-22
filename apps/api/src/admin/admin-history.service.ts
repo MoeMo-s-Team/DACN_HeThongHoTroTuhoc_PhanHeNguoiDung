@@ -33,10 +33,11 @@ export class AdminHistoryService {
   async getAnalysis(user: AuthUser, analysisId: string): Promise<AdminHistoryDetailDto> {
     assertAdministrator(user);
     assertStoredResourceId(analysisId);
-    const record = await this.prisma.feedbackAnalysis.findUnique({ where: { id: analysisId }, select: { id: true, inputSnapshot: true, analysisResult: true, createdAt: true } });
+    const record = await this.prisma.feedbackAnalysis.findUnique({ where: { id: analysisId }, select: { id: true, inputSnapshot: true, analysisResult: true, editMetadata: true, createdAt: true } });
     if (!record) throw resourceNotFound();
     return {
-      ...record,
+      id: record.id, createdAt: record.createdAt,
+      ...(record.editMetadata ? { editedBeforeSave: true } : {}),
       inputSnapshot: record.inputSnapshot as unknown as FeedbackAnalysisInputSnapshotDto,
       analysisResult: record.analysisResult as unknown as FeedbackAnalysisResultDto,
     };

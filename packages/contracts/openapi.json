@@ -5486,9 +5486,64 @@
           "recommendations"
         ]
       },
+      "PriorityEditDto": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "text"
+        ]
+      },
+      "RecommendationEditDto": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "index"
+        ]
+      },
+      "AdminTextEditsDto": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "priorityAreas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriorityEditDto"
+            }
+          },
+          "recommendations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecommendationEditDto"
+            }
+          }
+        }
+      },
       "SaveAdminFeedbackAnalysisDto": {
         "type": "object",
         "properties": {
+          "edits": {
+            "$ref": "#/components/schemas/AdminTextEditsDto"
+          },
           "analysisRef": {
             "type": "string"
           }
@@ -5620,6 +5675,9 @@
       "AdminHistoryDetailDto": {
         "type": "object",
         "properties": {
+          "editedBeforeSave": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },

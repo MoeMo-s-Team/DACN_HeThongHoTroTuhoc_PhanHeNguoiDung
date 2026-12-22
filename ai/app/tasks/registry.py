@@ -56,7 +56,16 @@ TASKS = {
         "input_schema": "admin-feedback-summary-stage2.input.schema.json",
         "output_schema": "admin-feedback-summary-stage2.output.schema.json",
         "prompt_version": "adm-feedback-summary-v1",
-        "instruction": "Summarize the supplied validated issue groups and identify their priorities.",
+        "instruction": (
+            "Dựa trên feedback, tagStatistics và issueGroups đã kiểm tra để viết tóm tắt (summary) "
+            "và xác định các khu vực ưu tiên (priorityAreas). "
+            "Khi phản hồi mô tả vấn đề hoặc nhu cầu cải thiện, đề xuất cách xử lý cụ thể trong recommendations, "
+            "mỗi mục có title và description nêu hành động liên quan trực tiếp đến phản hồi. "
+            "Nếu phản hồi chỉ có nhãn, nội dung giữ chỗ hoặc không đủ căn cứ, trả recommendations là []. "
+            "Có thể dùng nội dung feedback khi issueGroups rỗng. "
+            "Viết toàn bộ kết quả bằng tiếng Việt có dấu, kể cả khi nhóm đầu vào dùng ngôn ngữ khác. "
+            "Giữ nguyên số liệu và tag do hệ thống cung cấp."
+        ),
     },
 }
 

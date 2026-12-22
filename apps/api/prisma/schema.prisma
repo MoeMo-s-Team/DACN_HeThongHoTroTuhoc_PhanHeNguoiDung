@@ -270,6 +270,7 @@ model Feedback {
 }
 
 model FeedbackAnalysis {
+  editMetadata Json? @map("edit_metadata") @db.JsonB
   id             String   @id @default(uuid()) @db.Uuid
   inputSnapshot  Json     @map("input_snapshot") @db.JsonB
   analysisResult Json     @map("analysis_result") @db.JsonB
