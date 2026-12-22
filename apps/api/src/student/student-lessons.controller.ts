@@ -1,11 +1,11 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiBearerAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { ApiErrorResponseDto } from '../common/api-error-response.dto';
 import { AuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { AuthUser } from '../auth/auth.service';
 import { StudentLessonsService } from './student-lessons.service';
-import { QuizAttemptDetailDto, QuizAttemptResultDto, StudentLessonDetailDto, StudentLessonsResponseDto, StudentQuizDto, SubmitQuizAttemptDto } from './student-lessons.dto';
+import { QuizAttemptDetailDto, QuizAttemptResultDto, StudentLessonDetailDto, StudentLessonsResponseDto, StudentQuizAttemptHistoryQueryDto, StudentQuizAttemptHistoryResponseDto, StudentQuizDto, SubmitQuizAttemptDto } from './student-lessons.dto';
 
 @ApiTags('student')
 @Controller('student')
@@ -36,6 +36,13 @@ export class StudentLessonsController {
   @ApiNotFoundResponse({ type: ApiErrorResponseDto })
   submit(@CurrentUser() user: AuthUser, @Param('quizId') quizId: string, @Body() input: SubmitQuizAttemptDto) {
     return this.lessons.submit(user, quizId, input.answers);
+  }
+
+  @Get('quiz-attempts')
+  @ApiOkResponse({ type: StudentQuizAttemptHistoryResponseDto })
+  @ApiBadRequestResponse({ type: ApiErrorResponseDto })
+  quizHistory(@CurrentUser() user: AuthUser, @Query() filters: StudentQuizAttemptHistoryQueryDto) {
+    return this.lessons.quizHistory(user, filters);
   }
 
   @Get('quiz-attempts/:attemptId')

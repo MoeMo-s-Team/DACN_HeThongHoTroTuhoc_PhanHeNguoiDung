@@ -13,6 +13,7 @@ const navigation = [
   { label: 'Phân tích AI', href: '/sinh-vien/phan-tich-ai' },
   { label: 'Nhiệm vụ', href: '/sinh-vien/nhiem-vu' },
   { label: 'Bài học', href: '/sinh-vien/bai-hoc' },
+  { label: 'Lịch sử Quiz', href: '/sinh-vien/lich-su-quiz' },
   { label: 'Tiến độ', href: '/sinh-vien/tien-do' },
   { label: 'Gửi phản hồi', href: '/phan-hoi/gui' },
 ];

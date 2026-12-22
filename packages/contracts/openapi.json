@@ -964,6 +964,102 @@
         ]
       }
     },
+    "/api/v1/student/quiz-attempts": {
+      "get": {
+        "operationId": "StudentLessonsController_quizHistory",
+        "parameters": [
+          {
+            "name": "lessonId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "submittedFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "submittedTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "classification",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "GOOD",
+                "NEEDS_REINFORCEMENT",
+                "PRIORITY"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentQuizAttemptHistoryResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "student"
+        ]
+      }
+    },
     "/api/v1/student/quiz-attempts/{attemptId}": {
       "get": {
         "operationId": "StudentLessonsController_attempt",
@@ -3713,6 +3809,83 @@
           "submittedAt",
           "review",
           "topicMastery"
+        ]
+      },
+      "StudentQuizAttemptHistoryItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "lessonId": {
+            "type": "string"
+          },
+          "lessonTitle": {
+            "type": "string"
+          },
+          "attemptNumber": {
+            "type": "number"
+          },
+          "score": {
+            "type": "number"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "classification": {
+            "type": "string",
+            "enum": [
+              "GOOD",
+              "NEEDS_REINFORCEMENT",
+              "PRIORITY"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "lessonId",
+          "lessonTitle",
+          "attemptNumber",
+          "score",
+          "submittedAt",
+          "classification"
+        ]
+      },
+      "StudentQuizAttemptHistoryLessonDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "StudentQuizAttemptHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentQuizAttemptHistoryItemDto"
+            }
+          },
+          "lessons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentQuizAttemptHistoryLessonDto"
+            }
+          }
+        },
+        "required": [
+          "items",
+          "lessons"
         ]
       },
       "AttemptLessonDto": {

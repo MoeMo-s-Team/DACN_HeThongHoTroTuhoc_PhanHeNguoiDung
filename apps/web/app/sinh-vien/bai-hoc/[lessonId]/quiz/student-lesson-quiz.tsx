@@ -22,7 +22,7 @@ export function StudentLessonQuiz({ lessonId }: Readonly<{ lessonId: string }>) 
       body: JSON.stringify({ answers: Object.entries(answers).map(([questionId, optionId]) => ({ questionId, optionId })) }),
     }),
     onSuccess: async (attempt) => {
-      await Promise.all(['dashboard', 'assessment-results', 'lessons'].map((key) => queryClient.invalidateQueries({ queryKey: ['student', key] })));
+      await Promise.all(['dashboard', 'assessment-results', 'lessons', 'quiz-attempts'].map((key) => queryClient.invalidateQueries({ queryKey: ['student', key] })));
       router.push('/sinh-vien/bai-hoc/' + lessonId + '/ket-qua/' + attempt.id);
     },
   });

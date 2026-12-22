@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { getStudentTopicMastery } from './student-topic-mastery.service';
 import { classifyAssessmentScore, masteryResultView } from './student-dashboard.service';
 import { StudentTasksService } from './student-tasks.service';
+import { StudentQuizAttemptHistoryQueryDto } from './student-lessons.dto';
 
 type Answer = { questionId: string; optionId: string };
 type Option = { id: string; label: string };
@@ -26,6 +27,10 @@ function notFound() {
 
 function invalidAnswers() {
   return new BadRequestException({ code: 'VALIDATION_ERROR', message: 'Mỗi câu hỏi cần đúng một đáp án hợp lệ.', details: null });
+}
+
+function invalidQuizHistoryRange() {
+  return new BadRequestException({ code: 'VALIDATION_ERROR', message: 'Khoảng thời gian không hợp lệ.', details: null });
 }
 
 function optionsOf(value: unknown): Option[] {
@@ -180,5 +185,46 @@ export class StudentLessonsService {
       review: attempt.review,
       topicMastery: masteryResultView(topicMastery),
     };
+  }
+
+  async quizHistory(user: AuthUser, filters: StudentQuizAttemptHistoryQueryDto) {
+    this.assertStudent(user);
+    const submittedFrom = filters.submittedFrom ? new Date(filters.submittedFrom) : null;
+    const submittedTo = filters.submittedTo ? new Date(filters.submittedTo) : null;
+    if (submittedFrom && submittedTo && submittedFrom > submittedTo) throw invalidQuizHistoryRange();
+
+    const attempts = await this.prisma.quizAttempt.findMany({
+      where: { studentId: user.id },
+      orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+      select: {
+        id: true,
+        quizId: true,
+        score: true,
+        submittedAt: true,
+        quiz: { select: { lesson: { select: { id: true, title: true } } } },
+      },
+    });
+    const lessons = [...new Map(attempts.map(({ quiz }) => [quiz.lesson.id, { id: quiz.lesson.id, title: quiz.lesson.title }])).values()];
+    const remainingAttemptNumbers = new Map<string, number>();
+    for (const attempt of attempts) remainingAttemptNumbers.set(attempt.quizId, (remainingAttemptNumbers.get(attempt.quizId) ?? 0) + 1);
+
+    const items = attempts.map((attempt) => {
+      const attemptNumber = remainingAttemptNumbers.get(attempt.quizId)!;
+      remainingAttemptNumbers.set(attempt.quizId, attemptNumber - 1);
+      return {
+        id: attempt.id,
+        lessonId: attempt.quiz.lesson.id,
+        lessonTitle: attempt.quiz.lesson.title,
+        attemptNumber,
+        score: Number(attempt.score),
+        submittedAt: attempt.submittedAt,
+        classification: classifyAssessmentScore(attempt.score),
+      };
+    }).filter((attempt) => (!filters.lessonId || attempt.lessonId === filters.lessonId)
+      && (!submittedFrom || attempt.submittedAt >= submittedFrom)
+      && (!submittedTo || attempt.submittedAt <= submittedTo)
+      && (!filters.classification || attempt.classification === filters.classification));
+
+    return { items, lessons };
   }
 }

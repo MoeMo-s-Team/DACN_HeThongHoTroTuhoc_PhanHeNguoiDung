@@ -212,6 +212,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/student/quiz-attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StudentLessonsController_quizHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/student/quiz-attempts/{attemptId}": {
         parameters: {
             query?: never;
@@ -789,6 +805,25 @@ export interface components {
             submittedAt: string;
             review: components["schemas"]["QuizReviewItemDto"][];
             topicMastery: components["schemas"]["AssessmentResultViewDto"];
+        };
+        StudentQuizAttemptHistoryItemDto: {
+            id: string;
+            lessonId: string;
+            lessonTitle: string;
+            attemptNumber: number;
+            score: number;
+            /** Format: date-time */
+            submittedAt: string;
+            /** @enum {string} */
+            classification: "GOOD" | "NEEDS_REINFORCEMENT" | "PRIORITY";
+        };
+        StudentQuizAttemptHistoryLessonDto: {
+            id: string;
+            title: string;
+        };
+        StudentQuizAttemptHistoryResponseDto: {
+            items: components["schemas"]["StudentQuizAttemptHistoryItemDto"][];
+            lessons: components["schemas"]["StudentQuizAttemptHistoryLessonDto"][];
         };
         AttemptLessonDto: {
             id: string;
@@ -2090,6 +2125,54 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    StudentLessonsController_quizHistory: {
+        parameters: {
+            query?: {
+                lessonId?: string;
+                submittedFrom?: string;
+                submittedTo?: string;
+                classification?: "GOOD" | "NEEDS_REINFORCEMENT" | "PRIORITY";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentQuizAttemptHistoryResponseDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

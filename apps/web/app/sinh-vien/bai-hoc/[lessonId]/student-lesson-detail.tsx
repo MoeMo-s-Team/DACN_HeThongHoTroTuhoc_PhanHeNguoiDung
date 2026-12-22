@@ -30,13 +30,6 @@ export function StudentLessonDetail({ lessonId }: Readonly<{ lessonId: string }>
             <Link href={'/sinh-vien/bai-hoc/' + lessonId + '/quiz'} className="inline-flex min-h-11 items-center border border-ink bg-accent px-4 py-2 font-semibold hover:bg-teal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2">Làm Quiz</Link>
             <Link href="/sinh-vien/bai-hoc" className="inline-flex min-h-11 items-center border border-ink px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">Danh sách bài học</Link>
           </div>}
-          {!!query.data.quiz?.attempts.length && <section>
-            <h2 className="text-xl font-bold">Lịch sử Quiz</h2>
-            <ul className="mt-3 grid gap-2">{query.data.quiz.attempts.map((attempt, index) => <li key={attempt.id} className="flex flex-wrap items-center justify-between gap-3 border border-ink bg-white p-3">
-              <span>Lần {query.data.quiz!.attempts.length - index} · {new Date(attempt.submittedAt).toLocaleString('vi-VN')} · {attempt.score}%</span>
-              <Link className="min-h-11 content-center underline" href={'/sinh-vien/bai-hoc/' + lessonId + '/ket-qua/' + attempt.id}>Xem kết quả</Link>
-            </li>)}</ul>
-          </section>}
         </article>
       </>}
     </section>

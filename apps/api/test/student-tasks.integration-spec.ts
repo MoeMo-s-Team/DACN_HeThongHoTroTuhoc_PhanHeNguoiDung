@@ -31,6 +31,7 @@ describe('Student tasks API (PostgreSQL)', () => {
   let prisma: PrismaService;
   let jwt: JwtService;
   let studentToken: string;
+  let otherStudentToken: string;
   const now = new Date();
   const isoOffset = (milliseconds: number) => new Date(now.getTime() + milliseconds);
 
@@ -50,6 +51,12 @@ describe('Student tasks API (PostgreSQL)', () => {
       .send({ answers: questionIds.map((questionId, index) => ({ questionId, optionId: index < correctAnswers ? 'correct' : 'wrong' })) });
   }
 
+  function quizHistory(filters: Record<string, string> = {}, accessToken = studentToken) {
+    const query = new URLSearchParams(filters).toString();
+    return request(app.getHttpServer()).get('/api/v1/student/quiz-attempts' + (query ? `?${query}` : ''))
+      .set('Authorization', `Bearer ${accessToken}`);
+  }
+
   beforeAll(async () => {
     const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = module.createNestApplication();
@@ -59,6 +66,7 @@ describe('Student tasks API (PostgreSQL)', () => {
     prisma = app.get(PrismaService);
     jwt = app.get(JwtService);
     studentToken = await token(ids.student);
+    otherStudentToken = await token(ids.otherStudent);
 
     await prisma.quizAttempt.deleteMany({ where: { quizId: ids.quiz } });
     await prisma.quiz.deleteMany({ where: { id: ids.quiz } });
@@ -142,9 +150,46 @@ describe('Student tasks API (PostgreSQL)', () => {
 
   beforeEach(async () => {
     await prisma.quizAttempt.deleteMany({ where: { quizId: ids.quiz } });
+    await prisma.lesson.update({ where: { id: ids.lesson }, data: { isPublished: true } });
     await prisma.assessmentResult.deleteMany({ where: { studentId: ids.student, topicId: ids.topic } });
     await prisma.studyPlan.update({ where: { id: ids.ownPlan }, data: { status: 'ACTIVE', endDate: isoOffset(30 * 86_400_000) } });
     await prisma.studyTask.updateMany({ where: { studyPlanId: ids.ownPlan }, data: { status: 'TODO', completedAt: null } });
+  });
+
+  it('lists owned quiz attempts with stable numbering and filter options, including unpublished lessons', async () => {
+    const first = await submitQuiz(2).expect(201);
+    const second = await submitQuiz(3).expect(201);
+    const third = await submitQuiz(5).expect(201);
+    await prisma.quizAttempt.update({ where: { id: first.body.id }, data: { submittedAt: new Date('2026-12-20T12:00:00.000Z') } });
+    await prisma.quizAttempt.update({ where: { id: second.body.id }, data: { submittedAt: new Date('2026-12-21T12:00:00.000Z') } });
+    await prisma.quizAttempt.update({ where: { id: third.body.id }, data: { submittedAt: new Date('2026-12-22T12:00:00.000Z') } });
+    const other = await submitQuiz(2, otherStudentToken).expect(201);
+
+    const history = await quizHistory().expect(200);
+    expect(history.body.items.map((item: { id: string; attemptNumber: number; classification: string }) => [item.id, item.attemptNumber, item.classification])).toEqual([
+      [third.body.id, 3, 'GOOD'], [second.body.id, 2, 'NEEDS_REINFORCEMENT'], [first.body.id, 1, 'PRIORITY'],
+    ]);
+    expect(history.body.lessons).toEqual([{ id: ids.lesson, title: 'Quiz lesson' }]);
+
+    const byLesson = await quizHistory({ lessonId: ids.lesson }).expect(200);
+    expect(byLesson.body.items.map((item: { id: string }) => item.id)).toEqual([third.body.id, second.body.id, first.body.id]);
+    const byDate = await quizHistory({ submittedFrom: '2026-12-21T12:00:00.000Z', submittedTo: '2026-12-21T12:00:00.000Z' }).expect(200);
+    expect(byDate.body.items.map((item: { id: string; attemptNumber: number }) => [item.id, item.attemptNumber])).toEqual([[second.body.id, 2]]);
+    const byClassification = await quizHistory({ classification: 'GOOD' }).expect(200);
+    expect(byClassification.body.items.map((item: { id: string; attemptNumber: number }) => [item.id, item.attemptNumber])).toEqual([[third.body.id, 3]]);
+    expect(byClassification.body.lessons).toEqual(history.body.lessons);
+
+    const otherHistory = await quizHistory({}, otherStudentToken).expect(200);
+    expect(otherHistory.body.items.map((item: { id: string; attemptNumber: number }) => [item.id, item.attemptNumber])).toEqual([[other.body.id, 1]]);
+    const emptyHistory = await quizHistory({}, await token(ids.emptyStudent)).expect(200);
+    expect(emptyHistory.body).toEqual({ items: [], lessons: [] });
+
+    await prisma.lesson.update({ where: { id: ids.lesson }, data: { isPublished: false } });
+    const unpublishedHistory = await quizHistory({ classification: 'GOOD' }).expect(200);
+    expect(unpublishedHistory.body.items).toEqual([expect.objectContaining({ id: third.body.id, lessonTitle: 'Quiz lesson' })]);
+    expect(unpublishedHistory.body.lessons).toEqual([{ id: ids.lesson, title: 'Quiz lesson' }]);
+
+    await quizHistory({ submittedFrom: '2026-12-22T00:00:00.000Z', submittedTo: '2026-12-21T00:00:00.000Z' }).expect(400);
   });
 
   it('requires an active Student for listing and updates', async () => {
