@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import type { components } from '@dacn/contracts';
@@ -16,6 +16,7 @@ import {
 } from '../../../teacher-ui';
 import { ClassNavigation } from '../../../class-navigation';
 import { reportStudentLabel, reportStudentNames } from '../../../report-student-labels';
+import { PracticeForm, type AiPracticeSource } from '../../../practice-form';
 
 type HistoryListResponse = components['schemas']['TeacherHistoryResponseDto'];
 type HistoryDetailResponse = components['schemas']['TeacherHistoryDetailDto'];
@@ -37,6 +38,12 @@ function snapshotRows(value: unknown) {
   return Array.isArray(value) ? value.map(snapshotRecord) : [];
 }
 
+function validRecommendation(value: unknown): value is { title: string; description: string } {
+  const item = snapshotRecord(value);
+  return typeof item.title === 'string' && item.title.trim().length > 0
+    && typeof item.description === 'string' && item.description.trim().length > 0;
+}
+
 function snapshotTopicNames(value: unknown) {
   const names = new Map<string, string>();
   for (const entry of snapshotRows(value)) {
@@ -52,10 +59,12 @@ function ReportDetailDialog({
   classId,
   reportId,
   onClose,
+  onCreatePractice,
 }: Readonly<{
   classId: string;
   reportId: string;
   onClose: () => void;
+  onCreatePractice: (source: AiPracticeSource) => void;
 }>) {
   const query = useQuery({
     queryKey: ['teacher', 'class', classId, 'report', reportId],
@@ -72,6 +81,7 @@ function ReportDetailDialog({
     needsAttentionStudents?: string[];
     recommendations?: Array<{ title: string; description: string }>;
   } | undefined;
+  const recommendations = Array.isArray(analysis?.recommendations) ? analysis.recommendations : [];
   const topicNames = snapshotTopicNames(report?.inputSnapshot.topicAverageScores);
   const topicScores = snapshotRows(report?.inputSnapshot.topicAverageScores);
   const attentionStudents = snapshotRows(report?.inputSnapshot.needsAttentionStudents);
@@ -208,14 +218,19 @@ function ReportDetailDialog({
               </div>
             )}
 
-            {analysis.recommendations && analysis.recommendations.length > 0 && (
+            {recommendations.length > 0 && (
               <div className="border border-ink bg-white p-4">
                 <h3 className="text-sm font-bold text-ink uppercase tracking-wider">Đề xuất can thiệp sư phạm</h3>
                 <div className="mt-3 space-y-3">
-                  {analysis.recommendations.map((rec, i) => (
+                  {recommendations.map((rec, i) => (
                     <div key={i} className="border-l-2 border-teal pl-3">
-                      <p className="font-semibold text-sm text-ink">{rec.title}</p>
-                      <p className="mt-1 text-xs text-ink/80">{rec.description}</p>
+                      <p className="font-semibold text-sm text-ink">{snapshotText(snapshotRecord(rec).title)}</p>
+                      <p className="mt-1 text-xs text-ink/80">{snapshotText(snapshotRecord(rec).description)}</p>
+                      {validRecommendation(rec) && (
+                        <button type="button" className={`${teacherButton} mt-3`} onClick={() => onCreatePractice({ reportId, index: i, title: rec.title, description: rec.description })}>
+                          Tạo đề xuất luyện tập
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -230,6 +245,10 @@ function ReportDetailDialog({
 
 export function ClassHistory({ classId }: Readonly<{ classId: string }>) {
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
+  const [practiceSource, setPracticeSource] = useState<AiPracticeSource>();
+  const [practiceGeneration, setPracticeGeneration] = useState(0);
+  const [practiceNotice, setPracticeNotice] = useState('');
+  const practiceRegion = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(1);
   const reportsPath = `/teacher/classes/${classId}/analysis-reports`;
 
@@ -246,6 +265,20 @@ export function ClassHistory({ classId }: Readonly<{ classId: string }>) {
 
   const data = query.data;
   const className = classes.data?.items?.find((item) => item.id === classId)?.name ?? classId;
+  useEffect(() => {
+    if (practiceSource) {
+      practiceRegion.current?.focus();
+      practiceRegion.current?.scrollIntoView?.({ block: 'start' });
+    }
+  }, [practiceSource, practiceGeneration]);
+
+  function createPractice(source: AiPracticeSource) {
+    if (practiceSource && !window.confirm('Mở form cho đề xuất khác? Hãy lưu nội dung đang soạn trước.')) return;
+    setSelectedReportId(null);
+    setPracticeSource(source);
+    setPracticeGeneration((value) => value + 1);
+    setPracticeNotice('');
+  }
 
   return (
     <>
@@ -328,7 +361,27 @@ export function ClassHistory({ classId }: Readonly<{ classId: string }>) {
           classId={classId}
           reportId={selectedReportId}
           onClose={() => setSelectedReportId(null)}
+          onCreatePractice={createPractice}
         />
+      )}
+      {practiceNotice && <p role="status" className="mt-4">{practiceNotice}</p>}
+      {practiceSource && (
+        <div ref={practiceRegion} tabIndex={-1} className="mt-8 focus:outline-none">
+          <p className="mb-4 border-l-4 border-teal bg-white p-4 text-sm">
+            Nội dung tham khảo từ báo cáo đã lưu. Hãy chọn lại sinh viên và chủ đề theo tình hình hiện tại trước khi gửi.
+          </p>
+          <PracticeForm
+            key={`${practiceSource.reportId}:${practiceSource.index}:${practiceGeneration}`}
+            classId={classId}
+            ai={practiceSource}
+            onSaved={() => {}}
+            onPublished={() => {
+              setPracticeSource(undefined);
+              setPracticeNotice('Đã gửi đề xuất cho sinh viên.');
+            }}
+            onClose={() => setPracticeSource(undefined)}
+          />
+        </div>
       )}
     </>
   );

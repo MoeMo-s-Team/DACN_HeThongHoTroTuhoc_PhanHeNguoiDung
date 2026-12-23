@@ -28,6 +28,7 @@ function run(command: string, args: string[], databaseUrl: string) {
     cwd: process.cwd(),
     encoding: 'utf8',
     env: { ...process.env, DATABASE_URL: databaseUrl },
+    shell: process.platform === 'win32',
   });
   return { status: result.status, error: result.error?.message, output: `${result.stdout ?? ''}${result.stderr ?? ''}`.slice(-1200) };
 }

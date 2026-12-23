@@ -29,6 +29,7 @@ export function PracticeAssignments({ classId }: Readonly<{ classId: string }>) 
   const [selected, setSelected] = useState<TeacherPractice>();
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
+  const [followUp, setFollowUp] = useState('');
   const [topicId, setTopicId] = useState('');
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
@@ -43,10 +44,10 @@ export function PracticeAssignments({ classId }: Readonly<{ classId: string }>) 
     retry: false,
   });
   const list = useQuery({
-    queryKey: ['teacher', 'practice-list', classId, q, status, topicId, page],
+    queryKey: ['teacher', 'practice-list', classId, q, status, followUp, topicId, page],
     queryFn: () =>
       apiRequest<List>(
-        `${base}?${new URLSearchParams({ q, page: String(page), limit: '10', ...(status ? { status } : {}), ...(topicId ? { topicId } : {}) })}`,
+        `${base}?${new URLSearchParams({ q, page: String(page), limit: '10', ...(status ? { status } : {}), ...(followUp ? { followUp } : {}), ...(topicId ? { topicId } : {}) })}`,
       ),
     retry: false,
   });
@@ -118,7 +119,7 @@ export function PracticeAssignments({ classId }: Readonly<{ classId: string }>) 
         />
       )}
       <section className="mt-6 space-y-4">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <label>
             Tìm sinh viên hoặc tiêu đề
             <input
@@ -129,6 +130,22 @@ export function PracticeAssignments({ classId }: Readonly<{ classId: string }>) 
                 setPage(1);
               }}
             />
+          </label>
+          <label>
+            Theo dõi
+            <select
+              className={practiceInput}
+              value={followUp}
+              onChange={(e) => {
+                setFollowUp(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Tất cả</option>
+              <option value="AWAITING_CONFIRMATION">Chưa tự xác nhận</option>
+              <option value="CUSTOM_NOT_ATTEMPTED">Quiz tự tạo chưa có lượt làm</option>
+              <option value="CONFIRMED">Đã tự xác nhận</option>
+            </select>
           </label>
           <label>
             Trạng thái
@@ -167,6 +184,7 @@ export function PracticeAssignments({ classId }: Readonly<{ classId: string }>) 
             </select>
           </label>
         </div>
+        {list.data && <p className="text-sm text-ink/70">{list.data.meta.total} kết quả</p>}
         {list.isPending && <p role="status">Đang tải đề xuất…</p>}
         {(list.isError || error) && (
           <div role="alert">
@@ -192,7 +210,7 @@ export function PracticeAssignments({ classId }: Readonly<{ classId: string }>) 
                 ? `Đã tự xác nhận lúc ${new Date(row.completedAt).toLocaleString('vi-VN')}`
                 : 'Chưa tự xác nhận'}{' '}
               ·{' '}
-              {row.quizMode === 'LESSON' ? 'Điểm quiz bài học sau khi gửi' : 'Điểm quiz luyện tập'}:{' '}
+              {row.quizMode === 'LESSON' ? 'Quiz bài học đã ngừng hỗ trợ trong đề xuất · Điểm luyện tập' : 'Điểm quiz luyện tập'}:{' '}
               {row.latestScore ?? 'N/A'}/100
             </p>
             <button type="button" className={practiceButton} onClick={() => void open(row.id)}>

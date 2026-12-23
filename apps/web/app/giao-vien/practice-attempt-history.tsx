@@ -12,12 +12,10 @@ type History = components['schemas']['PracticeTeacherAttemptListDto'];
 export function PracticeAttemptHistory({
   classId,
   recommendationId,
-  lessonQuiz,
   onRefresh,
 }: Readonly<{
   classId: string;
   recommendationId: string;
-  lessonQuiz: boolean;
   onRefresh: () => Promise<void>;
 }>) {
   const [page, setPage] = useState(1);
@@ -50,11 +48,6 @@ export function PracticeAttemptHistory({
         </button>
       </div>
       <p className="text-sm text-ink/70">Các lần nộp được giữ riêng, hiển thị mới nhất trước.</p>
-      {lessonQuiz && (
-        <p className="text-sm text-ink/70">
-          Lịch sử quiz bài học của sinh viên từ lúc gửi đề xuất. Một lần làm có thể xuất hiện ở nhiều đề xuất dùng cùng quiz.
-        </p>
-      )}
       {query.isPending && <p role="status">Đang tải lịch sử làm quiz…</p>}
       {(query.isError || error) && (
         <div role="alert">

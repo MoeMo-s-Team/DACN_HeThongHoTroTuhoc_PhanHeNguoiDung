@@ -6,6 +6,8 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { MVP_COURSE_ID } from '../src/common/mvp-course';
+import { getStudentTopicMasterySnapshot } from '../src/student/student-topic-mastery.service';
 
 describe('CP011 practice recommendations (PostgreSQL)', () => {
   let app: NestExpressApplication;
@@ -50,7 +52,8 @@ describe('CP011 practice recommendations (PostgreSQL)', () => {
     topicId: topic,
     title: 'Review SQL',
     instructions: 'Read, practice and quiz',
-    lessonId,
+    lessonId: null,
+    selectedQuizId: null,
     quizMode: 'CUSTOM',
     customQuiz: quiz,
     expectedMinutes: 30,
@@ -165,6 +168,55 @@ describe('CP011 practice recommendations (PostgreSQL)', () => {
     await app?.close();
   });
 
+  it('filters Teacher follow-up across published custom attempts and confirmations without changing Student list contract', async () => {
+    const marker = `Followup ${randomUUID()}`;
+    const attempted = await publish({ title: marker });
+    const confirmed = await publish({ title: marker });
+    const withoutQuiz = await publish({ title: marker, quizMode: 'NONE' });
+    await request(app.getHttpServer()).post(base).auth(teacherToken, { type: 'bearer' })
+      .send({ ...body(), title: marker }).expect(201);
+    await request(app.getHttpServer()).post(`${sbase}/${attempted.id}/quiz-attempts`)
+      .auth(studentToken, { type: 'bearer' }).send({ requestId: randomUUID(), answers: [
+        { questionId: 'q1', optionIds: ['A', 'B'] }, { questionId: 'q2', optionIds: ['C'] },
+      ] }).expect(201);
+    await request(app.getHttpServer()).post(`${sbase}/${confirmed.id}/complete`)
+      .auth(studentToken, { type: 'bearer' }).expect(200);
+    const expected = [
+      ['AWAITING_CONFIRMATION', [attempted.id, withoutQuiz.id]],
+      ['CUSTOM_NOT_ATTEMPTED', [confirmed.id]],
+      ['CONFIRMED', [confirmed.id]],
+    ] as const;
+    for (const [followUp, ids] of expected) {
+      const response = await request(app.getHttpServer()).get(base)
+        .query({ q: marker, followUp, page: 1, limit: 1 })
+        .auth(teacherToken, { type: 'bearer' }).expect(200);
+      expect(response.body.meta.total).toBe(ids.length);
+      const all = await request(app.getHttpServer()).get(base)
+        .query({ q: marker, followUp, page: 1, limit: 10 })
+        .auth(teacherToken, { type: 'bearer' }).expect(200);
+      expect(all.body.items.map((row: { id: string }) => row.id).sort()).toEqual([...ids].sort());
+    }
+    const combined = await request(app.getHttpServer()).get(base)
+      .query({ q: marker, followUp: 'CONFIRMED', status: 'PUBLISHED', topicId: topic, studentId: student })
+      .auth(teacherToken, { type: 'bearer' }).expect(200);
+    expect(combined.body.meta.total).toBe(1);
+    expect(combined.body.items[0].id).toBe(confirmed.id);
+    const incompatible = await request(app.getHttpServer()).get(base)
+      .query({ q: marker, followUp: 'CONFIRMED', status: 'DRAFT', topicId: topic, studentId: student })
+      .auth(teacherToken, { type: 'bearer' }).expect(200);
+    expect(incompatible.body.meta.total).toBe(0);
+    expect(incompatible.body.items).toEqual([]);
+    await request(app.getHttpServer()).get(base).query({ followUp: 'CONFIRMED' })
+      .auth(otherToken, { type: 'bearer' }).expect(403);
+    await request(app.getHttpServer()).get(base).query({ q: marker, followUp: 'UNKNOWN' })
+      .auth(teacherToken, { type: 'bearer' }).expect(400);
+    await request(app.getHttpServer()).get(sbase).query({ followUp: 'CONFIRMED' })
+      .auth(studentToken, { type: 'bearer' }).expect(400);
+    const unchanged = await request(app.getHttpServer()).get(base).query({ q: marker })
+      .auth(teacherToken, { type: 'bearer' }).expect(200);
+    expect(unchanged.body.meta.total).toBe(4);
+  });
+
   it('shows Teacher history of every custom retake without inflating transport retries or leaking private fields', async () => {
     const row = await publish();
     const historyPath = `${base}/${row.id}/quiz-attempts`;
@@ -214,34 +266,139 @@ describe('CP011 practice recommendations (PostgreSQL)', () => {
     expect(latest.body.latestScore).toBe(100);
   });
 
-  it('limits Teacher Lesson history to this Student and selected Quiz since publication with stable tied ordering', async () => {
-    const row = await publish({ quizMode: 'LESSON', selectedQuizId: lessonQuizId });
-    const sameTime = new Date(Date.parse(row.publishedAt) + 1000);
-    const tiedIds = [randomUUID(), randomUUID()].sort();
-    const foreignLesson = randomUUID();
-    const foreignQuiz = randomUUID();
-    await prisma.lesson.create({ data: { id: foreignLesson, topicId: topic, title: 'Other quiz resource', description: '', theoryContent: '', exampleContent: '', quiz: { create: { id: foreignQuiz, title: 'Other quiz' } } } });
+  it('retires shared legacy lesson links without changing actual lesson attempt history', async () => {
+    const first = await publish({ quizMode: 'NONE' });
+    const second = await publish({ quizMode: 'CUSTOM' });
+    for (const row of [first, second]) {
+      await prisma.practiceRecommendation.update({
+        where: { id: row.id },
+        data: { quizMode: 'LESSON', lessonId, selectedQuizId: lessonQuizId },
+      });
+    }
+    const assertRetired = async () => {
+      for (const row of [first, second]) {
+        const detail = await request(app.getHttpServer()).get(`${base}/${row.id}`).auth(teacherToken, { type: 'bearer' }).expect(200);
+        expect(detail.body).toMatchObject({ quizMode: 'LESSON', lessonId, selectedQuizId: lessonQuizId, latestScore: null });
+        const history = await request(app.getHttpServer()).get(`${base}/${row.id}/quiz-attempts`).auth(teacherToken, { type: 'bearer' }).expect(200);
+        expect(history.body.items).toEqual([]);
+        expect(history.body.meta.total).toBe(0);
+      }
+      const list = await request(app.getHttpServer()).get(base).auth(teacherToken, { type: 'bearer' }).expect(200);
+      for (const row of [first, second]) expect(list.body.items.find((item: { id: string }) => item.id === row.id).latestScore).toBeNull();
+    };
+    await assertRetired();
+    await prisma.quizAttempt.create({ data: { studentId: student, quizId: lessonQuizId, score: 100, correctAnswers: 1, totalQuestions: 1, review: [] } });
+    const before = await prisma.quizAttempt.findMany({ where: { studentId: student, quizId: lessonQuizId } });
+    await assertRetired();
+    expect(await prisma.quizAttempt.findMany({ where: { studentId: student, quizId: lessonQuizId } })).toEqual(before);
+  });
+
+  it('rejects lesson authoring and requires explicit conversion of a legacy READY draft', async () => {
+    for (const patch of [{ quizMode: 'LESSON' }, { lessonId }, { selectedQuizId: lessonQuizId }]) {
+      await request(app.getHttpServer()).post(base).auth(teacherToken, { type: 'bearer' })
+        .send({ ...body(), ...patch }).expect(400);
+    }
+    const fresh = await request(app.getHttpServer()).post(base).auth(teacherToken, { type: 'bearer' })
+      .send(body()).expect(201);
+    const ready = await request(app.getHttpServer()).patch(`${base}/${fresh.body.id}`)
+      .auth(teacherToken, { type: 'bearer' }).send({ version: fresh.body.version, status: 'READY' }).expect(200);
+    await prisma.practiceRecommendation.update({ where: { id: ready.body.id }, data: { quizMode: 'LESSON', lessonId, selectedQuizId: lessonQuizId } });
+    await request(app.getHttpServer()).post(`${base}/${ready.body.id}/publish`)
+      .auth(teacherToken, { type: 'bearer' }).send({ version: ready.body.version }).expect(400);
+    const draft = await request(app.getHttpServer()).patch(`${base}/${ready.body.id}`)
+      .auth(teacherToken, { type: 'bearer' }).send({ version: ready.body.version, status: 'DRAFT' }).expect(200);
+    expect(draft.body).toMatchObject({ quizMode: 'LESSON', lessonId, selectedQuizId: lessonQuizId });
+    await request(app.getHttpServer()).patch(`${base}/${ready.body.id}`)
+      .auth(teacherToken, { type: 'bearer' }).send({ version: draft.body.version, status: 'READY' }).expect(400);
+    const converted = await request(app.getHttpServer()).patch(`${base}/${ready.body.id}`)
+      .auth(teacherToken, { type: 'bearer' }).send({ version: draft.body.version, quizMode: 'NONE', lessonId: null, selectedQuizId: null }).expect(200);
+    expect(converted.body).toMatchObject({ quizMode: 'NONE', lessonId: null, selectedQuizId: null });
+    const cleanReady = await request(app.getHttpServer()).patch(`${base}/${ready.body.id}`)
+      .auth(teacherToken, { type: 'bearer' }).send({ version: converted.body.version, status: 'READY' }).expect(200);
+    await request(app.getHttpServer()).post(`${base}/${ready.body.id}/publish`)
+      .auth(teacherToken, { type: 'bearer' }).send({ version: cleanReady.body.version }).expect(200);
+  });
+
+  it.each(['NONE', 'CUSTOM'])('clears stale lesson references on an explicit %s draft save', async (quizMode) => {
+    const created = await request(app.getHttpServer()).post(base).auth(teacherToken, { type: 'bearer' })
+      .send({ ...body(), quizMode }).expect(201);
+    await prisma.practiceRecommendation.update({ where: { id: created.body.id }, data: { lessonId, selectedQuizId: lessonQuizId } });
+    const stale = await request(app.getHttpServer()).get(`${base}/${created.body.id}`)
+      .auth(teacherToken, { type: 'bearer' }).expect(200);
+    expect(stale.body).toMatchObject({ quizMode, lessonId, selectedQuizId: lessonQuizId });
+    const saved = await request(app.getHttpServer()).patch(`${base}/${created.body.id}`)
+      .auth(teacherToken, { type: 'bearer' }).send({ version: stale.body.version, lessonId: null, selectedQuizId: null }).expect(200);
+    expect(saved.body).toMatchObject({ quizMode, lessonId: null, selectedQuizId: null });
+  });
+
+  it('keeps custom attempts and completion isolated from populated mastery, then updates mastery through the lesson quiz', async () => {
+    const isolatedTopic = randomUUID();
+    const isolatedLesson = randomUUID();
+    const isolatedQuiz = randomUUID();
+    const questionId = randomUUID();
+    const planId = randomUUID();
+    const taskId = randomUUID();
+    const existingCourse = await prisma.course.findUnique({ where: { id: MVP_COURSE_ID } });
     try {
-      await prisma.quizAttempt.createMany({ data: [
-        { id: tiedIds[0], studentId: student, quizId: lessonQuizId, score: 25, correctAnswers: 1, totalQuestions: 4, review: [], submittedAt: sameTime },
-        { id: tiedIds[1], studentId: student, quizId: lessonQuizId, score: 75, correctAnswers: 3, totalQuestions: 4, review: [], submittedAt: sameTime },
-        { studentId: student, quizId: lessonQuizId, score: 100, correctAnswers: 4, totalQuestions: 4, review: [], submittedAt: new Date(Date.parse(row.publishedAt) - 1000) },
-        { studentId: other, quizId: lessonQuizId, score: 100, correctAnswers: 4, totalQuestions: 4, review: [], submittedAt: sameTime },
-        { studentId: student, quizId: foreignQuiz, score: 100, correctAnswers: 4, totalQuestions: 4, review: [], submittedAt: sameTime },
-      ] });
-      const before = await prisma.quizAttempt.findMany({ where: { quizId: lessonQuizId }, orderBy: { id: 'asc' } });
-      const history = await request(app.getHttpServer()).get(`${base}/${row.id}/quiz-attempts?limit=1`)
+      if (!existingCourse) await prisma.course.create({ data: { id: MVP_COURSE_ID, name: 'MVP isolation course' } });
+      await prisma.topic.create({ data: { id: isolatedTopic, courseId: MVP_COURSE_ID, name: `Isolation ${isolatedTopic}` } });
+      await prisma.lesson.create({ data: {
+        id: isolatedLesson, topicId: isolatedTopic, title: 'Mastery lesson', description: '', theoryContent: '', exampleContent: '',
+        quiz: { create: { id: isolatedQuiz, title: 'Mastery quiz', questions: { create: {
+          id: questionId, prompt: 'Correct option?', options: [{ id: 'A', label: 'A' }, { id: 'B', label: 'B' }], correctOptionId: 'A', explanation: '', position: 1,
+        } } } },
+      } });
+      await prisma.assessmentResult.create({ data: { studentId: student, topicId: isolatedTopic, score: 40, evaluatedAt: new Date() } });
+      await prisma.quizAttempt.create({ data: { studentId: student, quizId: isolatedQuiz, score: 0, correctAnswers: 0, totalQuestions: 1, review: [] } });
+      await prisma.studyPlan.create({ data: {
+        id: planId, studentId: student, title: 'Isolation plan', goal: 'Review', availableMinutesPerWeek: 60,
+        startDate: new Date('2026-12-01'), endDate: new Date('2027-02-01'), status: 'ACTIVE',
+      } });
+      await prisma.studyTask.create({ data: {
+        id: taskId, studyPlanId: planId, topicId: isolatedTopic, title: 'Review topic', goal: 'Master topic', expectedMinutes: 30,
+        dueDate: new Date('2027-01-10'), priority: 'MEDIUM', status: 'TODO',
+      } });
+      const row = await publish({ topicId: isolatedTopic });
+      const beforeMastery = (await getStudentTopicMasterySnapshot(prisma, student)).find((item) => item.topic.id === isolatedTopic);
+      const beforeAssessment = await prisma.assessmentResult.findMany({ where: { studentId: student, topicId: isolatedTopic } });
+      const beforeLessonAttempts = await prisma.quizAttempt.findMany({ where: { studentId: student, quizId: isolatedQuiz } });
+      const beforeTask = await prisma.studyTask.findUniqueOrThrow({ where: { id: taskId } });
+      const submission = { requestId: randomUUID(), answers: [
+        { questionId: 'q1', optionIds: ['A', 'B'] }, { questionId: 'q2', optionIds: ['C'] },
+      ] };
+      const first = await request(app.getHttpServer()).post(`${sbase}/${row.id}/quiz-attempts`)
+        .auth(studentToken, { type: 'bearer' }).send(submission).expect(201);
+      expect(first.body.score).toBe(100);
+      const retry = await request(app.getHttpServer()).post(`${sbase}/${row.id}/quiz-attempts`)
+        .auth(studentToken, { type: 'bearer' }).send(submission).expect(201);
+      expect(retry.body.id).toBe(first.body.id);
+      await request(app.getHttpServer()).post(`${sbase}/${row.id}/quiz-attempts`)
+        .auth(studentToken, { type: 'bearer' }).send({ ...submission, requestId: randomUUID() }).expect(201);
+      const history = await request(app.getHttpServer()).get(`${base}/${row.id}/quiz-attempts`)
         .auth(teacherToken, { type: 'bearer' }).expect(200);
       expect(history.body.meta.total).toBe(2);
-      expect(history.body.items).toEqual([{ id: tiedIds[1], attemptNumber: 2, submittedAt: sameTime.toISOString(), score: 75, correctAnswers: 3, totalQuestions: 4 }]);
-      const older = await request(app.getHttpServer()).get(`${base}/${row.id}/quiz-attempts?limit=1&page=2`)
-        .auth(teacherToken, { type: 'bearer' }).expect(200);
-      expect(older.body.items).toEqual([{ id: tiedIds[0], attemptNumber: 1, submittedAt: sameTime.toISOString(), score: 25, correctAnswers: 1, totalQuestions: 4 }]);
-      expect(await prisma.quizAttempt.findMany({ where: { quizId: lessonQuizId }, orderBy: { id: 'asc' } })).toEqual(before);
+      await request(app.getHttpServer()).post(`${sbase}/${row.id}/complete`).auth(studentToken, { type: 'bearer' }).expect(200);
+      expect((await getStudentTopicMasterySnapshot(prisma, student)).find((item) => item.topic.id === isolatedTopic)).toEqual(beforeMastery);
+      expect(await prisma.assessmentResult.findMany({ where: { studentId: student, topicId: isolatedTopic } })).toEqual(beforeAssessment);
+      expect(await prisma.quizAttempt.findMany({ where: { studentId: student, quizId: isolatedQuiz } })).toEqual(beforeLessonAttempts);
+      expect(await prisma.studyTask.findUniqueOrThrow({ where: { id: taskId } })).toEqual(beforeTask);
+      const actual = await request(app.getHttpServer()).post(`/api/v1/student/quizzes/${isolatedQuiz}/attempts`)
+        .auth(studentToken, { type: 'bearer' }).send({ answers: [{ questionId, optionId: 'A' }] }).expect(201);
+      expect(actual.body.topicMastery.score).toBe(82);
+      expect(await prisma.quizAttempt.count({ where: { studentId: student, quizId: isolatedQuiz } })).toBe(2);
+      expect((await prisma.studyTask.findUniqueOrThrow({ where: { id: taskId } })).status).toBe('COMPLETED');
+      expect(await prisma.assessmentResult.findMany({ where: { studentId: student, topicId: isolatedTopic } })).toEqual(beforeAssessment);
     } finally {
-      await prisma.quizAttempt.deleteMany({ where: { OR: [{ quizId: foreignQuiz }, { studentId: other, quizId: lessonQuizId }] } });
-      await prisma.quiz.delete({ where: { id: foreignQuiz } });
-      await prisma.lesson.delete({ where: { id: foreignLesson } });
+      await prisma.practiceRecommendation.deleteMany({ where: { topicId: isolatedTopic, teacherId: teacher } });
+      await prisma.studyTask.deleteMany({ where: { studyPlanId: planId } });
+      await prisma.studyPlan.deleteMany({ where: { id: planId } });
+      await prisma.quizAttempt.deleteMany({ where: { studentId: student, quizId: isolatedQuiz } });
+      await prisma.assessmentResult.deleteMany({ where: { studentId: student, topicId: isolatedTopic } });
+      await prisma.quizQuestion.deleteMany({ where: { quizId: isolatedQuiz } });
+      await prisma.quiz.deleteMany({ where: { id: isolatedQuiz } });
+      await prisma.lesson.deleteMany({ where: { id: isolatedLesson } });
+      await prisma.topic.deleteMany({ where: { id: isolatedTopic } });
+      if (!existingCourse) await prisma.course.delete({ where: { id: MVP_COURSE_ID } });
     }
   });
 
@@ -339,7 +496,7 @@ describe('CP011 practice recommendations (PostgreSQL)', () => {
     expect(JSON.stringify(received.body)).not.toContain('correctOptionIds');
     expect(JSON.stringify(received.body)).not.toContain('explanation');
     expect(received.body).not.toHaveProperty('sourceReportId');
-    expect(received.body.lessonId).toBe(lessonId);
+    expect(received.body.lessonId).toBeNull();
     expect(received.body.attachment.filename).toBe('practice.pdf');
     expect(received.body.instructions).toBe('Read, practice and quiz');
     await request(app.getHttpServer())
@@ -726,5 +883,26 @@ describe('CP011 practice recommendations (PostgreSQL)', () => {
       .auth(teacherToken, { type: 'bearer' })
       .send({ analysisRef: expiredRef })
       .expect(409);
+    const detail = await request(app.getHttpServer())
+      .get(`/api/v1/teacher/classes/${classId}/analysis-reports/${saved.body.id}`)
+      .auth(teacherToken, { type: 'bearer' }).expect(200);
+    expect(detail.body.analysisResult.recommendations[0]).toEqual(analysisResult.recommendations[0]);
+    const logCount = await prisma.aIRequestLog.count();
+    const historicalInput = { ...body(), requestId: randomUUID(), title: 'From saved history', sourceReportId: saved.body.id, recommendationIndex: 0 };
+    const historical = await request(app.getHttpServer()).post(base).auth(teacherToken, { type: 'bearer' })
+      .send(historicalInput).expect(201);
+    const replay = await request(app.getHttpServer()).post(base).auth(teacherToken, { type: 'bearer' })
+      .send(historicalInput).expect(201);
+    expect(replay.body.id).toBe(historical.body.id);
+    const ready = await request(app.getHttpServer()).patch(`${base}/${historical.body.id}`)
+      .auth(teacherToken, { type: 'bearer' }).send({ version: historical.body.version, status: 'READY' }).expect(200);
+    await request(app.getHttpServer()).post(`${base}/${historical.body.id}/publish`)
+      .auth(teacherToken, { type: 'bearer' }).send({ version: ready.body.version }).expect(200);
+    const studentView = await request(app.getHttpServer()).get(`${sbase}/${historical.body.id}`)
+      .auth(studentToken, { type: 'bearer' }).expect(200);
+    expect(studentView.body).not.toHaveProperty('sourceReportId');
+    expect(studentView.body).not.toHaveProperty('recommendationIndex');
+    expect(await prisma.aIRequestLog.count()).toBe(logCount);
+    expect(await prisma.classAnalysisReport.findUniqueOrThrow({ where: { id: saved.body.id } })).toEqual(report);
   });
 });

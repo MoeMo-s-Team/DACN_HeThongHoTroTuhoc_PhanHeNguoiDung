@@ -100,6 +100,14 @@ export class TeacherService {
         topicAverageScores: [],
         classCompletionRate: null,
         overdueTaskCount: 0,
+        dataCoverage: {
+          assessedStudentCount: 0,
+          latestAssessmentResultCount: 0,
+          currentPlanStudentCount: 0,
+          currentPlanWithTasksStudentCount: 0,
+          completedTaskCount: 0,
+          totalTaskCount: 0,
+        },
         needsAttentionStudents: [],
         progressWarnings: [],
       };
@@ -149,6 +157,7 @@ export class TeacherService {
         topic,
         averageScore: roundTo1Decimal(avg),
         weakTopic: avg < 60,
+        assessedStudentCount: scores.length,
       };
     }).sort((a, b) => a.topic.name.localeCompare(b.topic.name));
 
@@ -176,6 +185,7 @@ export class TeacherService {
     let completedClassTasks = 0;
     let totalClassOverdueTasks = 0;
     let hasAnyPlanWithTasks = false;
+    let currentPlanWithTasksStudentCount = 0;
 
     const needsAttentionStudents: ClassDashboardResponseDto['needsAttentionStudents'] = [];
     const progressWarnings: ClassDashboardResponseDto['progressWarnings'] = [];
@@ -207,6 +217,7 @@ export class TeacherService {
 
         if (progress.totalTasks > 0) {
           hasAnyPlanWithTasks = true;
+          currentPlanWithTasksStudentCount++;
           completionRate = progress.actualProgress;
         } else {
           completionRate = 0;
@@ -260,6 +271,14 @@ export class TeacherService {
       topicAverageScores,
       classCompletionRate,
       overdueTaskCount: totalClassOverdueTasks,
+      dataCoverage: {
+        assessedStudentCount: studentTopicLatest.size,
+        latestAssessmentResultCount: allLatestScores.length,
+        currentPlanStudentCount: studentPlanMap.size,
+        currentPlanWithTasksStudentCount,
+        completedTaskCount: completedClassTasks,
+        totalTaskCount: totalClassTasks,
+      },
       needsAttentionStudents,
       progressWarnings,
     };

@@ -47,6 +47,29 @@ export class TopicAverageScoreDto {
 
   @ApiProperty({ type: Boolean })
   weakTopic!: boolean;
+
+  @ApiProperty({ type: Number })
+  assessedStudentCount!: number;
+}
+
+export class ClassDashboardDataCoverageDto {
+  @ApiProperty({ type: Number })
+  assessedStudentCount!: number;
+
+  @ApiProperty({ type: Number })
+  latestAssessmentResultCount!: number;
+
+  @ApiProperty({ type: Number })
+  currentPlanStudentCount!: number;
+
+  @ApiProperty({ type: Number })
+  currentPlanWithTasksStudentCount!: number;
+
+  @ApiProperty({ type: Number })
+  completedTaskCount!: number;
+
+  @ApiProperty({ type: Number })
+  totalTaskCount!: number;
 }
 
 export class NeedsAttentionStudentDto {
@@ -92,6 +115,9 @@ export class ClassDashboardResponseDto {
 
   @ApiProperty({ type: Number })
   overdueTaskCount!: number;
+
+  @ApiProperty({ type: () => ClassDashboardDataCoverageDto })
+  dataCoverage!: ClassDashboardDataCoverageDto;
 
   @ApiProperty({ type: () => [NeedsAttentionStudentDto] })
   needsAttentionStudents!: NeedsAttentionStudentDto[];

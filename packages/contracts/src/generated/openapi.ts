@@ -1238,6 +1238,15 @@ export interface components {
             topic: components["schemas"]["TopicBriefDto"];
             averageScore: number;
             weakTopic: boolean;
+            assessedStudentCount: number;
+        };
+        ClassDashboardDataCoverageDto: {
+            assessedStudentCount: number;
+            latestAssessmentResultCount: number;
+            currentPlanStudentCount: number;
+            currentPlanWithTasksStudentCount: number;
+            completedTaskCount: number;
+            totalTaskCount: number;
         };
         NeedsAttentionStudentDto: {
             studentId: string;
@@ -1265,6 +1274,7 @@ export interface components {
             topicAverageScores: components["schemas"]["TopicAverageScoreDto"][];
             classCompletionRate: number | null;
             overdueTaskCount: number;
+            dataCoverage: components["schemas"]["ClassDashboardDataCoverageDto"];
             needsAttentionStudents: components["schemas"]["NeedsAttentionStudentDto"][];
             progressWarnings: components["schemas"]["ProgressWarningStudentDto"][];
         };
@@ -1706,12 +1716,20 @@ export interface components {
         CreatePracticeDto: {
             studentId: string;
             topicId: string;
-            lessonId?: string | null;
-            selectedQuizId?: string | null;
+            /**
+             * @description Retired lesson link; only null or omission is accepted.
+             * @enum {string|null}
+             */
+            lessonId?: null;
+            /**
+             * @description Retired lesson quiz link; only null or omission is accepted.
+             * @enum {string|null}
+             */
+            selectedQuizId?: null;
             title: string;
             instructions: string;
             /** @enum {string} */
-            quizMode: "NONE" | "LESSON" | "CUSTOM";
+            quizMode: "NONE" | "CUSTOM";
             customQuiz?: components["schemas"]["PracticeQuizDto"];
             expectedMinutes: number;
             /** Format: date */
@@ -1736,12 +1754,20 @@ export interface components {
         UpdatePracticeDto: {
             studentId?: string;
             topicId?: string;
-            lessonId?: string | null;
-            selectedQuizId?: string | null;
+            /**
+             * @description Retired lesson link; only null or omission is accepted.
+             * @enum {string|null}
+             */
+            lessonId?: null;
+            /**
+             * @description Retired lesson quiz link; only null or omission is accepted.
+             * @enum {string|null}
+             */
+            selectedQuizId?: null;
             title?: string;
             instructions?: string;
             /** @enum {string} */
-            quizMode?: "NONE" | "LESSON" | "CUSTOM";
+            quizMode?: "NONE" | "CUSTOM";
             customQuiz?: components["schemas"]["PracticeQuizDto"];
             expectedMinutes?: number;
             /** Format: date */
@@ -4045,6 +4071,7 @@ export interface operations {
                 topicId?: string;
                 status?: "DRAFT" | "READY" | "PUBLISHED";
                 q?: string;
+                followUp?: "AWAITING_CONFIRMATION" | "CUSTOM_NOT_ATTEMPTED" | "CONFIRMED";
             };
             header?: never;
             path: {

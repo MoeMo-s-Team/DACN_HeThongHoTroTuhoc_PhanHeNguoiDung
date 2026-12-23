@@ -15,22 +15,22 @@ import {
   QuizPlayer,
   TeacherPractice,
 } from '../practice/practice-ui';
-import { PracticeLessonPicker, PracticeResource } from './practice-lesson-picker';
 import { PracticeQuizEditor } from './practice-quiz-editor';
 import { PracticeAttemptHistory } from './practice-attempt-history';
 
 type Resources = components['schemas']['PracticeResourcesDto'];
 type Students = components['schemas']['ClassStudentsResponseDto'];
-type ResourceDetail = components['schemas']['PracticeResourceDetailDto'];
 type Analysis = components['schemas']['TeacherAnalysisResponseDto'];
 type SavedReport = components['schemas']['SaveTeacherReportResponseDto'];
-export type AiPracticeSource = {
-  analysisRef: string;
+type AiPracticeCommon = {
   index: number;
   title: string;
   description: string;
-  reportId?: string;
 };
+export type AiPracticeSource = AiPracticeCommon & (
+  | { analysisRef: string; reportId?: string }
+  | { analysisRef?: never; reportId: string }
+);
 
 function suggestedDate() {
   const date = new Date();
@@ -67,15 +67,12 @@ export function PracticeForm({
   const [topicId, setTopicId] = useState(initial?.topicId ?? selectedTopic);
   const [title, setTitle] = useState(initial?.title ?? ai?.title ?? '');
   const [instructions, setInstructions] = useState(initial?.instructions ?? '');
-  const [lessonId, setLessonId] = useState<string | null>(initial?.lessonId ?? null);
-  const [pickedLesson, setPickedLesson] = useState<PracticeResource>();
-  const [mode, setMode] = useState(initial?.quizMode ?? 'NONE');
+  const [mode, setMode] = useState<'NONE' | 'CUSTOM'>(initial?.quizMode === 'CUSTOM' ? 'CUSTOM' : 'NONE');
   const [quiz, setQuiz] = useState<PracticeQuiz>(
     initial?.customQuiz ?? { title: '', questions: [] },
   );
   const [minutes, setMinutes] = useState(initial?.expectedMinutes ?? 30);
   const [targetDate, setTargetDate] = useState(initial?.targetDate ?? suggestedDate);
-  const minutesEdited = useRef(Boolean(initial));
   const [file, setFile] = useState<File>();
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -99,19 +96,16 @@ export function PracticeForm({
     queryFn: () => apiRequest<Resources>(`${base}/practice-resources?limit=1`),
     retry: false,
   });
-  const lessonDetail = useQuery({
-    queryKey: ['teacher', 'practice-resource', classId, lessonId],
-    queryFn: () => apiRequest<ResourceDetail>(`${base}/practice-resources/lessons/${lessonId}`),
-    enabled: Boolean(lessonId),
-    retry: false,
-  });
-  const lesson =
-    pickedLesson?.id === lessonId
-      ? pickedLesson
-      : lessonDetail.data?.id === lessonId
-        ? lessonDetail.data
-        : undefined;
   const editable = !record || record.status === 'DRAFT';
+  const hasRetiredLink = Boolean(record && (record.quizMode === 'LESSON' || record.lessonId || record.selectedQuizId));
+  const retiredNotice = hasRetiredLink ? (
+    <p className="border-l-4 border-teal p-3">
+      Liên kết bài học đã ngừng hỗ trợ trong đề xuất luyện tập.{' '}
+      {record?.status === 'PUBLISHED'
+        ? 'Nhận xét và PDF vẫn dùng để tự ôn tập. Muốn cập nhật điểm chủ đề, hãy vào mục Bài học để làm lại quiz.'
+        : 'Chuyển về bản nháp nếu cần, chọn Tự luyện hoặc Tự tạo quiz rồi lưu lại trước khi gửi.'}
+    </p>
+  ) : null;
   function saved(row: TeacherPractice) {
     setRecord(row);
     onSaved(row);
@@ -151,15 +145,12 @@ export function PracticeForm({
       topicId,
       title,
       instructions,
-      lessonId,
+      lessonId: null,
       quizMode: mode,
       customQuiz: quiz,
       expectedMinutes: minutes,
       targetDate,
-      selectedQuizId:
-        mode === 'LESSON'
-          ? (lesson?.quiz?.id ?? (lessonId === record?.lessonId ? record?.selectedQuizId : null))
-          : null,
+      selectedQuizId: null,
       sourceReportId: source,
       recommendationIndex: source ? sourceIndex : null,
     };
@@ -230,7 +221,6 @@ export function PracticeForm({
           className={practiceInput}
           value={minutes}
           onChange={(e) => {
-            minutesEdited.current = true;
             setMinutes(Number(e.target.value));
           }}
         />
@@ -260,24 +250,7 @@ export function PracticeForm({
         <p>
           {minutes} phút · Ngày mục tiêu {targetDate}
         </p>
-        {lessonId && (
-          <details className="space-y-3 border border-ink/30 p-3">
-            <summary className="cursor-pointer font-semibold">
-              Xem bài học · {lesson?.title ?? 'Bài học đã chọn'}
-            </summary>
-            {lessonDetail.isPending && <p role="status">Đang tải nội dung bài học…</p>}
-            {lessonDetail.isError && <p role="alert">{errorText(lessonDetail.error)}</p>}
-            {lessonDetail.data && (
-              <>
-                <p className="whitespace-pre-wrap break-words">{lessonDetail.data.theoryContent}</p>
-                <p className="whitespace-pre-wrap break-words">
-                  {lessonDetail.data.exampleContent}
-                </p>
-                <p className="whitespace-pre-wrap break-words">{lessonDetail.data.practiceGuide}</p>
-              </>
-            )}
-          </details>
-        )}
+        {retiredNotice}
         {file ? (
           <button
             type="button"
@@ -301,7 +274,7 @@ export function PracticeForm({
             />
           )
         )}
-        {mode === 'LESSON' && <p>Quiz của bài học · {lesson?.quiz?.title ?? 'Quiz đã chọn'}</p>}
+        <p className="text-sm text-ink/70">Điểm luyện tập không tính vào điểm chủ đề.</p>
         {mode === 'CUSTOM' && (
           <QuizPlayer
             quiz={quiz}
@@ -343,12 +316,13 @@ export function PracticeForm({
           · Điểm quiz {record.latestScore ?? 'N/A'}/100
         </p>
       )}
-      {record?.status === 'PUBLISHED' && record.quizMode !== 'NONE' && (
+      {retiredNotice}
+      <p className="text-sm text-ink/70">Điểm luyện tập không tính vào điểm chủ đề.</p>
+      {record?.status === 'PUBLISHED' && record.quizMode === 'CUSTOM' && (
         <PracticeAttemptHistory
           key={record.id}
           classId={classId}
           recommendationId={record.id}
-          lessonQuiz={record.quizMode === 'LESSON'}
           onRefresh={async () => {
             saved(await apiRequest<TeacherPractice>(`${base}/practice-recommendations/${record.id}`));
           }}
@@ -466,9 +440,6 @@ export function PracticeForm({
               value={topicId}
               onChange={(e) => {
                 setTopicId(e.target.value);
-                setLessonId(null);
-                setPickedLesson(undefined);
-                if (mode === 'LESSON') setMode('NONE');
               }}
             >
               <option value="">Chọn chủ đề</option>
@@ -498,17 +469,6 @@ export function PracticeForm({
             onChange={(e) => setInstructions(e.target.value)}
           />
         </label>
-        <PracticeLessonPicker
-          classId={classId}
-          topicId={topicId}
-          selectedId={lessonId}
-          onSelect={(selected) => {
-            setPickedLesson(selected ?? undefined);
-            setLessonId(selected?.id ?? null);
-            if (mode !== 'CUSTOM') setMode(selected?.quiz ? 'LESSON' : 'NONE');
-            if (!minutesEdited.current) setMinutes(selected?.expectedMinutes ?? 30);
-          }}
-        />
         <div className="space-y-2">
           <p>Tài liệu PDF (tối đa 10 MiB)</p>
           <input
@@ -542,23 +502,12 @@ export function PracticeForm({
           <select
             className={practiceInput}
             value={mode}
-            onChange={(e) => setMode(e.target.value as 'NONE' | 'LESSON' | 'CUSTOM')}
+            onChange={(e) => setMode(e.target.value as 'NONE' | 'CUSTOM')}
           >
             <option value="NONE">Tự luyện</option>
-            <option
-              value="LESSON"
-              disabled={!lesson?.quiz && !(record?.selectedQuizId && lessonId === record.lessonId)}
-            >
-              Dùng quiz của bài học
-            </option>
             <option value="CUSTOM">Tự tạo quiz</option>
           </select>
         </label>
-        {mode === 'LESSON' && (
-          <p>
-            {lesson?.quiz?.title ?? 'Quiz của bài học'} · {lesson?.quiz?.questionCount ?? '—'} câu
-          </p>
-        )}
         {mode === 'CUSTOM' && <PracticeQuizEditor value={quiz} onChange={setQuiz} />}
         {timeInputs}
       </fieldset>
@@ -631,7 +580,7 @@ export function PracticeForm({
             {record.quizMode === 'CUSTOM'
               ? `Quiz tự tạo · ${record.customQuiz.questions.length} câu`
               : record.quizMode === 'LESSON'
-                ? `Quiz bài học · ${lesson?.quiz?.questionCount ?? '—'} câu`
+                ? 'Quiz bài học đã ngừng hỗ trợ trong đề xuất'
                 : 'Tự luyện'}
           </p>
         </section>
@@ -681,7 +630,7 @@ export function PracticeForm({
             <button
               type="button"
               className={`${practiceButton} bg-accent`}
-              disabled={busy}
+              disabled={busy || hasRetiredLink}
               onClick={() => {
                 if (window.confirm('Gửi nội dung đã chuẩn bị cho sinh viên này?'))
                   void action(async () => {

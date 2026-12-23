@@ -39,43 +39,20 @@ export class PracticeAttemptsService {
     assertTeacher(user);
     return this.prisma.$transaction(async (tx) => {
       const row = await practiceRow(tx, user, id, classId);
-      if (row.status !== 'PUBLISHED' || row.quizMode === 'NONE' || !row.publishedAt)
+      if (row.status !== 'PUBLISHED' || row.quizMode !== 'CUSTOM' || !row.publishedAt)
         return { items: [], meta: paginationMeta(query, 0) };
       const skip = (query.page - 1) * query.limit;
       const select = {
         id: true, score: true, correctAnswers: true, totalQuestions: true, submittedAt: true,
       } as const;
       const orderBy = [{ submittedAt: 'desc' }, { id: 'desc' }] as const;
-      let rows: Array<{
-        id: string;
-        score: Prisma.Decimal;
-        correctAnswers: number;
-        totalQuestions: number;
-        submittedAt: Date;
-      }>;
-      let total: number;
-      if (row.quizMode === 'CUSTOM') {
-        const where = { recommendationId: id };
-        [rows, total] = await Promise.all([
-          skip > 2_147_483_647
-            ? Promise.resolve([])
-            : tx.practiceQuizAttempt.findMany({ where, select, orderBy: [...orderBy], skip, take: query.limit }),
-          tx.practiceQuizAttempt.count({ where }),
-        ]);
-      } else if (row.quizMode === 'LESSON' && row.selectedQuizId) {
-        // Lesson attempts belong to the Student/Quiz, not exclusively to a recommendation.
-        const where = {
-          studentId: row.studentId,
-          quizId: row.selectedQuizId,
-          submittedAt: { gte: row.publishedAt },
-        };
-        [rows, total] = await Promise.all([
-          skip > 2_147_483_647
-            ? Promise.resolve([])
-            : tx.quizAttempt.findMany({ where, select, orderBy: [...orderBy], skip, take: query.limit }),
-          tx.quizAttempt.count({ where }),
-        ]);
-      } else return { items: [], meta: paginationMeta(query, 0) };
+      const where = { recommendationId: id };
+      const [rows, total] = await Promise.all([
+        skip > 2_147_483_647
+          ? Promise.resolve([])
+          : tx.practiceQuizAttempt.findMany({ where, select, orderBy: [...orderBy], skip, take: query.limit }),
+        tx.practiceQuizAttempt.count({ where }),
+      ]);
       return {
         items: rows.map((attempt, index) => ({
           id: attempt.id,

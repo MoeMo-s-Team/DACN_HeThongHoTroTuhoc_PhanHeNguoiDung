@@ -32,6 +32,8 @@ const apiEnv = {
 
 export default defineConfig({
   testDir: './e2e',
+  // The dev servers and seeded test database are shared across suites.
+  workers: 1,
   use: { ...devices['Desktop Chrome'], baseURL: webOrigin },
   webServer: [
     {
