@@ -7,12 +7,13 @@ export function ClassNavigation({
   currentTab,
 }: Readonly<{
   classId: string;
-  currentTab: 'tong-quan' | 'sinh-vien' | 'phan-tich-ai' | 'lich-su-phan-tich';
+  currentTab: 'tong-quan' | 'sinh-vien' | 'phan-tich-ai' | 'lich-su-phan-tich' | 'de-xuat-luyen-tap';
 }>) {
   const tabs = [
     { id: 'tong-quan', label: 'Bảng theo dõi tổng quan', href: `/giao-vien/lop-hoc/${classId}/tong-quan` },
     { id: 'sinh-vien', label: 'Danh sách sinh viên', href: `/giao-vien/lop-hoc/${classId}/sinh-vien` },
     { id: 'phan-tich-ai', label: 'Phân tích AI', href: `/giao-vien/lop-hoc/${classId}/phan-tich-ai` },
+    { id: 'de-xuat-luyen-tap', label: 'Đề xuất luyện tập', href: `/giao-vien/lop-hoc/${classId}/de-xuat-luyen-tap` },
     { id: 'lich-su-phan-tich', label: 'Lịch sử báo cáo AI', href: `/giao-vien/lop-hoc/${classId}/lich-su-phan-tich` },
   ];
 

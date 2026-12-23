@@ -564,6 +564,246 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/teacher/classes/{classId}/practice-resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TeacherPracticeController_resourcesList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teacher/classes/{classId}/practice-resources/lessons/{lessonId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TeacherPracticeController_resourceDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teacher/classes/{classId}/practice-quiz-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TeacherPracticeController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teacher/classes/{classId}/practice-recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TeacherPracticeController_list"];
+        put?: never;
+        post: operations["TeacherPracticeController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teacher/classes/{classId}/practice-recommendations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TeacherPracticeController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["TeacherPracticeController_update"];
+        trace?: never;
+    };
+    "/api/v1/teacher/classes/{classId}/practice-recommendations/{id}/quiz-attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TeacherPracticeController_quizHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teacher/classes/{classId}/practice-recommendations/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TeacherPracticeController_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teacher/classes/{classId}/practice-recommendations/{id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["TeacherPracticeController_schedule"];
+        trace?: never;
+    };
+    "/api/v1/teacher/classes/{classId}/practice-recommendations/{id}/attachment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TeacherPracticeController_file"];
+        put: operations["TeacherPracticeController_upload"];
+        post?: never;
+        delete: operations["TeacherPracticeController_removeFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student/practice-recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StudentPracticeController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student/practice-recommendations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StudentPracticeController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student/practice-recommendations/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StudentPracticeController_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student/practice-recommendations/{id}/attachment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StudentPracticeController_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student/practice-recommendations/{id}/quiz-attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StudentPracticeController_history"];
+        put?: never;
+        post: operations["StudentPracticeController_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student/practice-recommendations/{id}/quiz-attempts/{attemptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StudentPracticeController_result"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1295,6 +1535,255 @@ export interface components {
             content: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        PracticeNamedDto: {
+            id: string;
+            name: string;
+        };
+        PracticeTopicDto: {
+            id: string;
+            name: string;
+            course: components["schemas"]["PracticeNamedDto"];
+        };
+        PracticeResourceQuizDto: {
+            id: string;
+            title: string;
+            questionCount: number;
+        };
+        PracticeResourceDto: {
+            id: string;
+            title: string;
+            description: string;
+            expectedMinutes: number | null;
+            topic: components["schemas"]["PracticeTopicDto"];
+            quiz: components["schemas"]["PracticeResourceQuizDto"] | null;
+        };
+        PracticeResourcesDto: {
+            topics: components["schemas"]["PracticeTopicDto"][];
+            items: components["schemas"]["PracticeResourceDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        PracticeResourceDetailDto: {
+            id: string;
+            title: string;
+            description: string;
+            expectedMinutes: number | null;
+            topic: components["schemas"]["PracticeTopicDto"];
+            quiz: components["schemas"]["PracticeResourceQuizDto"] | null;
+            theoryContent: string;
+            exampleContent: string;
+            practiceGuide: string | null;
+        };
+        PracticeOptionDto: {
+            /** @enum {string} */
+            id: "A" | "B" | "C" | "D";
+            text: string;
+        };
+        PracticeQuestionDto: {
+            id: string;
+            /** @enum {string} */
+            type: "SINGLE" | "MULTIPLE";
+            prompt: string;
+            options: components["schemas"]["PracticeOptionDto"][];
+            correctOptionIds: string[];
+            explanation: string;
+        };
+        PracticeQuizDto: {
+            title: string;
+            questions: components["schemas"]["PracticeQuestionDto"][];
+        };
+        PracticeAnswerDto: {
+            questionId: string;
+            optionIds: string[];
+        };
+        PreviewPracticeQuizDto: {
+            customQuiz: components["schemas"]["PracticeQuizDto"];
+            answers: components["schemas"]["PracticeAnswerDto"][];
+        };
+        PracticeReviewDto: {
+            id: string;
+            /** @enum {string} */
+            type: "SINGLE" | "MULTIPLE";
+            prompt: string;
+            options: components["schemas"]["PracticeOptionDto"][];
+            selectedOptionIds: string[];
+            correctOptionIds: string[];
+            isCorrect: boolean;
+            explanation: string;
+        };
+        PracticeGradeDto: {
+            score: number;
+            correctAnswers: number;
+            totalQuestions: number;
+            review: components["schemas"]["PracticeReviewDto"][];
+        };
+        PracticePersonDto: {
+            id: string;
+            fullName: string;
+        };
+        PracticeAttachmentDto: {
+            filename: string;
+            size: number;
+        };
+        PracticeTeacherViewDto: {
+            id: string;
+            classId: string;
+            studentId: string;
+            topicId: string;
+            lessonId: string | null;
+            selectedQuizId: string | null;
+            title: string;
+            instructions: string;
+            expectedMinutes: number;
+            /** Format: date */
+            targetDate: string;
+            /** @enum {string} */
+            quizMode: "NONE" | "LESSON" | "CUSTOM";
+            /** @enum {string} */
+            status: "DRAFT" | "READY" | "PUBLISHED";
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            teacher: components["schemas"]["PracticePersonDto"];
+            student: components["schemas"]["PracticePersonDto"];
+            topic: components["schemas"]["PracticeTopicDto"];
+            attachment: components["schemas"]["PracticeAttachmentDto"] | null;
+            latestScore: number | null;
+            customQuiz: components["schemas"]["PracticeQuizDto"];
+            sourceReportId: string | null;
+            recommendationIndex: number | null;
+        };
+        PracticeTeacherListDto: {
+            items: components["schemas"]["PracticeTeacherViewDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        CreatePracticeDto: {
+            studentId: string;
+            topicId: string;
+            lessonId?: string | null;
+            selectedQuizId?: string | null;
+            title: string;
+            instructions: string;
+            /** @enum {string} */
+            quizMode: "NONE" | "LESSON" | "CUSTOM";
+            customQuiz?: components["schemas"]["PracticeQuizDto"];
+            expectedMinutes: number;
+            /** Format: date */
+            targetDate: string;
+            sourceReportId?: string | null;
+            recommendationIndex?: number | null;
+            requestId: string;
+        };
+        PracticeTeacherAttemptDto: {
+            id: string;
+            attemptNumber: number;
+            /** Format: date-time */
+            submittedAt: string;
+            score: number;
+            correctAnswers: number;
+            totalQuestions: number;
+        };
+        PracticeTeacherAttemptListDto: {
+            items: components["schemas"]["PracticeTeacherAttemptDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        UpdatePracticeDto: {
+            studentId?: string;
+            topicId?: string;
+            lessonId?: string | null;
+            selectedQuizId?: string | null;
+            title?: string;
+            instructions?: string;
+            /** @enum {string} */
+            quizMode?: "NONE" | "LESSON" | "CUSTOM";
+            customQuiz?: components["schemas"]["PracticeQuizDto"];
+            expectedMinutes?: number;
+            /** Format: date */
+            targetDate?: string;
+            sourceReportId?: string | null;
+            recommendationIndex?: number | null;
+            version: number;
+            /** @enum {string} */
+            status?: "DRAFT" | "READY";
+        };
+        PracticeVersionDto: {
+            version: number;
+        };
+        PracticeScheduleDto: {
+            version: number;
+            expectedMinutes: number;
+            /** Format: date */
+            targetDate: string;
+        };
+        PracticeStudentQuestionDto: {
+            id: string;
+            /** @enum {string} */
+            type: "SINGLE" | "MULTIPLE";
+            prompt: string;
+            options: components["schemas"]["PracticeOptionDto"][];
+        };
+        PracticeStudentQuizDto: {
+            title: string;
+            questions: components["schemas"]["PracticeStudentQuestionDto"][];
+        };
+        PracticeStudentViewDto: {
+            id: string;
+            classId: string;
+            studentId: string;
+            topicId: string;
+            lessonId: string | null;
+            selectedQuizId: string | null;
+            title: string;
+            instructions: string;
+            expectedMinutes: number;
+            /** Format: date */
+            targetDate: string;
+            /** @enum {string} */
+            quizMode: "NONE" | "LESSON" | "CUSTOM";
+            /** @enum {string} */
+            status: "DRAFT" | "READY" | "PUBLISHED";
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            publishedAt: string | null;
+            /** Format: date-time */
+            completedAt: string | null;
+            teacher: components["schemas"]["PracticePersonDto"];
+            student: components["schemas"]["PracticePersonDto"];
+            topic: components["schemas"]["PracticeTopicDto"];
+            attachment: components["schemas"]["PracticeAttachmentDto"] | null;
+            latestScore: number | null;
+            customQuiz: components["schemas"]["PracticeStudentQuizDto"] | null;
+        };
+        PracticeStudentListDto: {
+            items: components["schemas"]["PracticeStudentViewDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        SubmitPracticeQuizDto: {
+            requestId: string;
+            answers: components["schemas"]["PracticeAnswerDto"][];
+        };
+        PracticeAttemptDto: {
+            score: number;
+            correctAnswers: number;
+            totalQuestions: number;
+            review: components["schemas"]["PracticeReviewDto"][];
+            id: string;
+            /** Format: date-time */
+            submittedAt: string;
+        };
+        PracticeAttemptListDto: {
+            items: components["schemas"]["PracticeAttemptDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
         };
     };
     responses: never;
@@ -3430,6 +3919,487 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    TeacherPracticeController_resourcesList: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                topicId?: string;
+                q?: string;
+                hasQuiz?: "true" | "false";
+            };
+            header?: never;
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeResourcesDto"];
+                };
+            };
+        };
+    };
+    TeacherPracticeController_resourceDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                classId: string;
+                lessonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeResourceDetailDto"];
+                };
+            };
+        };
+    };
+    TeacherPracticeController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewPracticeQuizDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeGradeDto"];
+                };
+            };
+        };
+    };
+    TeacherPracticeController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                studentId?: string;
+                topicId?: string;
+                status?: "DRAFT" | "READY" | "PUBLISHED";
+                q?: string;
+            };
+            header?: never;
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeTeacherListDto"];
+                };
+            };
+        };
+    };
+    TeacherPracticeController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePracticeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeTeacherViewDto"];
+                };
+            };
+        };
+    };
+    TeacherPracticeController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                classId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeTeacherViewDto"];
+                };
+            };
+        };
+    };
+    TeacherPracticeController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                classId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePracticeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeTeacherViewDto"];
+                };
+            };
+        };
+    };
+    TeacherPracticeController_quizHistory: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                classId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeTeacherAttemptListDto"];
+                };
+            };
+        };
+    };
+    TeacherPracticeController_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                classId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeVersionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeTeacherViewDto"];
+                };
+            };
+        };
+    };
+    TeacherPracticeController_schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                classId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeScheduleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeTeacherViewDto"];
+                };
+            };
+        };
+    };
+    TeacherPracticeController_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                classId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TeacherPracticeController_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                classId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeTeacherViewDto"];
+                };
+            };
+        };
+    };
+    TeacherPracticeController_removeFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                classId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeTeacherViewDto"];
+                };
+            };
+        };
+    };
+    StudentPracticeController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                studentId?: string;
+                topicId?: string;
+                status?: "DRAFT" | "READY" | "PUBLISHED";
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeStudentListDto"];
+                };
+            };
+        };
+    };
+    StudentPracticeController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeStudentViewDto"];
+                };
+            };
+        };
+    };
+    StudentPracticeController_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeStudentViewDto"];
+                };
+            };
+        };
+    };
+    StudentPracticeController_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StudentPracticeController_history: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeAttemptListDto"];
+                };
+            };
+        };
+    };
+    StudentPracticeController_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitPracticeQuizDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeAttemptDto"];
+                };
+            };
+        };
+    };
+    StudentPracticeController_result: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeAttemptDto"];
                 };
             };
         };

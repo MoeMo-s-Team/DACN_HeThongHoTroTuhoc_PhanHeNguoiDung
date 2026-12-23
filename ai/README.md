@@ -48,6 +48,23 @@ AI_RUNTIME_GPU=1 ./ai/scripts/stop.sh
 
 GPU availability or successful installation does not certify AI Conformance/Capacity. The separate overlay does not create a capacity profile.
 
+## Teacher development UI (structured evidence v3)
+
+The current NestJS Teacher analysis sends `teacher-evidence1` / `tea-class-evidence-v3`. The default installation manifest uses the older Teacher contract, so its healthy/ready status alone does not make it compatible with the Teacher UI. An incompatible runtime can return `AI_RUNTIME_PROTOCOL_FAILURE` before inference.
+
+For the existing local RTX 4060 development setup with the pinned 7B model already installed, start the matching registered candidate from the repository root in PowerShell:
+
+```powershell
+$env:AI_RUNTIME_MODEL_MANIFEST = 'model-manifest.teacher-structured-evidence-v3-candidate.json'
+docker compose --env-file .env -f ai/compose.yaml -f ai/compose.gpu.yaml up -d --build --wait
+```
+
+This command requires an NVIDIA-capable Docker/WSL host and the exact model digest declared by that manifest. It preserves the model volume and PostgreSQL. Keep the private backend `.env` set to the matching `AI_RUNTIME_BASE_URL`/`AI_RUNTIME_TOKEN` and existing authorized `TEACHER_AI_DEV_ENABLED=true`, `NODE_ENV=development`, `dacn` development DB. Restart the backend only if its environment changed. Do not expose the runtime token in frontend configuration or terminal output.
+
+Teacher schema JSON assets use LF line endings in both the runtime and API copies, pinned by `.gitattributes`. Keep their existing `SHA256SUMS` unchanged: a CRLF checkout can fail the byte-level checksum even when parsed JSON is equivalent.
+
+Use the same overlay and manifest when recreating these AI services; starting only the base Compose file reselects the installation profile. The separate Student/Admin flags and all backend validation gates retain their existing meaning. This local candidate is not a certified capacity profile, and an accepted live smoke does not establish benchmark quality or universal success within 60 seconds.
+
 ## Contract tests
 
 ```bash

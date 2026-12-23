@@ -417,16 +417,14 @@ async function consolidateTopics(tx: Prisma.TransactionClient) {
     if (duplicate.courseId !== ids.course || duplicate.name !== 'Databases') {
       throw new Error('Refusing to merge an unexpected Topic occupying the legacy Databases ID');
     }
-    const [otherDatabaseNames, snapshotRefs] = await Promise.all([
-      tx.topic.count({ where: { courseId: ids.course, name: { in: ['Database', 'Databases'] }, id: { notIn: [keeper.id, duplicate.id] } } }),
-      tx.$queryRawUnsafe<Array<{ count: number }>>(
-        "SELECT ((SELECT count(*) FROM class_analysis_reports WHERE input_snapshot::text LIKE '%' || $1 || '%' OR analysis_result::text LIKE '%' || $1 || '%') + (SELECT count(*) FROM feedback_analyses WHERE input_snapshot::text LIKE '%' || $1 || '%' OR analysis_result::text LIKE '%' || $1 || '%'))::int AS count",
-        duplicateDatabaseTopicId,
-      ),
-    ]);
-    if (otherDatabaseNames || snapshotRefs[0]?.count) {
-      throw new Error('Topic merge stopped: duplicate names or immutable analysis snapshots reference the legacy Topic');
+    const otherDatabaseNames = await tx.topic.count({
+      where: { courseId: ids.course, name: { in: ['Database', 'Databases'] }, id: { notIn: [keeper.id, duplicate.id] } },
+    });
+    if (otherDatabaseNames) {
+      throw new Error('Topic merge stopped: duplicate names reference an unexpected Topic');
     }
+    // History reads self-contained JSON snapshots; retain their original Topic IDs and names.
+    // Live relational references and temporary contexts are consolidated below.
     await tx.lesson.updateMany({ where: { topicId: duplicate.id }, data: { topicId: keeper.id } });
     await tx.assessmentResult.updateMany({ where: { topicId: duplicate.id }, data: { topicId: keeper.id } });
     await tx.studyTask.updateMany({ where: { topicId: duplicate.id }, data: { topicId: keeper.id } });

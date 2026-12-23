@@ -181,6 +181,24 @@ export function TeacherStudentDetail({
               </strong>{' '}
               nhiệm vụ
             </p>
+            {!taskCountsAvailable ? (
+              <p className="mt-3 text-sm text-ink/70">Chưa có kế hoạch học tập hiện tại.</p>
+            ) : data.overdueTasks.length === 0 ? (
+              <p className="mt-3 text-sm text-ink/70">Không có nhiệm vụ quá hạn.</p>
+            ) : (
+              <div className="mt-4 border-t border-ink/20 pt-4">
+                <h3 className="font-semibold text-red-700">Chủ đề có nhiệm vụ quá hạn</h3>
+                <ul className="mt-3 space-y-3">
+                  {data.overdueTasks.map((task, index) => (
+                    <li key={`${task.courseName}:${task.topicName}:${task.title}:${index}`} className="border-l-2 border-red-700 pl-3 text-sm">
+                      <p className="font-semibold">{task.courseName} · Chủ đề: {task.topicName}</p>
+                      <p className="mt-1">{task.title}</p>
+                      <p className="mt-1 text-ink/70">Hạn: {localDateTime(task.dueDate)}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
 
           {/* Topic Scores Table */}
@@ -230,7 +248,7 @@ export function TeacherStudentDetail({
                                   type="button"
                                   aria-expanded={topicExpanded}
                                   aria-controls={topicExpanded ? topicPanelId : undefined}
-                                  className="min-h-11 w-full px-2 py-2 text-left font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+                                  className="flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-2 px-2 py-2 text-left font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
                                   onClick={() => setExpandedTopics((current) => {
                                     const next = new Set(current);
                                     if (next.has(topicKey)) next.delete(topicKey);
@@ -240,19 +258,21 @@ export function TeacherStudentDetail({
                                 >
                                   <span>Chủ đề: {topic.name}</span>
                                   {topic.assessment ? (
-                                    <span className="ml-2 text-sm font-normal text-ink/70">
-                                      · Điểm {formatScore(topic.assessment.score)}
-                                    </span>
-                                  ) : null}
+                                    <>
+                                      <span className={`text-sm font-semibold tabular-nums ${topic.assessment.score < 60 ? 'text-red-700' : 'text-ink'}`}>
+                                        Điểm {formatScore(topic.assessment.score)}
+                                      </span>
+                                      <span className={`inline-flex items-center border px-2 py-0.5 text-xs font-semibold ${badge?.className ?? ''}`}>
+                                        {badge?.label}
+                                      </span>
+                                    </>
+                                  ) : <span className="text-sm font-normal text-ink/70">Chưa có điểm đánh giá</span>}
                                 </button>
                                 {topicExpanded ? (
                                   <div id={topicPanelId} className="space-y-4 px-2 pb-4 pt-2">
+                                    <Link className="inline-flex min-h-11 items-center border border-ink bg-accent px-4 py-2 text-sm font-semibold" href={`/giao-vien/lop-hoc/${classId}/de-xuat-luyen-tap?${new URLSearchParams({ studentId, topicId: topic.id })}`}>Tạo đề xuất luyện tập</Link>
                                     {topic.assessment ? (
                                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-ink/10 pb-3 text-sm">
-                                        <span>Điểm đánh giá: <strong className={topic.assessment.score < 60 ? 'text-red-700' : 'text-ink'}>{formatScore(topic.assessment.score)}</strong></span>
-                                        <span className={`inline-flex items-center border px-2 py-0.5 text-xs font-semibold ${badge?.className ?? ''}`}>
-                                          {badge?.label}
-                                        </span>
                                         <span className="text-ink/70">Ngày đánh giá: {localDateTime(topic.assessment.evaluatedAt)}</span>
                                       </div>
                                     ) : (

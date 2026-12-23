@@ -1,0 +1,3 @@
+ai/app/schemas/teacher-evidence1/*.schema.json text eol=lf
+apps/api/src/ai/schemas/teacher-evidence1/*.schema.json text eol=lf
+ai/scripts/*.sh text eol=lf

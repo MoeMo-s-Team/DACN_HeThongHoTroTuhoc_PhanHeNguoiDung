@@ -6,6 +6,7 @@ import type { components } from '@dacn/contracts';
 import { apiRequest } from '../../auth/api';
 import { StudentNavigation } from '../student-navigation';
 import { assessmentClassificationLabel, planStatusLabel, priorityLabel } from '../student-labels';
+import { StudentPracticePanel } from './student-practice';
 
 type Dashboard = components['schemas']['StudentDashboardResponseDto'];
 type Task = components['schemas']['StudyTaskViewDto'];
@@ -84,6 +85,7 @@ export function StudentDashboard() {
         <h1 id="dashboard-title" className="mt-2 text-3xl font-bold sm:text-4xl">Tổng quan học tập</h1>
         <p className="mt-3 max-w-2xl">Trạng thái học tập hiện tại, tính từ dữ liệu của bạn.</p>
       </header>
+      <StudentPracticePanel />
 
       {query.isPending && <div role="status" className="mt-6 border border-ink bg-white p-6">
         <p className="font-semibold">Đang tải tổng quan học tập…</p>

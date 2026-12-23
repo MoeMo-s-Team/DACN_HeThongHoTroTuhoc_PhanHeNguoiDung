@@ -7,6 +7,7 @@ import type { components } from '@dacn/contracts';
 import { ApiError, apiRequest } from '../../../../auth/api';
 import { ClassNavigation } from '../../../class-navigation';
 import { resolveAnalysisStudent } from '../../../analysis-student-reference';
+import { PracticeForm, type AiPracticeSource } from '../../../practice-form';
 import { formatPercent, formatScore, teacherButton, TeacherError, TeacherHeading, TeacherSkeleton } from '../../../teacher-ui';
 
 type Dashboard = components['schemas']['ClassDashboardResponseDto'];
@@ -46,6 +47,9 @@ export function ClassAnalysis({ classId }: Readonly<{ classId: string }>) {
   const historyPath = `/giao-vien/lop-hoc/${classId}/lich-su-phan-tich`;
   const client = useQueryClient();
   const [expiredRef, setExpiredRef] = useState<string>();
+  const [practiceSource, setPracticeSource] = useState<AiPracticeSource>();
+  const [practiceGeneration, setPracticeGeneration] = useState(0);
+  const [practiceNotice, setPracticeNotice] = useState('');
   const dashboard = useQuery({
     queryKey: ['teacher', 'class', classId, 'dashboard'],
     queryFn: () => apiRequest<Dashboard>(`${path}/dashboard`),
@@ -164,6 +168,11 @@ export function ClassAnalysis({ classId }: Readonly<{ classId: string }>) {
                       <li key={index} className="min-w-0 border border-teal bg-teal/5 p-4">
                         <h4 className="break-words font-bold text-teal">{title}</h4>
                         <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{description}</p>
+                        <button type="button" className={`${teacherButton} mt-3`} onClick={() => {
+                          if (practiceSource && !window.confirm('Mở form cho đề xuất khác? Hãy lưu nội dung đang soạn trước.')) return;
+                          setPracticeGeneration((n) => n + 1);
+                          setPracticeSource({ analysisRef: analysis.analysisRef, index, title, description, reportId: save.data?.id });
+                        }}>Tạo đề xuất luyện tập</button>
                       </li>
                     ))}
                   </ul>
@@ -184,6 +193,12 @@ export function ClassAnalysis({ classId }: Readonly<{ classId: string }>) {
               )}
             </section>
           ) : null}
+          {practiceNotice && <p role="status">{practiceNotice}</p>}
+          {practiceSource && <PracticeForm key={`${practiceSource.analysisRef}:${practiceSource.index}:${practiceGeneration}`} classId={classId} ai={practiceSource}
+            saveAiReport={(ref) => save.mutateAsync(ref)}
+            reanalyze={() => { save.reset(); return analyze.mutateAsync(); }} onSaved={() => void client.invalidateQueries({ queryKey: ['teacher', 'practice-list', classId] })}
+            onPublished={() => { setPracticeSource(undefined); setPracticeNotice('Đã gửi đề xuất cho sinh viên.'); }}
+            onClose={() => setPracticeSource(undefined)} />}
         </div>
       ) : null}
     </>
