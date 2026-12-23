@@ -143,6 +143,23 @@ def payload(task: str, input_data: dict | None = None) -> dict:
     }
 
 
+def test_admin_summary_prompt_requests_grounded_vietnamese_recommendations() -> None:
+    request = payload("ADMIN_FEEDBACK_SUMMARY_STAGE2")
+    app, engine = client()
+    response = app.post("/v1/infer", json=request, headers={"Authorization": "Bearer test-runtime-secret"})
+
+    assert response.status_code == 200
+    assert response.json()["output"] == json.loads((VALID / "admin-feedback-summary-stage2.output.json").read_text())
+    prompt = engine.prompts[0]
+    instruction = prompt.splitlines()[0]
+    assert "feedback, tagStatistics và issueGroups" in instruction
+    assert "tiếng Việt có dấu" in instruction
+    assert "đề xuất cách xử lý cụ thể" in instruction
+    assert "recommendations" in instruction
+    assert "không đủ căn cứ" in instruction
+    assert json.loads(prompt.split("Input data:\n", 1)[1]) == request["input"]
+
+
 @pytest.mark.parametrize(
     "task",
     [

@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { FeedbackTag, Role } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsEnum, IsISO8601, IsInt, IsObject, IsOptional, IsString, IsNotEmpty, Max, Min, ValidateNested } from 'class-validator';
+import { IsArray, ValidateIf, IsEnum, IsISO8601, IsInt, IsObject, IsOptional, IsString, IsNotEmpty, Max, Min, ValidateNested } from 'class-validator';
 import { PaginationMetaDto, PaginationQueryDto } from './admin.dto';
 
 export class AdminFeedbackQueryDto extends PaginationQueryDto {
@@ -38,7 +38,31 @@ export class AdminFeedbackAnalysisRequestDto {
   filter!: AdminFeedbackAnalysisFilterDto;
 }
 
+export class PriorityEditDto {
+  @ApiProperty() @IsInt() @Min(0) index!: number;
+  @ApiProperty() @IsString() text!: string;
+}
+
+export class RecommendationEditDto {
+  @ApiProperty() @IsInt() @Min(0) index!: number;
+  @ApiPropertyOptional() @ValidateIf((_, v) => v !== undefined) @IsString() title?: string;
+  @ApiPropertyOptional() @ValidateIf((_, v) => v !== undefined) @IsString() description?: string;
+}
+
+export class AdminTextEditsDto {
+  @ApiPropertyOptional() @ValidateIf((_, v) => v !== undefined) @IsString() summary?: string;
+  @ApiPropertyOptional({ type: () => [PriorityEditDto] })
+  @ValidateIf((_, v) => v !== undefined) @IsArray() @IsObject({ each: true }) @ValidateNested({ each: true }) @Type(() => PriorityEditDto)
+  priorityAreas?: PriorityEditDto[];
+  @ApiPropertyOptional({ type: () => [RecommendationEditDto] })
+  @ValidateIf((_, v) => v !== undefined) @IsArray() @IsObject({ each: true }) @ValidateNested({ each: true }) @Type(() => RecommendationEditDto)
+  recommendations?: RecommendationEditDto[];
+}
+
 export class SaveAdminFeedbackAnalysisDto {
+  @ApiPropertyOptional({ type: () => AdminTextEditsDto })
+  @ValidateIf((_, v) => v !== undefined) @IsObject() @ValidateNested() @Type(() => AdminTextEditsDto)
+  edits?: AdminTextEditsDto;
   @ApiProperty({ type: String })
   @IsString() @IsNotEmpty()
   analysisRef!: string;

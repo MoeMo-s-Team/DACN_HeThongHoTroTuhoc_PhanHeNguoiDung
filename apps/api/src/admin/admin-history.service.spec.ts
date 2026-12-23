@@ -28,7 +28,7 @@ describe('AdminHistoryService', () => {
   it('returns the exact nested saved snapshot and result without live-data access', async () => {
     feedbackAnalysis.findUnique.mockResolvedValue(row);
     await expect(service.getAnalysis(admin, analysisId)).resolves.toEqual(row);
-    expect(feedbackAnalysis.findUnique).toHaveBeenCalledWith({ where: { id: analysisId }, select: { id: true, inputSnapshot: true, analysisResult: true, createdAt: true } });
+    expect(feedbackAnalysis.findUnique).toHaveBeenCalledWith({ where: { id: analysisId }, select: { id: true, inputSnapshot: true, analysisResult: true, editMetadata: true, createdAt: true } });
   });
 
   it('preserves empty filters and empty history', async () => {

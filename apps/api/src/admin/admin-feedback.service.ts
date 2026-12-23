@@ -1,3 +1,5 @@
+import { readAnalysisContext } from './admin-analysis-context';
+import { applyAdminEdits } from './admin-edit';
 import { BadRequestException, ConflictException, Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { ContextStatus, ContextType, FeedbackTag, Prisma } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
@@ -114,23 +116,39 @@ export class AdminFeedbackService {
 
   async saveAnalysis(user: AuthUser, request: SaveAdminFeedbackAnalysisDto): Promise<SaveAdminFeedbackAnalysisResponseDto> {
     assertAdministrator(user);
-    const requestFingerprint = fingerprint({ analysisRef: request.analysisRef });
+
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "temporary_contexts" WHERE "opaque_ref" = ${request.analysisRef} FOR UPDATE`;
       const context = await tx.temporaryContext.findUnique({ where: { opaqueRef: request.analysisRef } });
       if (!context || context.ownerUserId !== user.id || context.resourceKey !== user.id
         || context.contextType !== ContextType.ADMIN_FEEDBACK_ANALYSIS) throw analysisContextInvalid();
-      if (context.status === ContextStatus.CONSUMED) {
+      const now = new Date();
+      const consumed = context.status === ContextStatus.CONSUMED;
+      if ((consumed ? context.retentionUntil : context.expiresAt) <= now) throw analysisContextInvalid();
+      const payload = context.payload as unknown as StoredAnalysis;
+      let requestFingerprint = fingerprint({ analysisRef: request.analysisRef });
+      let analysisResult = payload?.analysisResult;
+      let editMetadata: Prisma.InputJsonValue | undefined;
+      if (!consumed || request.edits) {
+        if (!readAnalysisContext(context.payload)) throw analysisContextInvalid();
+        const {summary, priorityAreas, recommendations} = analysisResult;
+        const original = {summary, priorityAreas, recommendations};
+        const final = applyAdminEdits(original, request.edits ?? {});
+        if (JSON.stringify(final) !== JSON.stringify(original)) {
+          requestFingerprint = fingerprint({analysisRef: request.analysisRef, final});
+          analysisResult = {...analysisResult, ...final};
+          editMetadata = {source: 'ADMIN', editorId: user.id, editedAt: now.toISOString(), original} as unknown as Prisma.InputJsonValue;
+        }
+      }
+      if (consumed) {
         if (context.retentionUntil <= new Date()) throw analysisContextInvalid();
         if (context.requestFingerprint !== requestFingerprint || !context.replayResult) throw contextConsumed();
         return { ...(context.replayResult as unknown as SaveAdminFeedbackAnalysisResponseDto), replayed: true };
       }
-      const now = new Date();
-      if (context.expiresAt <= now) throw analysisContextInvalid();
-      const payload = context.payload as unknown as StoredAnalysis;
+
       const analysis = await tx.feedbackAnalysis.create({ data: {
         inputSnapshot: payload.inputSnapshot as unknown as Prisma.InputJsonValue,
-        analysisResult: payload.analysisResult as unknown as Prisma.InputJsonValue,
+        analysisResult: analysisResult as unknown as Prisma.InputJsonValue, editMetadata,
         createdAt: now,
       }, select: { id: true, createdAt: true } });
       const response = { replayed: false, id: analysis.id, createdAt: analysis.createdAt };
