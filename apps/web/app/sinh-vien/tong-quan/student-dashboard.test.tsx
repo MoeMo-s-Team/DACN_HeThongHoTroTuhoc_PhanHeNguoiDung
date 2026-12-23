@@ -95,7 +95,7 @@ describe('StudentDashboard', () => {
   it('shows a loading state while dashboard data is requested', () => {
     vi.mocked(apiRequest).mockReturnValue(new Promise(() => {}));
     renderDashboard();
-    expect(screen.getByRole('status')).toHaveTextContent('Đang tải tổng quan học tập');
+    expect(screen.getByText('Đang tải tổng quan học tập…')).toBeVisible();
   });
 
   it('shows a retry action after an API failure', async () => {

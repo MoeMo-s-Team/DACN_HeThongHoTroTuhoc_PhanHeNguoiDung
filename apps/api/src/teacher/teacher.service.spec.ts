@@ -111,6 +111,14 @@ describe('TeacherService', () => {
         topicAverageScores: [],
         classCompletionRate: null,
         overdueTaskCount: 0,
+        dataCoverage: {
+          assessedStudentCount: 0,
+          latestAssessmentResultCount: 0,
+          currentPlanStudentCount: 0,
+          currentPlanWithTasksStudentCount: 0,
+          completedTaskCount: 0,
+          totalTaskCount: 0,
+        },
         needsAttentionStudents: [],
         progressWarnings: [],
       });
@@ -177,13 +185,21 @@ describe('TeacherService', () => {
       // Topic A: (50 + 70)/2 = 60 (not < 60)
       // Topic B: (60 + 90)/2 = 75 (not < 60)
       expect(result.topicAverageScores).toEqual([
-        { topic: topic1, averageScore: 60, weakTopic: false },
-        { topic: topic2, averageScore: 75, weakTopic: false },
+        { topic: topic1, averageScore: 60, weakTopic: false, assessedStudentCount: 2 },
+        { topic: topic2, averageScore: 75, weakTopic: false, assessedStudentCount: 2 },
       ]);
 
       // Total tasks: 4 (s1) + 2 (s2) = 6. Completed: 1 (s1) + 2 (s2) = 3. Rate = 50%
       expect(result.classCompletionRate).toBe(50);
       expect(result.overdueTaskCount).toBe(2);
+      expect(result.dataCoverage).toEqual({
+        assessedStudentCount: 2,
+        latestAssessmentResultCount: 4,
+        currentPlanStudentCount: 2,
+        currentPlanWithTasksStudentCount: 2,
+        completedTaskCount: 3,
+        totalTaskCount: 6,
+      });
 
       // Student One should be in needsAttention with reasons
       expect(result.needsAttentionStudents).toEqual([
@@ -192,6 +208,44 @@ describe('TeacherService', () => {
           fullName: 'Student One',
           reasons: ['AVERAGE_SCORE_BELOW_60', 'COMPLETION_RATE_BELOW_50', 'OVERDUE_TASKS_AT_LEAST_2'],
         },
+      ]);
+    });
+
+    it('counts only the latest Student–Topic result and separates empty plans from missing plans', async () => {
+      classModel.findUnique.mockResolvedValue({ id: validClassId, name: 'Class', teacherId: teacher.id });
+      const students = [1, 2, 3, 4].map((n) => `95000000-0000-4000-8000-00000000002${n}`);
+      classMember.findMany.mockResolvedValue(students.map((id) => ({ studentId: id, student: { id, fullName: id } })));
+      const topic1 = { id: 'topic-1', name: 'Topic A' };
+      const topic2 = { id: 'topic-2', name: 'Topic B' };
+      assessmentResult.findMany.mockResolvedValue([
+        { studentId: students[0], topicId: topic1.id, score: 50, topic: topic1 },
+        { studentId: students[0], topicId: topic2.id, score: 70, topic: topic2 },
+        { studentId: students[1], topicId: topic1.id, score: 80, topic: topic1 },
+        { studentId: students[0], topicId: topic1.id, score: 20, topic: topic1 },
+      ]);
+      studyPlan.findMany.mockResolvedValue([
+        { studentId: students[0], tasks: [
+          { status: 'COMPLETED', dueDate: new Date('2026-11-01') },
+          { status: 'TODO', dueDate: new Date('2026-12-01') },
+        ] },
+        { studentId: students[2], tasks: [] },
+      ]);
+
+      const result = await service.getDashboard(teacher, validClassId, new Date('2026-11-12T00:00:00Z'));
+
+      expect(result.classAverageScore).toBe(66.7);
+      expect(result.classCompletionRate).toBe(50);
+      expect(result.dataCoverage).toEqual({
+        assessedStudentCount: 2,
+        latestAssessmentResultCount: 3,
+        currentPlanStudentCount: 2,
+        currentPlanWithTasksStudentCount: 1,
+        completedTaskCount: 1,
+        totalTaskCount: 2,
+      });
+      expect(result.topicAverageScores).toEqual([
+        { topic: topic1, averageScore: 65, weakTopic: false, assessedStudentCount: 2 },
+        { topic: topic2, averageScore: 70, weakTopic: false, assessedStudentCount: 1 },
       ]);
     });
   });

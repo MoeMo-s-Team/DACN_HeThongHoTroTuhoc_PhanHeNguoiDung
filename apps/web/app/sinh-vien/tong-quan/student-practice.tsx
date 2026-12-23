@@ -32,8 +32,8 @@ export function StudentPracticePanel() {
               </button>
             </div>
           )}
-          {query.data?.items.length === 0 && <p>Chưa có đề xuất luyện tập từ giáo viên.</p>}
-          {query.data?.items.map((row) => (
+          {query.data?.items?.length === 0 && <p>Chưa có đề xuất luyện tập từ giáo viên.</p>}
+          {query.data?.items?.map((row) => (
             <article key={row.id} className="space-y-2 border border-ink bg-white p-4">
               <h3 className="font-bold">{row.title}</h3>
               <p>
@@ -48,7 +48,7 @@ export function StudentPracticePanel() {
               </Link>
             </article>
           ))}
-          {query.data && query.data.meta.totalPages > 1 && (
+          {query.data?.meta && query.data.meta.totalPages > 1 && (
             <div className="flex items-center gap-3">
               <button
                 type="button"

@@ -53,6 +53,7 @@ import {
   PracticeTeacherListDto,
   PracticeTeacherAttemptListDto,
   PracticeTeacherViewDto,
+  TeacherPracticeQueryDto,
   PracticeVersionDto,
   PreviewPracticeQuizDto,
   SubmitPracticeQuizDto,
@@ -124,7 +125,7 @@ export class TeacherPracticeController {
   list(
     @CurrentUser() user: AuthUser,
     @Param('classId') classId: string,
-    @Query() query: PracticeQueryDto,
+    @Query() query: TeacherPracticeQueryDto,
   ) {
     return this.practice.list(user, query, classId);
   }

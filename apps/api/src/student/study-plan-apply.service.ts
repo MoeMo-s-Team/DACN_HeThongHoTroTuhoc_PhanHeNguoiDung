@@ -204,6 +204,6 @@ export class StudyPlanApplyService {
       });
       if (updated.count !== 1) throw contextInvalid();
       return result;
-    });
+    }, { maxWait: 15_000, timeout: 15_000 });
   }
 }

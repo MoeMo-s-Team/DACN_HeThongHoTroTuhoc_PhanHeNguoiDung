@@ -3126,6 +3126,19 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "followUp",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "AWAITING_CONFIRMATION",
+                "CUSTOM_NOT_ATTEMPTED",
+                "CONFIRMED"
+              ]
+            }
           }
         ],
         "responses": {
@@ -5575,12 +5588,47 @@
           },
           "weakTopic": {
             "type": "boolean"
+          },
+          "assessedStudentCount": {
+            "type": "number"
           }
         },
         "required": [
           "topic",
           "averageScore",
-          "weakTopic"
+          "weakTopic",
+          "assessedStudentCount"
+        ]
+      },
+      "ClassDashboardDataCoverageDto": {
+        "type": "object",
+        "properties": {
+          "assessedStudentCount": {
+            "type": "number"
+          },
+          "latestAssessmentResultCount": {
+            "type": "number"
+          },
+          "currentPlanStudentCount": {
+            "type": "number"
+          },
+          "currentPlanWithTasksStudentCount": {
+            "type": "number"
+          },
+          "completedTaskCount": {
+            "type": "number"
+          },
+          "totalTaskCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "assessedStudentCount",
+          "latestAssessmentResultCount",
+          "currentPlanStudentCount",
+          "currentPlanWithTasksStudentCount",
+          "completedTaskCount",
+          "totalTaskCount"
         ]
       },
       "NeedsAttentionStudentDto": {
@@ -5660,6 +5708,9 @@
           "overdueTaskCount": {
             "type": "number"
           },
+          "dataCoverage": {
+            "$ref": "#/components/schemas/ClassDashboardDataCoverageDto"
+          },
           "needsAttentionStudents": {
             "type": "array",
             "items": {
@@ -5680,6 +5731,7 @@
           "topicAverageScores",
           "classCompletionRate",
           "overdueTaskCount",
+          "dataCoverage",
           "needsAttentionStudents",
           "progressWarnings"
         ]
@@ -7462,11 +7514,19 @@
           },
           "lessonId": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "enum": [
+              null
+            ],
+            "description": "Retired lesson link; only null or omission is accepted."
           },
           "selectedQuizId": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "enum": [
+              null
+            ],
+            "description": "Retired lesson quiz link; only null or omission is accepted."
           },
           "title": {
             "type": "string"
@@ -7478,7 +7538,6 @@
             "type": "string",
             "enum": [
               "NONE",
-              "LESSON",
               "CUSTOM"
             ]
           },
@@ -7579,11 +7638,19 @@
           },
           "lessonId": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "enum": [
+              null
+            ],
+            "description": "Retired lesson link; only null or omission is accepted."
           },
           "selectedQuizId": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "enum": [
+              null
+            ],
+            "description": "Retired lesson quiz link; only null or omission is accepted."
           },
           "title": {
             "type": "string"
@@ -7595,7 +7662,6 @@
             "type": "string",
             "enum": [
               "NONE",
-              "LESSON",
               "CUSTOM"
             ]
           },

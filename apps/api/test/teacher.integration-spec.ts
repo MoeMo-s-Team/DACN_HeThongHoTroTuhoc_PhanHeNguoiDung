@@ -227,10 +227,18 @@ describe('Teacher Phase 1 API (PostgreSQL)', () => {
       expect(res.body.class.name).toBe('Lớp Kiểm Thử 1');
       expect(res.body.studentCount).toBe(2);
       expect(res.body.overdueTaskCount).toBe(2);
+      expect(res.body.dataCoverage).toEqual({
+        assessedStudentCount: 1,
+        latestAssessmentResultCount: 1,
+        currentPlanStudentCount: 1,
+        currentPlanWithTasksStudentCount: 1,
+        completedTaskCount: 0,
+        totalTaskCount: 2,
+      });
 
       // Weak topics rule: score < 60
       expect(res.body.topicAverageScores).toEqual([
-        { topic: { id: ids.topic1, name: 'Toán Rời Rạc' }, averageScore: 55, weakTopic: true },
+        { topic: { id: ids.topic1, name: 'Toán Rời Rạc' }, averageScore: 55, weakTopic: true, assessedStudentCount: 1 },
       ]);
 
       // Needs attention: score < 60 and overdueTaskCount >= 2

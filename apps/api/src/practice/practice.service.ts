@@ -10,8 +10,8 @@ import { assertTeacher, forbiddenResource, resourceNotFound } from '../teacher/t
 import {
   CreatePracticeDto,
   PracticeContentDto,
-  PracticeQueryDto,
   PracticeScheduleDto,
+  TeacherPracticeQueryDto,
   UpdatePracticeDto,
 } from './practice.dto';
 import {
@@ -59,29 +59,11 @@ export function validatePracticeDate(date: string) {
 }
 
 export async function practiceView(
-  tx: Prisma.TransactionClient,
+  _tx: Prisma.TransactionClient,
   row: PracticeRow,
   student = false,
-  lessonScores?: Map<string, number>,
 ) {
-  const latest =
-    row.quizMode === 'CUSTOM'
-      ? (row.attempts[0] ?? null)
-      : row.quizMode === 'LESSON' && row.selectedQuizId && row.publishedAt
-        ? lessonScores
-          ? lessonScores.has(row.id)
-            ? { score: lessonScores.get(row.id)! }
-            : null
-          : await tx.quizAttempt.findFirst({
-              where: {
-                studentId: row.studentId,
-                quizId: row.selectedQuizId,
-                submittedAt: { gte: row.publishedAt },
-              },
-              orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
-              select: { score: true },
-            })
-        : null;
+  const latest = row.quizMode === 'CUSTOM' ? (row.attempts[0] ?? null) : null;
   const common = {
     id: row.id,
     classId: row.classId,
@@ -130,8 +112,8 @@ export class PracticeService {
     return {
       studentId: input.studentId,
       topicId: input.topicId,
-      lessonId: input.lessonId ?? null,
-      selectedQuizId: input.quizMode === 'LESSON' ? (input.selectedQuizId ?? null) : null,
+      lessonId: null,
+      selectedQuizId: null,
       title: input.title,
       instructions: input.instructions,
       quizMode: input.quizMode,
@@ -151,22 +133,6 @@ export class PracticeService {
   ) {
     await activeRecipient(tx, classId, input.studentId, true);
     if (!(await tx.topic.findUnique({ where: { id: input.topicId } }))) throw resourceNotFound();
-    if (input.lessonId) {
-      const lessons = await tx.$queryRaw<
-        Array<{ id: string }>
-      >`SELECT id FROM lessons WHERE id = ${input.lessonId}::uuid AND topic_id = ${input.topicId}::uuid AND is_published = true FOR SHARE`;
-      if (!lessons.length) invalidPractice('Bài học phải được xuất bản và thuộc đúng chủ đề.');
-    }
-    if (input.quizMode === 'LESSON') {
-      const quiz =
-        input.selectedQuizId &&
-        (await tx.quiz.findUnique({
-          where: { id: input.selectedQuizId },
-          select: { lessonId: true, _count: { select: { questions: true } } },
-        }));
-      if (!quiz || !input.lessonId || quiz.lessonId !== input.lessonId || !quiz._count.questions)
-        invalidPractice('Quiz phải thuộc bài học đã chọn và có câu hỏi.');
-    }
     if ((input.sourceReportId === null) !== (input.recommendationIndex === null))
       invalidPractice('Nguồn AI cần có báo cáo và vị trí đề xuất.');
     if (input.sourceReportId) {
@@ -229,7 +195,7 @@ export class PracticeService {
     );
   }
 
-  async list(user: AuthUser, query: PracticeQueryDto, classId?: string) {
+  async list(user: AuthUser, query: TeacherPracticeQueryDto, classId?: string) {
     if (classId === undefined && user.role !== 'STUDENT') throw forbiddenResource();
     return this.prisma.$transaction(async (tx) => {
       let where: Prisma.PracticeRecommendationWhereInput;
@@ -250,6 +216,15 @@ export class PracticeService {
               }
             : {}),
         };
+        if (query.followUp) {
+          const followUp: Prisma.PracticeRecommendationWhereInput =
+            query.followUp === 'AWAITING_CONFIRMATION'
+              ? { status: 'PUBLISHED', completedAt: null }
+              : query.followUp === 'CUSTOM_NOT_ATTEMPTED'
+                ? { status: 'PUBLISHED', quizMode: 'CUSTOM', attempts: { none: {} } }
+                : { status: 'PUBLISHED', completedAt: { not: null } };
+          where = { AND: [where, followUp] };
+        }
       } else {
         const memberships = await tx.classMember.findMany({
           where: { studentId: user.id },
@@ -271,35 +246,9 @@ export class PracticeService {
         }),
         tx.practiceRecommendation.count({ where }),
       ]);
-      const lessonRows = rows.filter(
-        (row) => row.quizMode === 'LESSON' && row.selectedQuizId && row.publishedAt,
-      );
-      const scores = lessonRows.length
-        ? await tx.quizAttempt.findMany({
-            where: {
-              OR: lessonRows.map((row) => ({
-                studentId: row.studentId,
-                quizId: row.selectedQuizId!,
-                submittedAt: { gte: row.publishedAt! },
-              })),
-            },
-            orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
-            select: { studentId: true, quizId: true, submittedAt: true, score: true },
-          })
-        : [];
-      const lessonScores = new Map<string, number>();
-      for (const row of lessonRows) {
-        const score = scores.find(
-          (item) =>
-            item.studentId === row.studentId &&
-            item.quizId === row.selectedQuizId &&
-            item.submittedAt >= row.publishedAt!,
-        );
-        if (score) lessonScores.set(row.id, Number(score.score));
-      }
       return {
         items: await Promise.all(
-          rows.map((row) => practiceView(tx, row, classId === undefined, lessonScores)),
+          rows.map((row) => practiceView(tx, row, classId === undefined)),
         ),
         meta: paginationMeta(query, total),
       };
@@ -319,6 +268,17 @@ export class PracticeService {
       delete (fields as Partial<UpdatePracticeDto>).version;
       if (row.status === 'READY' && Object.keys(fields).length)
         practiceConflict('Chuyển về bản nháp trước khi sửa nội dung.');
+      if (row.status === 'READY' && status === 'DRAFT' && !Object.keys(fields).length) {
+        // Retired lesson links must not trap a legacy READY record: preserve its
+        // content until the author explicitly saves a valid NONE/CUSTOM draft.
+        await activeRecipient(tx, classId, row.studentId, true);
+        const saved = await tx.practiceRecommendation.update({
+          where: { id },
+          data: { status: 'DRAFT', version: { increment: 1 } },
+          include: practiceInclude,
+        });
+        return practiceView(tx, saved);
+      }
       const data = this.content({
         ...row,
         customQuiz: row.customQuiz as unknown as PracticeQuiz,

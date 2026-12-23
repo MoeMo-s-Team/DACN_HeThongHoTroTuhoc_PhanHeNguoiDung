@@ -18,6 +18,7 @@ import {
 import { PaginationMetaDto, PaginationQueryDto } from '../admin/admin.dto';
 
 export const quizModes = ['NONE', 'LESSON', 'CUSTOM'] as const;
+export const authoringQuizModes = ['NONE', 'CUSTOM'] as const;
 export const practiceStatuses = ['DRAFT', 'READY', 'PUBLISHED'] as const;
 
 export class PracticeOptionDto {
@@ -73,15 +74,15 @@ export class PracticeAnswerDto {
 export class PracticeContentDto {
   @ApiProperty() @IsUUID() studentId!: string;
   @ApiProperty() @IsUUID() topicId!: string;
-  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @IsUUID() lessonId?:
+  @ApiPropertyOptional({ type: String, nullable: true, enum: [null], description: 'Retired lesson link; only null or omission is accepted.' }) @IsOptional() @IsIn([null]) lessonId?:
     | string
     | null;
-  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @IsUUID() selectedQuizId?:
+  @ApiPropertyOptional({ type: String, nullable: true, enum: [null], description: 'Retired lesson quiz link; only null or omission is accepted.' }) @IsOptional() @IsIn([null]) selectedQuizId?:
     | string
     | null;
   @ApiProperty() @IsString() @MaxLength(200) title!: string;
   @ApiProperty() @IsString() @MaxLength(10000) instructions!: string;
-  @ApiProperty({ enum: quizModes }) @IsIn(quizModes) quizMode!: 'NONE' | 'LESSON' | 'CUSTOM';
+  @ApiProperty({ enum: authoringQuizModes }) @IsIn(authoringQuizModes) quizMode!: 'NONE' | 'CUSTOM';
   @ApiPropertyOptional({ type: PracticeQuizDto })
   @IsOptional()
   @ValidateNested()
@@ -133,6 +134,14 @@ export class PracticeQueryDto extends PaginationQueryDto {
   @IsIn(practiceStatuses)
   status?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200) q?: string;
+}
+export const practiceFollowUps = ['AWAITING_CONFIRMATION', 'CUSTOM_NOT_ATTEMPTED', 'CONFIRMED'] as const;
+export type PracticeFollowUp = (typeof practiceFollowUps)[number];
+export class TeacherPracticeQueryDto extends PracticeQueryDto {
+  @ApiPropertyOptional({ enum: practiceFollowUps })
+  @IsOptional()
+  @IsIn(practiceFollowUps)
+  followUp?: PracticeFollowUp;
 }
 export class PracticeResourcesQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsUUID() topicId?: string;

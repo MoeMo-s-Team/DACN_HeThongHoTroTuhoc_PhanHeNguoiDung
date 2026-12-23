@@ -165,12 +165,17 @@ describe('Teacher UI Flow', () => {
     vi.mocked(apiRequest).mockResolvedValueOnce({
       class: { id: 'cls-1', name: 'Lớp 10A1' },
       studentCount: 30,
-      classAverageScore: 58.5,
-      classCompletionRate: 65,
+      classAverageScore: 65.1,
+      classCompletionRate: 55.8,
       overdueTaskCount: 5,
+      dataCoverage: {
+        assessedStudentCount: 18, latestAssessmentResultCount: 28,
+        currentPlanStudentCount: 19, currentPlanWithTasksStudentCount: 17,
+        completedTaskCount: 67, totalTaskCount: 120,
+      },
       topicAverageScores: [
-        { topic: { id: 'top-1', name: 'Hàm số bậc nhất' }, averageScore: 52.0, weakTopic: true },
-        { topic: { id: 'top-2', name: 'Hình học phẳng' }, averageScore: 75.0, weakTopic: false },
+        { topic: { id: 'top-1', name: 'Hàm số bậc nhất' }, averageScore: 52.0, weakTopic: true, assessedStudentCount: 12 },
+        { topic: { id: 'top-2', name: 'Hình học phẳng' }, averageScore: 75.0, weakTopic: false, assessedStudentCount: 16 },
       ],
       needsAttentionStudents: [
         {
@@ -193,8 +198,13 @@ describe('Teacher UI Flow', () => {
 
     expect(await screen.findByText('Bảng theo dõi: Lớp 10A1')).toBeInTheDocument();
     expect(screen.getByText('30')).toBeInTheDocument(); // studentCount
-    expect(screen.getByText('58.5')).toBeInTheDocument(); // classAverageScore
+    expect(screen.getByText('65.1')).toBeInTheDocument(); // classAverageScore
     expect(screen.getByText('Hàm số bậc nhất')).toBeInTheDocument();
+    expect(screen.getByText('18/30 sinh viên có điểm · 28 kết quả mới nhất')).toBeInTheDocument();
+    expect(screen.getByText('19/30 sinh viên có kế hoạch · 17 có nhiệm vụ')).toBeInTheDocument();
+    expect(screen.getByText('67/120 nhiệm vụ hoàn thành')).toBeInTheDocument();
+    expect(screen.getByText('12 sinh viên có điểm')).toBeInTheDocument();
+    expect(screen.getByText('Từ kế hoạch hiện tại')).toBeInTheDocument();
     expect(screen.getAllByText('Trần Văn An')).toHaveLength(2);
     expect(screen.getByText('Điểm trung bình dưới 60 (52.0)')).toBeInTheDocument();
   });
@@ -206,6 +216,11 @@ describe('Teacher UI Flow', () => {
       classAverageScore: null,
       classCompletionRate: null,
       overdueTaskCount: 0,
+      dataCoverage: {
+        assessedStudentCount: 0, latestAssessmentResultCount: 0,
+        currentPlanStudentCount: 0, currentPlanWithTasksStudentCount: 0,
+        completedTaskCount: 0, totalTaskCount: 0,
+      },
       topicAverageScores: [],
       needsAttentionStudents: [],
       progressWarnings: [],
@@ -213,6 +228,9 @@ describe('Teacher UI Flow', () => {
     renderQuery(<ClassDashboard classId="cls-1" />);
     expect(await screen.findByText('Chưa có điểm theo chủ đề.')).toBeInTheDocument();
     expect(screen.getAllByText('N/A')).toHaveLength(2);
+    expect(screen.getByText('0/1 sinh viên có điểm · 0 kết quả mới nhất')).toBeInTheDocument();
+    expect(screen.getByText('0/1 sinh viên có kế hoạch · 0 có nhiệm vụ')).toBeInTheDocument();
+    expect(screen.getByText('0/0 nhiệm vụ hoàn thành')).toBeInTheDocument();
     expect(screen.getByText('Chưa có cảnh báo tiến độ học tập.')).toBeInTheDocument();
   });
 

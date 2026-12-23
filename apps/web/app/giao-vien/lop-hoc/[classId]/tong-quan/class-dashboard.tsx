@@ -59,11 +59,20 @@ export function ClassDashboard({ classId }: Readonly<{ classId: string }>) {
             <article className="border border-ink bg-white p-5">
               <span className="text-xs font-semibold uppercase tracking-wider text-ink/70">Điểm trung bình</span>
               <p className="mt-4 text-3xl font-bold text-ink tabular-nums">{formatScore(data.classAverageScore)}</p>
+              <p className="mt-2 text-sm leading-5 text-ink/75">
+                {data.dataCoverage.assessedStudentCount}/{data.studentCount} sinh viên có điểm · {data.dataCoverage.latestAssessmentResultCount} kết quả mới nhất
+              </p>
             </article>
 
             <article className="border border-ink bg-white p-5">
               <span className="text-xs font-semibold uppercase tracking-wider text-ink/70">Tỷ lệ hoàn thành</span>
               <p className="mt-4 text-3xl font-bold text-ink tabular-nums">{formatPercent(data.classCompletionRate)}</p>
+              <p className="mt-2 text-sm leading-5 text-ink/75">
+                {data.dataCoverage.currentPlanStudentCount}/{data.studentCount} sinh viên có kế hoạch · {data.dataCoverage.currentPlanWithTasksStudentCount} có nhiệm vụ
+              </p>
+              <p className="mt-1 text-sm leading-5 text-ink/75">
+                {data.dataCoverage.completedTaskCount}/{data.dataCoverage.totalTaskCount} nhiệm vụ hoàn thành
+              </p>
             </article>
 
             <article className="border border-ink bg-white p-5">
@@ -71,6 +80,7 @@ export function ClassDashboard({ classId }: Readonly<{ classId: string }>) {
               <p className="mt-4 text-3xl font-bold text-red-700 tabular-nums">
                 {data.overdueTaskCount}
               </p>
+              <p className="mt-2 text-sm leading-5 text-ink/75">Từ kế hoạch hiện tại</p>
             </article>
           </section>
 
@@ -106,6 +116,7 @@ export function ClassDashboard({ classId }: Readonly<{ classId: string }>) {
                         <td className="py-3 px-3 font-medium text-ink">{item.topic.name}</td>
                         <td className="py-3 px-3 text-right font-bold text-red-700 tabular-nums">
                           {formatScore(item.averageScore)}
+                          <span className="mt-1 block text-xs font-normal text-ink/75">{item.assessedStudentCount} sinh viên có điểm</span>
                         </td>
                       </tr>
                     ))}

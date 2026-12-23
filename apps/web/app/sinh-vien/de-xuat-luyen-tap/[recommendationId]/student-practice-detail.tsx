@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { components } from '@dacn/contracts';
@@ -56,25 +55,16 @@ export function StudentPracticeDetail({ id }: Readonly<{ id: string }>) {
           <p>
             Thời lượng gợi ý {row.expectedMinutes} phút · Ngày mục tiêu {row.targetDate}
           </p>
-          {row.lessonId && (
-            <Link
-              className="inline-flex min-h-11 items-center border border-ink px-4 py-2 font-semibold hover:bg-accent"
-              href={`/sinh-vien/bai-hoc/${row.lessonId}`}
-            >
-              Mở bài học
-            </Link>
-          )}
           {row.attachment && (
             <PracticeDownload path={`${path}/attachment`} filename={row.attachment.filename} />
           )}
-          {row.quizMode === 'LESSON' && row.lessonId && (
-            <Link
-              className="inline-flex min-h-11 items-center border border-ink bg-accent px-4 py-2 font-semibold"
-              href={`/sinh-vien/bai-hoc/${row.lessonId}/quiz`}
-            >
-              Làm quiz của bài học
-            </Link>
+          {row.quizMode === 'LESSON' && (
+            <p className="border-l-4 border-teal p-3">
+              Liên kết bài học đã ngừng hỗ trợ trong đề xuất luyện tập. Nhận xét và PDF vẫn dùng để tự ôn tập.
+              Muốn cập nhật điểm chủ đề, hãy vào mục Bài học để làm lại quiz.
+            </p>
           )}
+          {row.quizMode === 'CUSTOM' && <p className="text-sm text-ink/70">Điểm luyện tập không tính vào điểm chủ đề.</p>}
           {row.quizMode === 'CUSTOM' && row.customQuiz && (
             <QuizPlayer
               key={row.id}

@@ -8,7 +8,7 @@ const targetId = '97000000-0000-4000-8000-000000000001';
 const analysisId = '98000000-0000-4000-8000-000000000001';
 
 function fixture(mode: 'setup' | 'history' | 'cleanup') {
-  const result = spawnSync('pnpm', ['--filter', '@dacn/api', 'exec', 'tsx', 'scripts/prepare-admin-e2e.ts', mode], { cwd: resolve(__dirname, '../../..'), env: process.env, encoding: 'utf8' });
+  const result = spawnSync('pnpm', ['--filter', '@dacn/api', 'exec', 'tsx', 'scripts/prepare-admin-e2e.ts', mode], { cwd: resolve(__dirname, '../../..'), env: process.env, encoding: 'utf8', shell: process.platform === 'win32' });
   if (result.status !== 0) throw new Error(`Administrator fixture ${mode} failed: ${result.error?.message ?? result.stderr.slice(-1200)}`);
 }
 
