@@ -3,7 +3,6 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { MVP_COURSE_ID } from '../src/common/mvp-course';
 import { StudyPlanApplyService } from '../src/student/study-plan-apply.service';
-import { StudyPlanAdjustmentService } from '../src/student/study-plan-adjustment.service';
 import { requireTestDatabaseUrl } from '../prisma/test-database-url';
 
 describe('Student AI Apply concurrency (PostgreSQL)', () => {
@@ -13,7 +12,6 @@ describe('Student AI Apply concurrency (PostgreSQL)', () => {
   const student = { id: studentId, fullName: 'Concurrency Student', email: '', role: 'STUDENT' as const, status: 'ACTIVE' as const };
   const testScope = { isDacnDatabase: () => false };
   const plans = new StudyPlanApplyService(prisma as unknown as PrismaService, testScope as never);
-  const adjustments = new StudyPlanAdjustmentService(prisma as unknown as PrismaService, testScope as never);
   const future = new Date('2099-12-31T00:00:00.000Z');
   const start = new Date('2099-11-01T00:00:00.000Z');
   const due = new Date('2099-11-15T00:00:00.000Z');
@@ -43,12 +41,6 @@ describe('Student AI Apply concurrency (PostgreSQL)', () => {
         { topicId, title: 'Review graphs', goal: 'Read graph examples', expectedMinutes: taskMinutes, dueDate: due, priority: 'HIGH' },
         { topicId, title: 'Solve graph problems', goal: 'Practice traversal', expectedMinutes: taskMinutes, dueDate: due, priority: 'MEDIUM' },
       ] } }, include: { tasks: true } });
-  }
-
-  async function createAdjustmentContext(planId: string, opaqueRef: string, taskIds: string[]) {
-    await prisma.temporaryContext.create({ data: { opaqueRef, contextType: 'STUDY_PLAN_ADJUSTMENT', ownerUserId: studentId,
-      resourceKey: planId, payload: { planId, changes: taskIds.map((taskId) => ({ taskId, expectedMinutes: 30, priority: 'MEDIUM', reason: 'Reduce this review block.' })) },
-      expiresAt: future, retentionUntil: future } });
   }
 
   beforeAll(async () => {
@@ -84,6 +76,30 @@ describe('Student AI Apply concurrency (PostgreSQL)', () => {
     expect(await prisma.studyPlan.count({ where: { studentId } })).toBe(1);
     expect(await prisma.studyTask.count({ where: { studyPlan: { studentId } } })).toBe(1);
     expect(await prisma.temporaryContext.findUniqueOrThrow({ where: { opaqueRef: ref } })).toMatchObject({ status: 'CONSUMED' });
+  });
+
+  it('replays an identical normalized task-goal edit and rejects a different goal without a second plan', async () => {
+    const ref = randomUUID();
+    await createPreview(ref);
+    const first = await plans.apply(student, {
+      planPreviewRef: ref, taskEdits: [{ previewTaskId: 'preview-task', goal: '  Learn graph traversal  ' }],
+    } as never);
+    const replay = await plans.apply(student, {
+      planPreviewRef: ref, taskEdits: [{ previewTaskId: 'preview-task', goal: 'Learn graph traversal' }],
+    } as never);
+    const firstApplied = first as { plan: { id: string }; tasks: Array<{ id: string; goal: string }> };
+    const replayApplied = replay as { plan: { id: string }; tasks: Array<{ id: string; goal: string }> };
+
+    expect(first.replayed).toBe(false);
+    expect(replay.replayed).toBe(true);
+    expect(replayApplied.plan.id).toBe(firstApplied.plan.id);
+    expect(replayApplied.tasks.map((task) => task.id)).toEqual(firstApplied.tasks.map((task) => task.id));
+    expect(firstApplied.tasks[0].goal).toBe('Learn graph traversal');
+
+    await expect(plans.apply(student, {
+      planPreviewRef: ref, taskEdits: [{ previewTaskId: 'preview-task', goal: 'Study another topic' }],
+    } as never)).rejects.toMatchObject({ response: { code: 'CONTEXT_ALREADY_CONSUMED' } });
+    expect(await prisma.studyPlan.count({ where: { studentId } })).toBe(1);
   });
 
   it('persists trusted synthetic lineage IDs atomically with plan/tasks and preview consumption', async () => {
@@ -152,26 +168,4 @@ describe('Student AI Apply concurrency (PostgreSQL)', () => {
     expect(persistedPlans.filter(({ id }) => id !== existing.id).every(({ tasks }) => tasks.length === 1)).toBe(true);
   });
 
-  it('serializes simultaneous adjustment applies and rejects a stale task set atomically', async () => {
-    const plan = await createPlan('Current plan');
-    const ref = randomUUID();
-    await createAdjustmentContext(plan.id, ref, plan.tasks.map(({ id }) => id));
-    const waitAtBarrier = barrier(2);
-    const apply = async () => { await waitAtBarrier(); return adjustments.apply(student, { adjustmentRef: ref }); };
-
-    const results = await Promise.all([apply(), apply()]);
-    expect(results.map(({ replayed }) => replayed).sort()).toEqual([false, true]);
-    const updatedTasks = await prisma.studyTask.findMany({ where: { studyPlanId: plan.id } });
-    expect(updatedTasks).toHaveLength(2);
-    expect(updatedTasks.every(({ expectedMinutes, priority }) => expectedMinutes === 30 && priority === 'MEDIUM')).toBe(true);
-
-    const staleRef = randomUUID();
-    await createAdjustmentContext(plan.id, staleRef, plan.tasks.map(({ id }) => id));
-    await prisma.studyTask.update({ where: { id: plan.tasks[1].id }, data: { status: 'COMPLETED', completedAt: new Date() } });
-    await expect(adjustments.apply(student, { adjustmentRef: staleRef })).rejects.toMatchObject({
-      response: { code: 'STALE_PREVIEW' },
-    });
-    expect(await prisma.studyTask.findUniqueOrThrow({ where: { id: plan.tasks[0].id } })).toMatchObject({ expectedMinutes: 30, priority: 'MEDIUM' });
-    expect(await prisma.temporaryContext.findUniqueOrThrow({ where: { opaqueRef: staleRef } })).toMatchObject({ status: 'OPEN' });
-  });
 });

@@ -1,86 +1,32 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Fragment, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import type { components } from '@dacn/contracts';
 import { ApiError, apiRequest } from '../../auth/api';
 import { StudentNavigation } from '../student-navigation';
-import { priorityLabel, taskStatusLabel } from '../student-labels';
-import { clearStudyContextDraft, getStudyContextDraft, StudyContextDraft } from '../muc-tieu-hoc-tap/study-context-draft';
+import { planStatusLabel, taskStatusLabel } from '../student-labels';
 
-type PreviewTask = {
-  previewTaskId: string; topic: { id: string; name: string }; title: string; goal: string; expectedMinutes: number;
-  dueDate: string; priority: 'LOW' | 'MEDIUM' | 'HIGH'; reason: string | null;
-};
-type PreviewResponse = {
-  planPreviewRef: string; expiresAt: string; textEditsAllowed?: boolean;
-  preview: { planTitle: string; goal: string; availableMinutesPerWeek: number; targetDeadline: string; tasks: PreviewTask[] };
-};
-type CurrentPlanResponse = {
-  plan: { id: string; title: string; goal: string; availableMinutesPerWeek: number; startDate: string; endDate: string; status: string } | null;
-  tasks: Array<Omit<PreviewTask, 'previewTaskId' | 'reason'> & { id: string; status: string; completedAt: string | null }>;
-};
-type TaskEdit = { title?: string };
+type StudyPlansResponse = components['schemas']['StudentStudyPlansResponseDto'];
 
 function errorText(error: unknown) {
   return error instanceof ApiError ? error.message : 'Không thể xử lý yêu cầu. Kiểm tra kết nối rồi thử lại.';
 }
 
 export function StudyPlanHandoff() {
-  const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<StudyContextDraft | null>(null);
-  const [preview, setPreview] = useState<PreviewResponse | null>(null);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [planTitle, setPlanTitle] = useState('');
-  const [taskEdits, setTaskEdits] = useState<Record<string, TaskEdit>>({});
+  const [expandedPlanId, setExpandedPlanId] = useState<string | null>(null);
   const current = useQuery({
-    queryKey: ['student', 'study-plan-current'],
-    queryFn: () => apiRequest<CurrentPlanResponse>('/student/study-plans/current'),
+    queryKey: ['student', 'study-plans'],
+    queryFn: () => apiRequest<StudyPlansResponse>('/student/study-plans'),
   });
-  const generate = useMutation({
-    mutationFn: (value: StudyContextDraft) => apiRequest<PreviewResponse>('/student/study-plans/generate', {
-      method: 'POST',
-      body: JSON.stringify({ goal: value.goal, availableHoursPerWeek: value.availableMinutesPerWeek / 60, targetDeadline: value.targetDeadline }),
-    }),
-    onSuccess: (value) => { setPreview(value); setPlanTitle(value.preview.planTitle); setTaskEdits({}); },
-  });
-  const apply = useMutation({
-    mutationFn: () => {
-      if (!preview) throw new Error('Missing plan preview');
-      const edits = Object.entries(taskEdits).map(([previewTaskId, edit]) => {
-        const task = preview.preview.tasks.find((item) => item.previewTaskId === previewTaskId)!;
-        return edit.title !== undefined && edit.title !== task.title ? { previewTaskId, title: edit.title } : null;
-      }).filter((edit): edit is { previewTaskId: string; title: string } => edit !== null);
-      return apiRequest('/student/study-plans/apply', {
-        method: 'POST',
-        body: JSON.stringify(preview.textEditsAllowed === false
-          ? { planPreviewRef: preview.planPreviewRef }
-          : { planPreviewRef: preview.planPreviewRef, planTitle, taskEdits: edits }),
-      });
-    },
-    onSuccess: async () => {
-      setConfirmOpen(false);
-      clearStudyContextDraft();
-      setDraft(null);
-      setPreview(null);
-      await queryClient.invalidateQueries({ queryKey: ['student', 'study-plan-current'] });
-    },
-  });
-
-  useEffect(() => setDraft(getStudyContextDraft()), []);
-  const currentPlanIsPastDeadline = current.data?.plan ? Date.parse(current.data.plan.endDate) <= Date.now() : false;
-  const generationDraft = draft ?? (current.data?.plan && !currentPlanIsPastDeadline ? {
-    goal: current.data.plan.goal,
-    availableMinutesPerWeek: current.data.plan.availableMinutesPerWeek,
-    targetDeadline: current.data.plan.endDate,
-  } : null);
 
   return <div className="grid w-full gap-8 px-5 py-8 sm:px-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:px-6">
     <StudentNavigation currentPath="/sinh-vien/ke-hoach-hoc-tap" />
     <section aria-labelledby="study-plan-title" className="min-w-0">
       <header className="border-b border-ink pb-6">
         <p className="text-sm font-bold uppercase tracking-widest text-teal">Student · Học tập</p>
-        <h1 id="study-plan-title" className="mt-2 text-3xl font-bold sm:text-4xl">Kế hoạch học tập</h1>
+        <h1 id="study-plan-title" className="mt-2 text-3xl font-bold text-teal sm:text-4xl">Kế hoạch học tập</h1>
       </header>
 
       {current.isPending && <p role="status" className="mt-6 border border-ink bg-white p-5">Đang tải kế hoạch học tập…</p>}
@@ -89,84 +35,93 @@ export function StudyPlanHandoff() {
         <button type="button" className="mt-3 min-h-11 border border-ink px-4 py-2" onClick={() => void current.refetch()}>Thử lại</button>
       </div>}
 
-      {current.data?.plan && <section aria-labelledby="current-plan-title" className="mt-6 border border-ink bg-white p-5">
-        <h2 id="current-plan-title" className="text-xl font-bold">{current.data.plan.title}</h2>
-        <p className="mt-2">{current.data.plan.goal}</p>
-        <p className="mt-1 text-sm">{current.data.plan.availableMinutesPerWeek} phút / tuần · Hạn {new Date(current.data.plan.endDate).toLocaleDateString('vi-VN')}</p>
-        <ul className="mt-4 space-y-3">
-          {current.data.tasks.map((task) => <li key={task.id} className="border-t border-ink/30 pt-3">
-            <h3 className="font-semibold">{task.title}</h3><p className="text-sm">{task.topic.name} · {task.expectedMinutes} phút · {taskStatusLabel[task.status]}</p>
-          </li>)}
-        </ul>
-        <Link href="/sinh-vien/ke-hoach-hoc-tap/dieu-chinh" className="mt-5 inline-flex min-h-11 items-center border border-ink bg-accent px-4 py-2 font-semibold hover:bg-teal hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2">
-          Điều chỉnh kế hoạch bằng AI
+      {current.data && current.data.items.length === 0 && <div role="status" className="mt-6 border border-ink bg-white p-5">
+        <p>Chưa có kế hoạch học tập nào.</p>
+        <Link href="/sinh-vien/muc-tieu-hoc-tap" className="mt-3 inline-flex min-h-11 items-center font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2">
+          Mục tiêu học tập
         </Link>
-      </section>}
-
-      <section className="mt-6 max-w-2xl border border-ink bg-white p-5">
-        {generationDraft ? <>
-          <p className="text-sm font-bold uppercase tracking-widest">{current.data?.plan ? 'Tạo kế hoạch mới từ mục tiêu hiện tại' : 'Dữ liệu mục tiêu đã xác nhận'}</p>
-          <p className="mt-3">{generationDraft.goal}</p>
-          <p className="mt-1 text-sm">{generationDraft.availableMinutesPerWeek} phút / tuần · Hạn {new Date(generationDraft.targetDeadline).toLocaleDateString('vi-VN')}</p>
-          {!preview && <button type="button" disabled={generate.isPending} className="mt-5 min-h-11 border border-ink bg-accent px-4 py-2 font-semibold disabled:opacity-60" onClick={() => generate.mutate(generationDraft)}>
-            {generate.isPending ? 'Đang tạo bản xem trước…' : current.data?.plan ? 'Tạo kế hoạch mới bằng AI' : 'Tạo kế hoạch bằng AI'}
-          </button>}
-        </> : <>
-          <p>{currentPlanIsPastDeadline ? 'Kế hoạch hiện tại đã quá hạn. Cập nhật mục tiêu và hạn mới để tạo kế hoạch khác.' : 'Chưa có dữ liệu mục tiêu đã xác nhận. Hãy nhập mục tiêu học tập trước.'}</p>
-          <Link className="mt-4 inline-flex min-h-11 items-center border border-ink bg-accent px-4 py-2" href="/sinh-vien/muc-tieu-hoc-tap">Nhập mục tiêu học tập</Link>
-        </>}
-      </section>
-
-      {generate.isError && <p role="alert" className="mt-4 border border-ink border-l-4 border-l-teal bg-white p-4">{errorText(generate.error)}</p>}
-      {preview && <section aria-labelledby="preview-title" className="mt-6 max-w-3xl border border-ink bg-white p-5">
-        <p className="text-sm font-bold uppercase tracking-widest">Bản xem trước do AI đề xuất · Chưa lưu</p>
-        <h2 id="preview-title" className="mt-2 text-xl font-bold">Kiểm tra kế hoạch trước khi áp dụng</h2>
-        {preview.textEditsAllowed === false ? <>
-          <p className="mt-4 font-semibold">Tên kế hoạch</p>
-          <p className="mt-1 border border-ink/30 px-3 py-2">{preview.preview.planTitle}</p>
-        </> : <>
-          <label className="mt-4 block font-semibold" htmlFor="preview-plan-title">Tên kế hoạch</label>
-          <input id="preview-plan-title" className="mt-1 min-h-11 w-full border border-ink px-3" value={planTitle} onChange={(event) => setPlanTitle(event.target.value)} />
-        </>}
-        <p className="mt-2 text-sm">{preview.preview.goal} · {preview.preview.availableMinutesPerWeek} phút / tuần</p>
-        <ul className="mt-4 space-y-4">
-          {preview.preview.tasks.map((task) => {
-            const edit = taskEdits[task.previewTaskId] ?? {};
-            const setEdit = (value: TaskEdit) => setTaskEdits((previous) => ({ ...previous, [task.previewTaskId]: { ...previous[task.previewTaskId], ...value } }));
-            return <li key={task.previewTaskId} className="border-t border-ink/30 pt-4">
-              <p className="font-semibold">{task.topic.name}</p>
-              {preview.textEditsAllowed === false ? <>
-                <p className="mt-2 block text-sm font-semibold">Nhiệm vụ</p>
-                <p className="min-h-11 border border-ink/30 px-3 py-2">{task.title}</p>
-              </> : <>
-                <label className="mt-2 block text-sm" htmlFor={`task-title-${task.previewTaskId}`}>Nhiệm vụ</label>
-                <input id={`task-title-${task.previewTaskId}`} className="min-h-11 w-full border border-ink px-3" value={edit.title ?? task.title} onChange={(event) => setEdit({ title: event.target.value })} />
-              </>}
-              <p className="mt-1 text-sm">{task.goal}{task.reason ? ` · ${task.reason}` : ''}</p>
-              <p className="mt-2 text-sm">{task.expectedMinutes} phút · {new Date(task.dueDate).toLocaleDateString('vi-VN')} · Ưu tiên {priorityLabel[task.priority]}</p>
-            </li>;
-          })}
-        </ul>
-        {apply.isError && <p role="alert" className="mt-4 border border-ink p-3">{errorText(apply.error)}</p>}
-        <div className="mt-5 flex flex-wrap gap-3">
-          <button type="button" disabled={apply.isPending} className="min-h-11 border border-ink bg-accent px-4 py-2 font-semibold disabled:opacity-60" onClick={() => setConfirmOpen(true)}>
-            Xác nhận áp dụng
-          </button>
-          <button type="button" disabled={apply.isPending} className="min-h-11 border border-ink px-4 py-2" onClick={() => setPreview(null)}>Từ chối đề xuất</button>
-        </div>
-      </section>}
-      {confirmOpen && <div role="dialog" aria-modal="true" aria-labelledby="confirm-plan-title" className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-5">
-        <section className="w-full max-w-md border border-ink bg-canvas p-6">
-          <h2 id="confirm-plan-title" className="text-xl font-bold">Xác nhận lưu kế hoạch</h2>
-          <p className="mt-3">Kế hoạch hiện tại sẽ được lưu và thay thế kế hoạch đang hoạt động (nếu có).</p>
-          {apply.isPending && <p role="status" className="mt-3">Đang lưu kế hoạch…</p>}
-          <div className="mt-5 flex gap-3">
-            <button type="button" disabled={apply.isPending} className="min-h-11 border border-ink bg-accent px-4 py-2 font-semibold" onClick={() => apply.mutate()}>Lưu kế hoạch</button>
-            <button type="button" disabled={apply.isPending} className="min-h-11 border border-ink px-4 py-2" onClick={() => setConfirmOpen(false)}>Hủy</button>
-          </div>
-        </section>
       </div>}
-      {apply.isSuccess && <p role="status" className="mt-4 border border-ink bg-white p-4">Kế hoạch đã được lưu.</p>}
+
+      {!!current.data?.items.length && <div className="mt-6 border border-ink bg-white">
+        <table aria-label="Danh sách kế hoạch học tập" className="w-full border-collapse text-left">
+          <thead className="hidden bg-teal text-white md:table-header-group">
+            <tr>
+              <th scope="col" className="px-5 py-3">Kế hoạch</th>
+              <th scope="col" className="px-5 py-3">Thời lượng</th>
+              <th scope="col" className="px-5 py-3">Hạn hoàn thành</th>
+              <th scope="col" className="px-5 py-3">Trạng thái</th>
+              <th scope="col" className="px-5 py-3 text-center">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody className="block md:table-row-group">
+            {current.data.items.map((plan) => {
+              const expanded = expandedPlanId === plan.id;
+              const label = expanded ? 'Thu gọn' : 'Xem chi tiết';
+              const detailsId = `study-plan-details-${plan.id}`;
+              const tooltipId = `study-plan-tooltip-${plan.id}`;
+              return <Fragment key={plan.id}>
+                <tr className="grid grid-cols-2 gap-x-4 gap-y-3 border-b border-ink/20 p-4 md:table-row md:p-0">
+                  <th scope="row" className="col-span-2 min-w-0 px-1 py-1 font-semibold md:px-5 md:py-4">
+                    <span className="mb-1 block text-xs font-medium text-ink/70 md:hidden">Kế hoạch</span>
+                    <span className="break-words">{plan.title}</span>
+                  </th>
+                  <td className="min-w-0 px-1 py-1 text-sm tabular-nums md:px-5 md:py-4">
+                    <span className="mb-1 block text-xs font-medium text-ink/70 md:hidden">Thời lượng</span>
+                    {plan.availableMinutesPerWeek} phút/tuần
+                  </td>
+                  <td className="min-w-0 px-1 py-1 text-sm tabular-nums md:px-5 md:py-4">
+                    <span className="mb-1 block text-xs font-medium text-ink/70 md:hidden">Hạn hoàn thành</span>
+                    {new Date(plan.endDate).toLocaleDateString('vi-VN')}
+                  </td>
+                  <td className="min-w-0 px-1 py-1 text-sm font-semibold md:px-5 md:py-4">
+                    <span className="mb-1 block text-xs font-medium text-ink/70 md:hidden">Trạng thái</span>
+                    {planStatusLabel[plan.status] ?? plan.status}
+                  </td>
+                  <td className="px-1 py-1 md:px-5 md:py-3">
+                    <div className="group relative flex justify-start md:justify-center">
+                      <button
+                        type="button"
+                        aria-label={label}
+                        aria-describedby={tooltipId}
+                        aria-controls={detailsId}
+                        aria-expanded={expanded}
+                        className="flex min-h-11 min-w-11 items-center justify-center border border-ink bg-white hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2"
+                        onClick={() => setExpandedPlanId(expanded ? null : plan.id)}
+                      >
+                        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="square" strokeLinejoin="miter" d={expanded ? 'm6 9 6 6 6-6' : 'm9 18 6-6-6-6'} />
+                        </svg>
+                      </button>
+                      <span id={tooltipId} role="tooltip" className="pointer-events-none invisible absolute left-0 top-full z-10 mt-1 whitespace-nowrap border border-ink bg-ink px-2 py-1 text-xs font-semibold text-white opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 md:left-1/2 md:-translate-x-1/2">
+                        {label}
+                      </span>
+                    </div>
+                  </td>
+                </tr>
+                <tr hidden={!expanded} className={expanded ? 'block border-b border-ink/20 md:table-row' : 'hidden'}>
+                  <td colSpan={5} className="block px-4 pb-5 md:px-5">
+                    <section id={detailsId} aria-label={`Chi tiết ${plan.title}`} className="border-l-2 border-teal pl-4">
+                      <h2 className="text-base font-bold">Mục tiêu</h2>
+                      <p className="mt-1 break-words">{plan.goal}</p>
+                      <h3 className="mt-5 font-bold">Nội dung học</h3>
+                      {plan.tasks.length > 0 ? <ul className="mt-2 divide-y divide-ink/20 border-y border-ink/20">
+                        {plan.tasks.map((task) => <li key={task.id} className="grid gap-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:gap-5">
+                          <div className="min-w-0">
+                            <h4 className="font-semibold">{task.title}</h4>
+                            <p className="text-sm text-ink/70">{task.topic.name}</p>
+                          </div>
+                          <p className="text-sm tabular-nums">{task.expectedMinutes} phút</p>
+                          <p className="text-sm font-semibold">{taskStatusLabel[task.status] ?? task.status}</p>
+                        </li>)}
+                      </ul> : <p className="mt-2 text-sm">Kế hoạch chưa có nội dung học.</p>}
+                    </section>
+                  </td>
+                </tr>
+              </Fragment>;
+            })}
+          </tbody>
+        </table>
+      </div>}
     </section>
   </div>;
 }

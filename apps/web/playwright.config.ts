@@ -46,7 +46,7 @@ export default defineConfig({
       url: webOrigin,
       reuseExistingServer: false,
       timeout: 120_000,
-      env: { ...process.env, NEXT_PUBLIC_API_BASE_URL: `${apiOrigin}/api/v1` },
+      env: { ...process.env, NEXT_DEV_DIST_DIR: '.next-e2e', NEXT_PUBLIC_API_BASE_URL: `${apiOrigin}/api/v1` },
     },
   ],
 });

@@ -18,17 +18,19 @@ test('Student learns a lesson, saves a quiz attempt, and opens the linked task l
   await expect(page.getByText(/SELECT xác định cột cần lấy/)).toBeVisible();
   await page.getByRole('link', { name: 'Làm Quiz' }).click();
   await expect(page.getByRole('heading', { name: 'Quiz: Câu lệnh SELECT' })).toBeVisible();
-  await page.getByRole('radio', { name: 'FROM' }).check();
+  await page.getByRole('radio', { name: 'FROM', exact: true }).check();
   await page.getByRole('radio', { name: 'Mọi cột trong bảng' }).check();
-  await page.getByRole('radio', { name: '*' }).check();
+  await page.getByRole('radio', { name: '*', exact: true }).check();
+  await page.getByRole('radio', { name: 'SELECT name AS student_name' }).check();
+  await page.getByRole('radio', { name: 'Giới hạn dữ liệu cần đọc và làm rõ kết quả' }).check();
   const submitResponse = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/student/quizzes/'));
   await page.getByRole('button', { name: 'Nộp Quiz' }).click();
   expect((await submitResponse).status()).toBe(201);
-  await expect(page.getByText('2/3 câu đúng · Điểm 66.67%')).toBeVisible();
+  await expect(page.getByText('4/5 câu đúng · Điểm 80%')).toBeVisible();
   await expect(page.getByText('Đáp án đúng: Hai cột name và email')).toBeVisible();
   const resultUrl = page.url();
   await page.reload();
-  await expect(page.getByText('2/3 câu đúng · Điểm 66.67%')).toBeVisible();
+  await expect(page.getByText('4/5 câu đúng · Điểm 80%')).toBeVisible();
 
   const secondPage = await page.context().newPage();
   await login(secondPage, 'student.two@example.test');
@@ -37,8 +39,27 @@ test('Student learns a lesson, saves a quiz attempt, and opens the linked task l
   await secondPage.close();
 
   await page.getByRole('link', { name: 'Quay lại bài học' }).click();
+  await expect(page.getByRole('heading', { name: 'Lịch sử Quiz' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Lịch sử Quiz' }).click();
+  await expect(page).toHaveURL(/\/sinh-vien\/lich-su-quiz$/);
   await expect(page.getByRole('heading', { name: 'Lịch sử Quiz' })).toBeVisible();
-  await expect(page.getByText(/66\.67%/).first()).toBeVisible();
+  await expect(page.getByText(/80%/).first()).toBeVisible();
+
+  const today = await page.evaluate(() => {
+    const date = new Date();
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  });
+  await page.getByLabel('Bài học').selectOption({ label: 'Câu lệnh SELECT' });
+  await page.getByLabel('Từ ngày').fill(today);
+  await page.getByLabel('Đến ngày').fill(today);
+  await page.getByLabel('Mức kết quả').selectOption('GOOD');
+  await page.getByRole('button', { name: 'Áp dụng bộ lọc' }).click();
+  await expect(page.getByText(/80%/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Xóa bộ lọc' }).click();
+  await expect(page.getByLabel('Bài học')).toHaveValue('');
+  await page.getByRole('link', { name: 'Xem kết quả' }).first().click();
+  await expect(page).toHaveURL(/\/sinh-vien\/bai-hoc\/[^/]+\/ket-qua\/[^/]+$/);
+  await expect(page.getByText('4/5 câu đúng · Điểm 80%')).toBeVisible();
 
   await page.goto('/sinh-vien/nhiem-vu');
   const linkedLesson = page.getByRole('link', { name: 'Vào bài học: INNER JOIN và LEFT JOIN' });
@@ -52,9 +73,11 @@ test('Student learns a lesson, saves a quiz attempt, and opens the linked task l
 test('Student receives no fake result when quiz submission fails', async ({ page }) => {
   await login(page);
   await page.goto('/sinh-vien/bai-hoc/21000000-0000-4000-8000-000000000001/quiz');
-  await page.getByRole('radio', { name: 'FROM' }).check();
+  await page.getByRole('radio', { name: 'FROM', exact: true }).check();
   await page.getByRole('radio', { name: 'Hai cột name và email' }).check();
-  await page.getByRole('radio', { name: '*' }).check();
+  await page.getByRole('radio', { name: '*', exact: true }).check();
+  await page.getByRole('radio', { name: 'SELECT name AS student_name' }).check();
+  await page.getByRole('radio', { name: 'Giới hạn dữ liệu cần đọc và làm rõ kết quả' }).check();
   await page.route('**/api/v1/student/quizzes/*/attempts', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ code: 'FAILED', message: 'failed' }) }));
   await page.getByRole('button', { name: 'Nộp Quiz' }).click();
   await expect(page.getByText('Không thể nộp Quiz. Kết quả chưa được ghi nhận; hãy thử lại.', { exact: true })).toBeVisible();

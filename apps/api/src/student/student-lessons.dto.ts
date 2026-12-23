@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ArrayMinSize, IsArray, IsString, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsDateString, IsIn, IsOptional, IsString, Matches, ValidateNested } from 'class-validator';
 import { AssessmentResultViewDto } from './student-dashboard.dto';
 
 export class LessonCourseDto {
@@ -107,4 +107,46 @@ export class QuizAttemptResultDto {
 export class QuizAttemptDetailDto extends QuizAttemptResultDto {
   @ApiProperty({ type: () => AttemptLessonDto }) lesson!: AttemptLessonDto;
   @ApiProperty({ type: String }) quizTitle!: string;
+}
+
+export class StudentQuizAttemptHistoryQueryDto {
+  @ApiPropertyOptional({ type: String })
+  @IsOptional() @IsString()
+  lessonId?: string;
+
+  @ApiPropertyOptional({ type: String, format: 'date-time' })
+  @IsOptional() @IsDateString() @Matches(/T.*Z$/)
+  submittedFrom?: string;
+
+  @ApiPropertyOptional({ type: String, format: 'date-time' })
+  @IsOptional() @IsDateString() @Matches(/T.*Z$/)
+  submittedTo?: string;
+
+  @ApiPropertyOptional({ enum: ['GOOD', 'NEEDS_REINFORCEMENT', 'PRIORITY'] })
+  @IsOptional() @IsIn(['GOOD', 'NEEDS_REINFORCEMENT', 'PRIORITY'])
+  classification?: 'GOOD' | 'NEEDS_REINFORCEMENT' | 'PRIORITY';
+}
+
+export class StudentQuizAttemptHistoryItemDto {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) lessonId!: string;
+  @ApiProperty({ type: String }) lessonTitle!: string;
+  @ApiProperty({ type: Number }) attemptNumber!: number;
+  @ApiProperty({ type: Number }) score!: number;
+  @ApiProperty({ type: String, format: 'date-time' }) submittedAt!: Date;
+  @ApiProperty({ enum: ['GOOD', 'NEEDS_REINFORCEMENT', 'PRIORITY'] })
+  classification!: 'GOOD' | 'NEEDS_REINFORCEMENT' | 'PRIORITY';
+}
+
+export class StudentQuizAttemptHistoryLessonDto {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) title!: string;
+}
+
+export class StudentQuizAttemptHistoryResponseDto {
+  @ApiProperty({ type: () => StudentQuizAttemptHistoryItemDto, isArray: true })
+  items!: StudentQuizAttemptHistoryItemDto[];
+
+  @ApiProperty({ type: () => StudentQuizAttemptHistoryLessonDto, isArray: true })
+  lessons!: StudentQuizAttemptHistoryLessonDto[];
 }

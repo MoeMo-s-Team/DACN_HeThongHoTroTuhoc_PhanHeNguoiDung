@@ -19,13 +19,19 @@ const ids = {
   nearDueTask: '93000000-0000-4000-8000-000000000031',
   dueNowTask: '93000000-0000-4000-8000-000000000032',
   otherTask: '93000000-0000-4000-8000-000000000033',
+  otherTopic: '93000000-0000-4000-8000-000000000011',
+  otherTopicTask: '93000000-0000-4000-8000-000000000034',
+  lesson: '93000000-0000-4000-8000-000000000040',
+  quiz: '93000000-0000-4000-8000-000000000050',
 };
+const questionIds = Array.from({ length: 5 }, (_, index) => `93000000-0000-4000-8000-${String(60 + index).padStart(12, '0')}`);
 
 describe('Student tasks API (PostgreSQL)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let jwt: JwtService;
   let studentToken: string;
+  let otherStudentToken: string;
   const now = new Date();
   const isoOffset = (milliseconds: number) => new Date(now.getTime() + milliseconds);
 
@@ -39,6 +45,18 @@ describe('Student tasks API (PostgreSQL)', () => {
       .send({ status });
   }
 
+  function submitQuiz(correctAnswers: number, accessToken = studentToken) {
+    return request(app.getHttpServer()).post(`/api/v1/student/quizzes/${ids.quiz}/attempts`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ answers: questionIds.map((questionId, index) => ({ questionId, optionId: index < correctAnswers ? 'correct' : 'wrong' })) });
+  }
+
+  function quizHistory(filters: Record<string, string> = {}, accessToken = studentToken) {
+    const query = new URLSearchParams(filters).toString();
+    return request(app.getHttpServer()).get('/api/v1/student/quiz-attempts' + (query ? `?${query}` : ''))
+      .set('Authorization', `Bearer ${accessToken}`);
+  }
+
   beforeAll(async () => {
     const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = module.createNestApplication();
@@ -48,10 +66,15 @@ describe('Student tasks API (PostgreSQL)', () => {
     prisma = app.get(PrismaService);
     jwt = app.get(JwtService);
     studentToken = await token(ids.student);
+    otherStudentToken = await token(ids.otherStudent);
 
+    await prisma.quizAttempt.deleteMany({ where: { quizId: ids.quiz } });
+    await prisma.quiz.deleteMany({ where: { id: ids.quiz } });
     await prisma.studyTask.deleteMany({ where: { studyPlanId: { in: [ids.ownPlan, ids.otherPlan] } } });
     await prisma.studyPlan.deleteMany({ where: { id: { in: [ids.ownPlan, ids.otherPlan] } } });
-    await prisma.topic.deleteMany({ where: { id: ids.topic } });
+    await prisma.lesson.deleteMany({ where: { id: ids.lesson } });
+    await prisma.assessmentResult.deleteMany({ where: { topicId: { in: [ids.topic, ids.otherTopic] } } });
+    await prisma.topic.deleteMany({ where: { id: { in: [ids.topic, ids.otherTopic] } } });
     await prisma.user.deleteMany({ where: { id: { in: [ids.student, ids.otherStudent, ids.administrator, ids.disabledStudent, ids.emptyStudent] } } });
     await prisma.user.createMany({ data: [
       { id: ids.student, fullName: 'Tasks Student', email: 'tasks.student@example.test', passwordHash: 'unused', role: 'STUDENT' },
@@ -88,21 +111,85 @@ describe('Student tasks API (PostgreSQL)', () => {
         dueDate: isoOffset(86_400_000), priority: 'MEDIUM',
       }] },
     } });
+    await prisma.lesson.create({ data: {
+      id: ids.lesson,
+      topicId: ids.topic,
+      title: 'Quiz lesson',
+      description: 'Quiz integration fixture',
+      theoryContent: 'Fixture theory',
+      exampleContent: 'Fixture example',
+    } });
+    await prisma.quiz.create({ data: {
+      id: ids.quiz,
+      lessonId: ids.lesson,
+      title: 'Topic mastery quiz',
+      questions: { create: questionIds.map((id, index) => ({
+        id,
+        prompt: `Question ${index + 1}`,
+        options: [{ id: 'correct', label: 'Correct' }, { id: 'wrong', label: 'Wrong' }],
+        correctOptionId: 'correct',
+        explanation: 'Fixture explanation',
+        position: index + 1,
+      })) },
+    } });
   });
 
   afterAll(async () => {
     if (prisma) {
+      await prisma.quizAttempt.deleteMany({ where: { quizId: ids.quiz } });
+      await prisma.quiz.deleteMany({ where: { id: ids.quiz } });
       await prisma.studyTask.deleteMany({ where: { studyPlanId: { in: [ids.ownPlan, ids.otherPlan] } } });
       await prisma.studyPlan.deleteMany({ where: { id: { in: [ids.ownPlan, ids.otherPlan] } } });
-      await prisma.topic.deleteMany({ where: { id: ids.topic } });
+      await prisma.lesson.deleteMany({ where: { id: ids.lesson } });
+      await prisma.assessmentResult.deleteMany({ where: { topicId: { in: [ids.topic, ids.otherTopic] } } });
+      await prisma.topic.deleteMany({ where: { id: { in: [ids.topic, ids.otherTopic] } } });
       await prisma.user.deleteMany({ where: { id: { in: [ids.student, ids.otherStudent, ids.administrator, ids.disabledStudent, ids.emptyStudent] } } });
     }
     await app?.close();
   });
 
   beforeEach(async () => {
+    await prisma.quizAttempt.deleteMany({ where: { quizId: ids.quiz } });
+    await prisma.lesson.update({ where: { id: ids.lesson }, data: { isPublished: true } });
+    await prisma.assessmentResult.deleteMany({ where: { studentId: ids.student, topicId: ids.topic } });
     await prisma.studyPlan.update({ where: { id: ids.ownPlan }, data: { status: 'ACTIVE', endDate: isoOffset(30 * 86_400_000) } });
     await prisma.studyTask.updateMany({ where: { studyPlanId: ids.ownPlan }, data: { status: 'TODO', completedAt: null } });
+  });
+
+  it('lists owned quiz attempts with stable numbering and filter options, including unpublished lessons', async () => {
+    const first = await submitQuiz(2).expect(201);
+    const second = await submitQuiz(3).expect(201);
+    const third = await submitQuiz(5).expect(201);
+    await prisma.quizAttempt.update({ where: { id: first.body.id }, data: { submittedAt: new Date('2026-12-20T12:00:00.000Z') } });
+    await prisma.quizAttempt.update({ where: { id: second.body.id }, data: { submittedAt: new Date('2026-12-21T12:00:00.000Z') } });
+    await prisma.quizAttempt.update({ where: { id: third.body.id }, data: { submittedAt: new Date('2026-12-22T12:00:00.000Z') } });
+    const other = await submitQuiz(2, otherStudentToken).expect(201);
+
+    const history = await quizHistory().expect(200);
+    expect(history.body.items.map((item: { id: string; attemptNumber: number; classification: string }) => [item.id, item.attemptNumber, item.classification])).toEqual([
+      [third.body.id, 3, 'GOOD'], [second.body.id, 2, 'NEEDS_REINFORCEMENT'], [first.body.id, 1, 'PRIORITY'],
+    ]);
+    expect(history.body.lessons).toEqual([{ id: ids.lesson, title: 'Quiz lesson' }]);
+
+    const byLesson = await quizHistory({ lessonId: ids.lesson }).expect(200);
+    expect(byLesson.body.items.map((item: { id: string }) => item.id)).toEqual([third.body.id, second.body.id, first.body.id]);
+    const byDate = await quizHistory({ submittedFrom: '2026-12-21T12:00:00.000Z', submittedTo: '2026-12-21T12:00:00.000Z' }).expect(200);
+    expect(byDate.body.items.map((item: { id: string; attemptNumber: number }) => [item.id, item.attemptNumber])).toEqual([[second.body.id, 2]]);
+    const byClassification = await quizHistory({ classification: 'GOOD' }).expect(200);
+    expect(byClassification.body.items.map((item: { id: string; attemptNumber: number }) => [item.id, item.attemptNumber])).toEqual([[third.body.id, 3]]);
+    expect(byClassification.body.lessons).toEqual(history.body.lessons);
+
+    const otherHistory = await quizHistory({}, otherStudentToken).expect(200);
+    expect(otherHistory.body.items.map((item: { id: string; attemptNumber: number }) => [item.id, item.attemptNumber])).toEqual([[other.body.id, 1]]);
+    const emptyHistory = await quizHistory({}, await token(ids.emptyStudent)).expect(200);
+    expect(emptyHistory.body).toEqual({ items: [], lessons: [] });
+
+    await prisma.lesson.update({ where: { id: ids.lesson }, data: { isPublished: false } });
+    const unpublishedHistory = await quizHistory({ classification: 'GOOD' }).expect(200);
+    expect(unpublishedHistory.body.items).toEqual([expect.objectContaining({ id: third.body.id, lessonTitle: 'Quiz lesson' })]);
+    expect(unpublishedHistory.body.lessons).toEqual([{ id: ids.lesson, title: 'Quiz lesson' }]);
+
+    await quizHistory({ submittedFrom: '2026-12-22T00:00:00.000Z', submittedTo: '2026-12-21T00:00:00.000Z' }).expect(400);
   });
 
   it('requires an active Student for listing and updates', async () => {
@@ -168,6 +255,118 @@ describe('Student tasks API (PostgreSQL)', () => {
     });
     expect(await prisma.studyTask.findUnique({ where: { id: ids.nearDueTask } })).toMatchObject({ status: 'TODO', completedAt: null });
     expect(await prisma.studyPlan.findUnique({ where: { id: ids.ownPlan } })).toMatchObject({ status: 'ACTIVE' });
+  });
+
+  it('completes matching current-plan tasks after a GOOD Topic score and updates derived progress', async () => {
+    const result = await submitQuiz(4).expect(201);
+    expect(result.body.topicMastery).toMatchObject({ score: 80, classification: 'GOOD' });
+
+    const tasks = await request(app.getHttpServer()).get('/api/v1/student/study-tasks')
+      .set('Authorization', `Bearer ${studentToken}`).expect(200);
+    expect(tasks.body.planStatus).toBe('COMPLETED');
+    expect(tasks.body.items).toHaveLength(3);
+    expect(tasks.body.items.every((item: { status: string; completedAt: string | null }) => item.status === 'COMPLETED' && item.completedAt)).toBe(true);
+    expect(await prisma.studyTask.findUnique({ where: { id: ids.otherTask } })).toMatchObject({ status: 'TODO', completedAt: null });
+
+    const progress = await request(app.getHttpServer()).get('/api/v1/student/progress')
+      .set('Authorization', `Bearer ${studentToken}`).expect(200);
+    expect(progress.body).toMatchObject({ hasCurrentPlan: true, planId: ids.ownPlan, metrics: { completedTasks: 3, totalTasks: 3, completionPercentage: 100 } });
+  });
+
+  it('leaves task and plan state unchanged when the aggregated Topic score is below GOOD', async () => {
+    const result = await submitQuiz(3).expect(201);
+    expect(result.body.topicMastery).toMatchObject({ score: 60, classification: 'NEEDS_REINFORCEMENT' });
+    expect(await prisma.studyTask.count({ where: { studyPlanId: ids.ownPlan, status: 'TODO' } })).toBe(3);
+    expect(await prisma.studyPlan.findUnique({ where: { id: ids.ownPlan } })).toMatchObject({ status: 'ACTIVE' });
+  });
+
+  it('keeps completedAt on a non-GOOD retake and completes a later manually undone task after a GOOD retake', async () => {
+    await submitQuiz(4).expect(201);
+    const initiallyCompletedAt = (await prisma.studyTask.findUnique({ where: { id: ids.overdueTask } }))?.completedAt;
+    expect(initiallyCompletedAt).not.toBeNull();
+
+    await submitQuiz(3).expect(201);
+    expect(await prisma.studyTask.findUnique({ where: { id: ids.overdueTask } })).toMatchObject({ status: 'COMPLETED', completedAt: initiallyCompletedAt });
+
+    await patchStatus(ids.overdueTask, 'TODO').expect(200);
+    expect(await prisma.studyTask.findUnique({ where: { id: ids.overdueTask } })).toMatchObject({ status: 'TODO', completedAt: null });
+    await submitQuiz(4).expect(201);
+    expect(await prisma.studyTask.findUnique({ where: { id: ids.overdueTask } })).toMatchObject({ status: 'COMPLETED', completedAt: expect.any(Date) });
+  });
+
+  it('does not complete tasks from another Topic in the same current plan', async () => {
+    await prisma.topic.create({ data: { id: ids.otherTopic, courseId: MVP_COURSE_ID, name: 'Other task topic' } });
+    await prisma.studyTask.create({ data: {
+      id: ids.otherTopicTask,
+      studyPlanId: ids.ownPlan,
+      topicId: ids.otherTopic,
+      title: 'Other Topic task',
+      goal: 'Practice a different Topic',
+      expectedMinutes: 30,
+      dueDate: isoOffset(5 * 86_400_000),
+      priority: 'MEDIUM',
+    } });
+
+    try {
+      await submitQuiz(4).expect(201);
+      expect(await prisma.studyTask.findUnique({ where: { id: ids.otherTopicTask } })).toMatchObject({ status: 'TODO', completedAt: null });
+      expect(await prisma.studyPlan.findUnique({ where: { id: ids.ownPlan } })).toMatchObject({ status: 'ACTIVE' });
+      const progress = await request(app.getHttpServer()).get('/api/v1/student/progress')
+        .set('Authorization', `Bearer ${studentToken}`).expect(200);
+      expect(progress.body.metrics).toMatchObject({ completedTasks: 3, totalTasks: 4, completionPercentage: 75 });
+    } finally {
+      await prisma.studyTask.deleteMany({ where: { id: ids.otherTopicTask } });
+      await prisma.topic.deleteMany({ where: { id: ids.otherTopic } });
+    }
+  });
+
+  it('does not complete tasks in an archived plan or another Student plan', async () => {
+    await prisma.studyPlan.update({ where: { id: ids.ownPlan }, data: { status: 'ARCHIVED' } });
+    await submitQuiz(4).expect(201);
+
+    expect(await prisma.studyTask.count({ where: { studyPlanId: ids.ownPlan, status: 'TODO' } })).toBe(3);
+    expect(await prisma.studyTask.findUnique({ where: { id: ids.otherTask } })).toMatchObject({ status: 'TODO', completedAt: null });
+    expect(await prisma.studyPlan.findUnique({ where: { id: ids.ownPlan } })).toMatchObject({ status: 'ARCHIVED' });
+  });
+
+  it('rolls the quiz attempt and task changes back when the derived plan update fails', async () => {
+    const originalTransaction = (prisma as any).$transaction.bind(prisma);
+    const transactionSpy = jest.spyOn(prisma as any, '$transaction').mockImplementation(async (callback: any, options: any) => {
+      return originalTransaction(async (tx: any) => {
+        tx.studyPlan.update = async () => { throw new Error('forced plan update failure'); };
+        return callback(tx);
+      }, options);
+    });
+
+    try {
+      const response = await submitQuiz(4);
+      expect(response.status).toBe(500);
+      expect(response.body.code).toBe('DATABASE_FAILURE');
+      expect(await prisma.quizAttempt.count({ where: { quizId: ids.quiz, studentId: ids.student } })).toBe(0);
+      expect(await prisma.studyTask.count({ where: { studyPlanId: ids.ownPlan, status: 'TODO' } })).toBe(3);
+      expect(await prisma.studyPlan.findUnique({ where: { id: ids.ownPlan } })).toMatchObject({ status: 'ACTIVE' });
+    } finally {
+      transactionSpy.mockRestore();
+    }
+  });
+
+  it('keeps task and plan state consistent when a manual undo races with a GOOD quiz submission', async () => {
+    await prisma.studyTask.updateMany({ where: { studyPlanId: ids.ownPlan }, data: { status: 'COMPLETED', completedAt: now } });
+    await prisma.studyPlan.update({ where: { id: ids.ownPlan }, data: { status: 'COMPLETED' } });
+
+    const [quizResponse, undoResponse] = await Promise.all([
+      submitQuiz(4),
+      patchStatus(ids.overdueTask, 'TODO'),
+    ]);
+    expect(quizResponse.status).toBe(201);
+    expect(undoResponse.status).toBe(200);
+
+    const todoCount = await prisma.studyTask.count({ where: { studyPlanId: ids.ownPlan, status: 'TODO' } });
+    const plan = await prisma.studyPlan.findUnique({ where: { id: ids.ownPlan } });
+    expect(plan?.status).toBe(todoCount === 0 ? 'COMPLETED' : 'ACTIVE');
+    const progress = await request(app.getHttpServer()).get('/api/v1/student/progress')
+      .set('Authorization', `Bearer ${studentToken}`).expect(200);
+    expect(progress.body.metrics.completedTasks).toBe(3 - todoCount);
   });
 
   it('keeps an expired plan ACTIVE with overdue TODO work', async () => {

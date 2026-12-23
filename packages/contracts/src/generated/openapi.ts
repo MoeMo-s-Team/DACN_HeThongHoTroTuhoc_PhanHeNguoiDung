@@ -212,6 +212,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/student/quiz-attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StudentLessonsController_quizHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/student/quiz-attempts/{attemptId}": {
         parameters: {
             query?: never;
@@ -238,6 +254,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["StudyPlanGenerationController_generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/student/study-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StudyPlanApplyController_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -286,38 +318,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["StudentLearningAnalysisController_analyze"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/student/study-plan-adjustments/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["StudyPlanAdjustmentController_generate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/student/study-plan-adjustments/apply": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["StudyPlanAdjustmentController_apply"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1046,6 +1046,25 @@ export interface components {
             review: components["schemas"]["QuizReviewItemDto"][];
             topicMastery: components["schemas"]["AssessmentResultViewDto"];
         };
+        StudentQuizAttemptHistoryItemDto: {
+            id: string;
+            lessonId: string;
+            lessonTitle: string;
+            attemptNumber: number;
+            score: number;
+            /** Format: date-time */
+            submittedAt: string;
+            /** @enum {string} */
+            classification: "GOOD" | "NEEDS_REINFORCEMENT" | "PRIORITY";
+        };
+        StudentQuizAttemptHistoryLessonDto: {
+            id: string;
+            title: string;
+        };
+        StudentQuizAttemptHistoryResponseDto: {
+            items: components["schemas"]["StudentQuizAttemptHistoryItemDto"][];
+            lessons: components["schemas"]["StudentQuizAttemptHistoryLessonDto"][];
+        };
         AttemptLessonDto: {
             id: string;
             title: string;
@@ -1098,18 +1117,6 @@ export interface components {
             textEditsAllowed: boolean;
             preview: components["schemas"]["StudyPlanPreviewDto"];
         };
-        CurrentStudyPlanDto: {
-            id: string;
-            title: string;
-            goal: string;
-            availableMinutesPerWeek: number;
-            /** Format: date-time */
-            startDate: string;
-            /** Format: date-time */
-            endDate: string;
-            /** @enum {string} */
-            status: "ACTIVE" | "COMPLETED";
-        };
         AppliedStudyTaskDto: {
             id: string;
             topic: Record<string, never>;
@@ -1127,6 +1134,36 @@ export interface components {
             /** Format: date-time */
             completedAt: string | null;
         };
+        StudentStudyPlanListItemDto: {
+            id: string;
+            title: string;
+            goal: string;
+            availableMinutesPerWeek: number;
+            /** Format: date-time */
+            startDate: string;
+            /** Format: date-time */
+            endDate: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+            /** Format: date-time */
+            createdAt: string;
+            tasks: components["schemas"]["AppliedStudyTaskDto"][];
+        };
+        StudentStudyPlansResponseDto: {
+            items: components["schemas"]["StudentStudyPlanListItemDto"][];
+        };
+        CurrentStudyPlanDto: {
+            id: string;
+            title: string;
+            goal: string;
+            availableMinutesPerWeek: number;
+            /** Format: date-time */
+            startDate: string;
+            /** Format: date-time */
+            endDate: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "COMPLETED";
+        };
         CurrentStudyPlanResponseDto: {
             plan: components["schemas"]["CurrentStudyPlanDto"] | null;
             tasks: components["schemas"]["AppliedStudyTaskDto"][];
@@ -1134,6 +1171,7 @@ export interface components {
         StudyPlanTaskEditDto: {
             previewTaskId: string;
             title?: string;
+            goal?: string;
             expectedMinutes?: number;
             /** Format: date-time */
             dueDate?: string;
@@ -1180,20 +1218,6 @@ export interface components {
             areasToImprove: string[];
             priorityTopics: components["schemas"]["StudentPriorityTopicDto"][];
             reasons: string[];
-        };
-        GenerateStudyPlanAdjustmentResponseDto: {
-            adjustmentRef: string;
-            /** Format: date-time */
-            expiresAt: string;
-            preview: Record<string, never>;
-        };
-        ApplyStudyPlanAdjustmentRequestDto: {
-            adjustmentRef: string;
-        };
-        ApplyStudyPlanAdjustmentResponseDto: {
-            replayed: boolean;
-            updatedTasks: Record<string, never>[];
-            progress: Record<string, never>;
         };
         TeacherClassItemDto: {
             id: string;
@@ -2600,6 +2624,54 @@ export interface operations {
             };
         };
     };
+    StudentLessonsController_quizHistory: {
+        parameters: {
+            query?: {
+                lessonId?: string;
+                submittedFrom?: string;
+                submittedTo?: string;
+                classification?: "GOOD" | "NEEDS_REINFORCEMENT" | "PRIORITY";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentQuizAttemptHistoryResponseDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     StudentLessonsController_attempt: {
         parameters: {
             query?: never;
@@ -2697,6 +2769,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiErrorResponseDto"];
                 };
+            };
+        };
+    };
+    StudyPlanApplyController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentStudyPlansResponseDto"];
+                };
+            };
+            /** @description Invalid or missing access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Student role or ownership check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2817,88 +2922,6 @@ export interface operations {
                 };
             };
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    StudyPlanAdjustmentController_generate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GenerateStudyPlanAdjustmentResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    StudyPlanAdjustmentController_apply: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApplyStudyPlanAdjustmentRequestDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApplyStudyPlanAdjustmentResponseDto"];
-                };
-            };
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };

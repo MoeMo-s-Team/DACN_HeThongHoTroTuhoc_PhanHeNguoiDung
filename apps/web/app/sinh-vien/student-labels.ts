@@ -8,4 +8,6 @@ export const assessmentClassificationLabel: Record<string, string> = {
   GOOD: 'Tốt', NEEDS_REINFORCEMENT: 'Cần củng cố', PRIORITY: 'Cần ưu tiên',
 };
 
-export const planStatusLabel: Record<string, string> = { ACTIVE: 'Kế hoạch đang thực hiện', COMPLETED: 'Kế hoạch đã hoàn thành' };
+export const planStatusLabel: Record<string, string> = {
+  ACTIVE: 'Kế hoạch đang thực hiện', COMPLETED: 'Kế hoạch đã hoàn thành', ARCHIVED: 'Kế hoạch đã lưu trữ',
+};

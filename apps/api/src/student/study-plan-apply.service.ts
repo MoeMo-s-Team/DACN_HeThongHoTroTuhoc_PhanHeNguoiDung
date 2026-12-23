@@ -36,14 +36,18 @@ function fingerprint(value: unknown) {
 
 function hasDacnTextEdits(preview: StoredPreview['preview'], request: ApplyStudyPlanRequestDto): boolean {
   if (request.planTitle !== undefined && request.planTitle.trim() !== preview.planTitle) return true;
-  const taskTitles = new Map(preview.tasks.map((task) => [task.previewTaskId, task.title]));
-  return (request.taskEdits ?? []).some((edit) => edit.title !== undefined && edit.title.trim() !== taskTitles.get(edit.previewTaskId));
+  const taskText = new Map(preview.tasks.map((task) => [task.previewTaskId, { title: task.title, goal: task.goal }]));
+  return (request.taskEdits ?? []).some((edit) => {
+    const original = taskText.get(edit.previewTaskId);
+    return (edit.title !== undefined && edit.title.trim() !== original?.title)
+      || (edit.goal !== undefined && edit.goal.trim() !== original?.goal);
+  });
 }
 
 function applyEdits(preview: StoredPreview['preview'], request: ApplyStudyPlanRequestDto, now: Date) {
   const edits = request.taskEdits ?? [];
   const editsById = new Map(edits.map((edit) => [edit.previewTaskId, edit]));
-  if (editsById.size !== edits.length || edits.some((edit) => !edit.title && edit.expectedMinutes === undefined && !edit.dueDate && !edit.priority)) throw stalePreview();
+  if (editsById.size !== edits.length || edits.some((edit) => !edit.title && !edit.goal && edit.expectedMinutes === undefined && !edit.dueDate && !edit.priority)) throw stalePreview();
   const taskIds = new Set(preview.tasks.map((task) => task.previewTaskId));
   if (edits.some((edit) => !taskIds.has(edit.previewTaskId))) throw stalePreview();
 
@@ -57,13 +61,13 @@ function applyEdits(preview: StoredPreview['preview'], request: ApplyStudyPlanRe
       previewTaskId: task.previewTaskId,
       topicId: task.topic.id,
       title: edit.title === undefined ? task.title : edit.title.trim(),
-      goal: task.goal,
+      goal: edit.goal === undefined ? task.goal : edit.goal.trim(),
       expectedMinutes: edit.expectedMinutes ?? task.expectedMinutes,
       dueDate: edit.dueDate ?? task.dueDate,
       priority: edit.priority ?? task.priority,
     };
     const dueDate = new Date(result.dueDate);
-    if (!result.title || !Number.isInteger(result.expectedMinutes) || result.expectedMinutes <= 0
+    if (!result.title || !result.goal || !Number.isInteger(result.expectedMinutes) || result.expectedMinutes <= 0
       || Number.isNaN(dueDate.getTime()) || dueDate < now || dueDate > targetDeadline) throw stalePreview();
     return result;
   });
@@ -73,6 +77,23 @@ function applyEdits(preview: StoredPreview['preview'], request: ApplyStudyPlanRe
 @Injectable()
 export class StudyPlanApplyService {
   constructor(private readonly prisma: PrismaService, private readonly ai: AiService) {}
+
+  async list(user: AuthUser) {
+    if (user.role !== 'STUDENT') throw new ForbiddenException({ code: 'FORBIDDEN_RESOURCE', message: 'Không có quyền truy cập tài nguyên này.', details: null });
+    const plans = await this.prisma.studyPlan.findMany({
+      where: { studentId: user.id },
+      orderBy: { createdAt: 'desc' },
+      include: { tasks: { include: { topic: { select: { id: true, name: true } }, lesson: { select: { id: true, title: true } } }, orderBy: { dueDate: 'asc' } } },
+    });
+    return { items: plans.map((plan) => ({
+      id: plan.id, title: plan.title, goal: plan.goal, availableMinutesPerWeek: plan.availableMinutesPerWeek,
+      startDate: plan.startDate.toISOString(), endDate: plan.endDate.toISOString(), status: plan.status, createdAt: plan.createdAt.toISOString(),
+      tasks: plan.tasks.map((task) => ({ id: task.id, topic: task.topic, title: task.title, goal: task.goal,
+        expectedMinutes: task.expectedMinutes, dueDate: task.dueDate.toISOString(), priority: task.priority,
+        status: task.status, completedAt: task.completedAt?.toISOString() ?? null,
+        lessonId: task.lesson?.id ?? null, lessonTitle: task.lesson?.title ?? null })),
+    })) };
+  }
 
   async getCurrent(user: AuthUser) {
     if (user.role !== 'STUDENT') throw new ForbiddenException({ code: 'FORBIDDEN_RESOURCE', message: 'Không có quyền truy cập tài nguyên này.', details: null });

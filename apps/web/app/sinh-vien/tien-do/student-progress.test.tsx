@@ -69,15 +69,8 @@ describe('StudentProgress', () => {
     expect(screen.getByRole('progressbar', { name: 'Tiến độ dự kiến' })).toHaveAttribute('value', '75');
     expect(screen.getByText('Nhiệm vụ quá hạn: 1')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Cảnh báo chậm tiến độ' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Điều chỉnh bằng AI' })).not.toBeInTheDocument();
     expect(apiRequest).toHaveBeenCalledWith('/student/progress');
-  });
-
-  it('links the slow-progress warning to the AI adjustment screen', async () => {
-    vi.mocked(apiRequest).mockResolvedValue(progress);
-    renderProgress();
-
-    const link = await screen.findByRole('link', { name: 'Điều chỉnh bằng AI' });
-    expect(link).toHaveAttribute('href', '/sinh-vien/ke-hoach-hoc-tap/dieu-chinh');
   });
 
   it('shows zero progress for a current plan with no tasks and no warning', async () => {
